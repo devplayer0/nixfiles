@@ -86,9 +86,10 @@ in
         };
 
         # NVMe-oF disks connected here belong to guests (`palace` has no NVMe of its own; its
-        # drives are passed to `cellar`); never activate their volume groups
+        # drives are passed to `cellar`); never activate their volume groups. No accept pattern:
+        # LVM accepts a device if any of its other names (`/dev/disk/by-*`) is accepted.
         environment.etc."lvm/lvm.conf".text = ''
-          devices/global_filter = [ "r|^/dev/nvme|" "a|.*|" ]
+          devices/global_filter = [ "r|^/dev/nvme|" ]
         '';
 
         services = {

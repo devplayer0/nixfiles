@@ -176,6 +176,10 @@ SPDK only checks the host NQN, which root in the guest could forge.
   I/O errors, instead of the kernel retrying forever.
 - `devices/global_filter` rejects `/dev/nvme*` in `lvm.conf`, so `palace` never activates the
   guest's volume group (also called `main`). `palace` has no NVMe of its own.
+  - The filter has no accept pattern: LVM accepts a device if any of its names matches one, and
+    the disk's `/dev/disk/by-*` links would.
+  - Without it, `palace` sees two VGs called `main`, and LVM commands naming `main` refuse to
+    run.
 
 ## `slop-broker`
 
