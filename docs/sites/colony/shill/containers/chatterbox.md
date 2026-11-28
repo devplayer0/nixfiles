@@ -17,6 +17,25 @@ Port 8008 carries client and federation traffic with forwarded headers, while a 
 uses port 9000. Registration and guest access are disabled; uploads, dynamic thumbnails and URL
 previews are enabled, with preview fetching restricted to [middleman](middleman.md).
 
+#### Pocket ID sign-in
+
+Synapse offers [Pocket ID](middleman.md#pocket-id) alongside Google and password login.
+`matrix-synapse` appends the Pocket ID provider to the existing provider list at startup.
+The `matrix` client requires PKCE, and new account registration through it is disabled.
+
+Deploy `middleman` to register the client before deploying `chatterbox`. For each existing
+Matrix account, use Synapse's Admin API from inside `chatterbox` to link a verified Pocket ID
+subject (`sub`).
+
+1. Read the account with `GET /_synapse/admin/v2/users/<matrix-id>`.
+2. Send a `PUT` for that account with the existing `external_ids` plus
+   `{"auth_provider":"oidc-pocket-id","external_id":"<Pocket ID subject>"}`.
+   Include the current `admin` value to preserve the account's administrator status.
+3. Sign in through Pocket ID in a fresh Element session and verify the Matrix ID is the same.
+   For encrypted rooms, verify the new session or restore from the existing recovery key.
+
+See the [Synapse User Admin API](https://element-hq.github.io/synapse/latest/admin_api/user_admin_api.html#create-or-modify-account).
+
 ### Bridges
 
 The box runs heisenbridge for IRC, `mautrix-whatsapp`, and two `mautrix-meta` instances for

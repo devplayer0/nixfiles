@@ -24,8 +24,42 @@ in
 
     configuration = { lib, pkgs, config, assignments, allAssignments, ... }:
     let
-      inherit (lib) genAttrs mkMerge mkIf mkForce;
+      inherit (lib) genAttrs mkAfter mkMerge mkIf mkForce;
       inherit (lib.my) networkdAssignment;
+
+      synapseSecretConfig = config.age.secrets."chatterbox/synapse.yaml".path;
+      synapseOidcConfig = "/run/matrix-synapse/oidc-providers.json";
+      pocketIdProvider = pkgs.writeText "synapse-pocket-id.json" (builtins.toJSON {
+        idp_id = "pocket-id";
+        idp_name = "Pocket ID";
+        issuer = "https://id.${pubDomain}";
+        client_id = "matrix";
+        client_secret_path = config.age.secrets."chatterbox/synapse-oidc-secret.txt".path;
+        pkce_method = "always";
+        scopes = [ "openid" ];
+        enable_registration = false;
+      });
+
+      # Synapse merges config files at the top level, so append to the private
+      # provider list before passing it to Synapse as the final config layer.
+      mergeSynapseOidc = pkgs.writers.writePython3 "merge-synapse-oidc" {
+        libraries = [ pkgs.python3Packages.pyyaml ];
+      } ''
+        import json
+        import sys
+        from pathlib import Path
+
+        import yaml
+
+        private_config, pocket_id_config, output = map(Path, sys.argv[1:])
+        existing = yaml.safe_load(private_config.read_text())
+        providers = existing.get("oidc_providers") or []
+        providers.append(json.loads(pocket_id_config.read_text()))
+
+        temporary = output.with_suffix(".tmp")
+        temporary.write_text(json.dumps({"oidc_providers": providers}))
+        temporary.replace(output)
+      '';
     in
     {
       config = mkMerge [
@@ -38,6 +72,10 @@ in
               key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGGx50oGzm5TsaB5R6f/daFPc5QNkmM15uc9/kiBxKaY";
               files = {
                 "chatterbox/synapse.yaml" = {
+                  owner = "matrix-synapse";
+                  group = "matrix-synapse";
+                };
+                "chatterbox/synapse-oidc-secret.txt" = {
                   owner = "matrix-synapse";
                   group = "matrix-synapse";
                 };
@@ -81,7 +119,11 @@ in
 
           systemd = {
             network.networks."80-container-host0" = networkdAssignment "host0" assignments.internal;
-            services = { } // (genAttrs [ "mautrix-whatsapp" "mautrix-meta-messenger" "mautrix-meta-instagram" ] (_: {
+            services = {
+              matrix-synapse.preStart = mkAfter ''
+                ${mergeSynapseOidc} ${synapseSecretConfig} ${pocketIdProvider} ${synapseOidcConfig}
+              '';
+            } // (genAttrs [ "mautrix-whatsapp" "mautrix-meta-messenger" "mautrix-meta-instagram" ] (_: {
               # ffmpeg needed to convert GIFs to video
               path = with pkgs; [ ffmpeg ];
             }));
@@ -99,7 +141,7 @@ in
                 "oidc"
               ];
 
-              extraConfigFiles = [ config.age.secrets."chatterbox/synapse.yaml".path ];
+              extraConfigFiles = [ synapseSecretConfig synapseOidcConfig ];
               settings = {
                 server_name = "nul.ie";
                 public_baseurl = "https://matrix.nul.ie";
