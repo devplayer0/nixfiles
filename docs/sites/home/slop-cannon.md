@@ -214,6 +214,9 @@ scopes `write:repository` and `write:issue`).
   Codex's `AGENTS.md`) makes a pull request from a branch of its own the default way to finish a
   piece of work, and says how with jj and `tea`. A repository's own `AGENTS.md` can allow more,
   such as pushing to its main branch.
+- **Issues:** the same rule keeps agents' running notes, plans and handoffs in Gitea issues on
+  the repository they're about, rather than in files on branches that go stale. Durable facts
+  still go in the repository's docs, and the issue is closed.
 - **Access per repo:** where agents should only propose changes (`dev/nixfiles`, `slop-broker`),
   protect the main branch so only Dev pushes and merges. Elsewhere the bot's Write access is
   enough to push directly.

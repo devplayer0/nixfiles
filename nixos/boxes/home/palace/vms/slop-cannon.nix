@@ -76,6 +76,24 @@ in
         - Read a pull request and its comments with `tea pulls <index> --comments`, and reply with
           `tea comment <index> "<text>"`.
         - The repository's commit conventions still apply.
+
+        # Running notes in issues
+
+        Keep notes about work in progress (plans, where it stands, what's next, handoffs to
+        another agent) in Gitea issues on the repository they're about, not in files in the
+        repository or on branches, which go stale.
+
+        - Use one issue per piece of work, and keep its description current: what it's for, where
+          it stands, what's next and open questions. Add progress and findings as comments.
+        - Create one with `tea issues create --title "<summary>" --description-file <file>`, and
+          update it with `tea issues edit <index> --description-file <file>`. List with
+          `tea issues`, read one with `tea issues <index> --comments`, and comment with
+          `tea comment <index> "<text>"`.
+        - Mention the issue (`#<index>`) in pull requests that move it on. Closing keywords such
+          as "fixes #<index>" close it when the pull request merges, so only use them when that
+          finishes the work.
+        - When the work is done, put what lasts in the repository's docs (its `AGENTS.md` says
+          where) and close the issue with `tea issues close <index>`.
       '';
 
       slopClone = pkgs.writeShellApplication {

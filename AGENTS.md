@@ -275,6 +275,10 @@ in churn.
 
 ## Documentation
 
+**Work in progress goes in Gitea issues** on `dev/nixfiles`, not in `docs/` or in files on
+branches: plans, status, next steps and handoffs for a piece of work, one issue each, with its
+description kept current. When the work is done, move what lasts into `docs/` and close the issue.
+
 Human-readable docs live under `docs/` (index: `docs/README.md`). Box pages are under
 `docs/sites/<site>/`, `docs/remote/`, `docs/mobile/`. A box that itself hosts sub-systems
 (containers/nested VMs) gets a **directory named for it** with a `README.md` and the child pages
