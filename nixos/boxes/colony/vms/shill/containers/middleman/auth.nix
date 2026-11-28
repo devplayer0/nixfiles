@@ -18,6 +18,7 @@ in
       # Client secrets shared with the boxes that run the apps
       "gitea/oidc-secret.txt" = { };
       "chatterbox/synapse-oidc-secret.txt" = { };
+      "object/hedgedoc-oidc.env" = { };
       # Not deployed anywhere else: mailcow isn't NixOS, so it's pasted into its admin UI
       "mailcow/oidc-secret.txt" = { };
     };
@@ -28,6 +29,7 @@ in
 
       groups = {
         admins.friendlyName = "Admins";
+        hedgedoc.friendlyName = "HedgeDoc";
       };
 
       clients = {
@@ -58,6 +60,18 @@ in
           launchURL = "https://element.${pubDomain}/";
           pkce = true;
           secret.file = config.age.secrets."chatterbox/synapse-oidc-secret.txt".path;
+        };
+
+        hedgedoc = {
+          name = "HedgeDoc";
+          callbackURLs = [ "https://md.${pubDomain}/auth/oauth2/callback" ];
+          launchURL = "https://md.${pubDomain}/";
+          pkce = true;
+          allowedGroups = [ "hedgedoc" ];
+          secret = {
+            file = config.age.secrets."object/hedgedoc-oidc.env".path;
+            key = "CMD_OAUTH2_CLIENT_SECRET";
+          };
         };
 
         # mailcow's Generic-OIDC identity provider (`mail` VM), for mailbox sign-in

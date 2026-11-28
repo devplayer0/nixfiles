@@ -24,9 +24,11 @@ in
 
     configuration = { lib, pkgs, pkgsFlakes, config, assignments, ... }:
     let
-      inherit (lib) mkMerge mkIf mkForce;
+      inherit (lib) mkAfter mkMerge mkIf mkForce;
       inherit (config.my.user.homeConfig.lib.file) mkOutOfStoreSymlink;
       inherit (lib.my) networkdAssignment systemdAwaitPostgres;
+
+      pocketId = "https://id.${pubDomain}";
 
       # TODO: Migrate the object store and remove this MinIO compatibility pin.
       minioPkgs = import pkgsFlakes.mine-stable {
@@ -84,6 +86,7 @@ in
                 "object/atticd.env" = {};
                 "nix-cache.key" = {};
                 "object/hedgedoc.env" = {};
+                "object/hedgedoc-oidc.env" = {};
                 "object/wastebin.env" = {};
               };
             };
@@ -138,6 +141,10 @@ in
               awaitPostgres = systemdAwaitPostgres pkgs.postgresql "colony-psql";
             in
             {
+              hedgedoc.serviceConfig.EnvironmentFile = mkAfter [
+                config.age.secrets."object/hedgedoc-oidc.env".path
+              ];
+
               minio = {
                 environment = {
                   MINIO_ROOT_USER = "minioadmin";
@@ -250,6 +257,19 @@ in
                 allowAnonymousEdits = true;
                 email = true;
                 allowEmailRegister = false;
+                oauth2 = {
+                  providerName = "Pocket ID";
+                  clientID = "hedgedoc";
+                  authorizationURL = "${pocketId}/authorize";
+                  tokenURL = "${pocketId}/api/oidc/token";
+                  userProfileURL = "${pocketId}/api/oidc/userinfo";
+                  userProfileIdAttr = "sub";
+                  userProfileUsernameAttr = "sub";
+                  userProfileDisplayNameAttr = "name";
+                  userProfileEmailAttr = "email";
+                  scope = "openid profile email";
+                  pkce = true;
+                };
               };
             };
 

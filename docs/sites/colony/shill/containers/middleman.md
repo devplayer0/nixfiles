@@ -136,7 +136,7 @@ all vhosts are `onlySSL`, kTLS and HTTP/2. "SSO" = gated behind [oauth2-proxy](#
 | `paseo-relay.nul.ie` | `localhost:4000` | Paseo relay; websockets with long timeouts; `/metrics` blocked |
 | `slop.nul.ie` | static Paseo web app | falls back to `index.html`; precompressed files served as-is |
 | `approve.slop.nul.ie` | `palace.h.nul.ie:8095` | [`slop-broker`](../../../../slop-broker.md#approvals-web-app)'s approvals web app, which handles sign-in itself (Pocket ID) |
-| `md.nul.ie` | `object-ctr:3000` | HedgeDoc; websockets |
+| `md.nul.ie` | `object-ctr:3000` | [HedgeDoc](object.md#hedgedoc-sign-in); native Pocket ID sign-in; websockets |
 | `pb.nul.ie` | `object-ctr:8088` | wastebin |
 | `photos.nul.ie` | `jackflix-ctr:2342` | PhotoPrism; websockets |
 | `pront.nul.ie` | `stream-hi.h.nul.ie:5000` | OctoPrint on the home network ([`stream`](../../../home/stream.md)); `/webcam/` → `:5050`; **SSO** |
