@@ -281,6 +281,7 @@ in
               };
 
               my = {
+                agents.antigravity.enable = true;
                 gui = {
                   standalone = true;
                   manageGraphical = true;

@@ -26,6 +26,9 @@ The AMD desktop runs the GUI stack (`my.gui.enable`, Sway/Wayland via home-manag
 PipeWire, Bluetooth and Thunderbolt. Local `libvirtd`/`virt-manager` and the IOMMU are enabled, but
 the box has no VFIO or GPU-passthrough configuration.
 
+`my.agents.antigravity.enable` installs Google's `agy` CLI for local checkouts; it asks for a
+Google sign-in on first run.
+
 ### Netboot
 
 With `my.netboot.client.enable`, the firmware iPXE-boots from the 2.5G NIC. Kea matches

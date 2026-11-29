@@ -242,6 +242,7 @@ in
         home-manager.users.${agentUser} = {
           my.agents = {
             enable = true;
+            antigravity.enable = true;
             slop.enable = true;
             rules.gitea = giteaRule;
             rules.slop-approvals = ''
@@ -357,6 +358,12 @@ in
                   provider = "codex";
                   modeId = "full-access";
                 }
+                {
+                  id = "antigravity-full-access";
+                  name = "Antigravity, full access";
+                  provider = "antigravity";
+                  modeId = "full-access";
+                }
               ];
             };
             # Avoids downloading the local speech model
@@ -365,8 +372,13 @@ in
               voiceMode.enabled = false;
             };
             agents.providers = lib.genAttrs
-              [ "copilot" "opencode" "pi" "omp" "antigravity" "muse" ]
-              (_: { enabled = false; });
+              [ "copilot" "opencode" "pi" "omp" "muse" ]
+              (_: { enabled = false; }) // {
+              # `agy` keeps its sign-in in the OS keyring, which the service doesn't have, unless
+              # it's run over SSH; then it uses a token file. Claiming SSH shares the one
+              # `agy acp --login` writes when run over SSH as the agent user.
+              antigravity.env.SSH_CONNECTION = "paseo";
+            };
             log.file.level = "info";
           };
         };

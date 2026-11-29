@@ -160,6 +160,8 @@
           user = {
             tmphome = false;
             homeConfig = {
+              my.agents.antigravity.enable = true;
+
               services = {
                 network-manager-applet.enable = true;
               };

@@ -47,6 +47,11 @@ over Tailscale.
 - Steam and Wireshark enabled; `fstrim`, LVM thin provisioning.
 - `nix.gc.automatic = false` — GC is run manually on the laptop.
 
+## Antigravity CLI
+
+`my.agents.antigravity.enable` installs Google's `agy` CLI for local checkouts; it asks for a
+Google sign-in on first run.
+
 ## Notable config files
 
 - [`nixos/boxes/tower/default.nix`](../../nixos/boxes/tower/default.nix) — the whole box (single file).

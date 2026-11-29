@@ -76,7 +76,8 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 
 A daemon (`paseo-server`) that starts and manages agents and serves a WebSocket API to the Paseo
 app, the web UI and the `paseo` CLI. Claude Code runs through the Claude Agent SDK, using the
-installed `claude` and its claude.ai login; Codex runs through `codex app-server`.
+installed `claude` and its claude.ai login; Codex runs through `codex app-server`, and
+Antigravity through `agy acp`.
 
 ### Service
 
@@ -110,10 +111,11 @@ from the app don't survive a restart. It:
   let an agent change its own mode, answer its own permission prompts or open terminals;
 - requires relay replay protection;
 - turns off dictation and voice, which would otherwise download a large local speech model;
-- hides providers other than Claude and Codex;
-- adds "Claude, bypass permissions" and "Codex, full access" agent profiles. Each provider's
-  default mode is hardcoded upstream (Claude `auto`, Codex `auto-review`), and profiles are the
-  only way to preset one, so pick a profile when starting an agent for the permissive mode.
+- hides providers other than Claude, Codex and Antigravity;
+- adds "Claude, bypass permissions", "Codex, full access" and "Antigravity, full access" agent
+  profiles. Each provider's default mode is hardcoded upstream (Claude `auto`, Codex
+  `auto-review`, Antigravity `full-access`), and profiles are the only way to preset one, so pick
+  a profile when starting an agent for the permissive mode.
 
 ### Connectivity
 
@@ -163,7 +165,7 @@ through `jj`:
 Paseo has the full rights of `slop-cannon`, and `slop-cannon` has root: anyone with the daemon
 password or a pairing controls the VM.
 
-- Claude Code and Codex come from the shared `my.agents` home-manager module.
+- Claude Code, Codex and Antigravity come from the shared `my.agents` home-manager module.
 - Claude's user settings deny raw `deploy` and `ssh-machine`, and allow `slop`, since the broker
   asks a human where its policy says so. The checkout's `.keys/` only has the committed public
   keys, so reading it isn't denied. Claude's managed settings
@@ -176,15 +178,18 @@ password or a pairing controls the VM.
   sandbox (`approval_policy = "never"`, `sandbox_mode = "danger-full-access"`). Agents started
   through Paseo use its defaults unless started with one of the profiles above.
 - Codex stores its credentials in a file.
+- Antigravity defaults to **Full access** in Paseo. **Default** uses Antigravity's approval
+  policy for edits and commands. **Accept edits** auto-approves workspace edits and can still
+  prompt for commands.
 
 ### Privileged operations
 
 Agents ask [`slop-broker`](../../slop-broker.md) on `palace` for anything needing credentials, with
 the `slop` command (`my.agents.slop.enable`). It connects over vsock (CID 3; see
 [`palace`](palace.md#slop-broker)). The agent guide, `slop guide`, is installed as a Claude rule
-(`~/.claude/rules/slop.md`) and as Codex's `AGENTS.md`.
+(`~/.claude/rules/slop.md`) and included in the global `AGENTS.md` for Codex and Antigravity.
 The `my.agents.rules.slop-approvals` rule adds the local guidance on waiting for approval
-and pausing after expiry to both providers' user-level instructions, including in Paseo sessions.
+and pausing after expiry to each provider's user-level instructions, including in Paseo sessions.
 
 ## SSH and first login
 
@@ -197,8 +202,12 @@ To set up provider logins and repos on a fresh agent home, connect with `ssh slo
 
 1. `claude auth login` (a full login; `setup-token` tokens are not enough for every feature).
 2. `codex login --device-auth`.
-3. [Pair a Paseo client](#pair-a-paseo-client).
-4. `slop-clone <owner>/<repo>` for each repo. It clones a colocated jj repo over HTTPS into
+3. For Antigravity, run `agy acp --login` over SSH as `slop-cannon`. Sign in with a paid Google
+   AI Pro or Ultra account for Gemini 4 Neon. Paseo uses the same token file through the
+   provider's `SSH_CONNECTION` setting. Once the service has picked up its config, refresh
+   **Settings → Providers → Antigravity** to see the account's models.
+4. [Pair a Paseo client](#pair-a-paseo-client).
+5. `slop-clone <owner>/<repo>` for each repo. It clones a colocated jj repo over HTTPS into
    `~/src/<repo>` and registers it with Paseo as a local workspace.
 
 ## Gitea
@@ -211,9 +220,9 @@ scopes `write:repository` and `write:issue`).
 - **`tea`**, Gitea's CLI, is wrapped to log in with the same token, so agents can open and update
   pull requests.
 - **Pull requests:** a rule for every agent (`my.agents.rules.gitea`: a Claude rule, and part of
-  Codex's `AGENTS.md`) makes a pull request from a branch of its own the default way to finish a
-  piece of work, and says how with jj and `tea`. A repository's own `AGENTS.md` can allow more,
-  such as pushing to its main branch.
+  the `AGENTS.md` Codex and Antigravity share) makes a pull request from a branch of its own the
+  default way to finish a piece of work, and says how with jj and `tea`. A repository's own
+  `AGENTS.md` can allow more, such as pushing to its main branch.
 - **Issues:** the same rule keeps agents' running notes, plans and handoffs in Gitea issues on
   the repository they're about, rather than in files on branches that go stale. Durable facts
   still go in the repository's docs, and the issue is closed.
