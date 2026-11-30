@@ -1,4 +1,4 @@
-{ lib, pkgs, config, ... }:
+{ lib, pkgs, config, allAssignments, ... }:
 let
   inherit (builtins) mapAttrs toJSON;
   inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep;
@@ -415,7 +415,8 @@ in
       # `slop-broker`'s approvals web app, which handles sign-in itself
       "approve.slop.${pubDomain}" = {
         locations."/" = {
-          proxyPass = "http://palace.${home.domain}:8095";
+          # Avoid waiting for the inter-site IPv4 route to fail before trying IPv6.
+          proxyPass = "http://[${allAssignments.palace.hi.ipv6.address}]:8095";
           extraConfig = proxyHeaders;
         };
         useACMEHost = pubDomain;
