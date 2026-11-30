@@ -13,6 +13,7 @@ in
   windowtolayer = callPackage ./windowtolayer.nix { };
   swaylock-plugin = callPackage ./swaylock-plugin.nix { };
   firefox-memory-control = callPackage ./firefox-memory-control { };
+  tracedraw = callPackage ./tracedraw.nix { };
 
   update-docs-assignments = pkgs.writeShellScriptBin "update-docs-assignments" ''
     exec ${pkgs.python3}/bin/python3 ${../ci/update-docs-assignments.py} "$@"
