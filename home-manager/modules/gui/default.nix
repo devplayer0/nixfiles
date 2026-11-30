@@ -239,7 +239,8 @@ in
                 ${sidebery}.settings = {
                   colorizeTabs = true;
                   colorizeTabsBranches = true;
-                  previewTabs = true;
+                  # Renders on the left side weirdly?
+                  # previewTabs = true;
                 };
               };
             };
