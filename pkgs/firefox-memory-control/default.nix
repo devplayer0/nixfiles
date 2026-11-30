@@ -38,6 +38,8 @@ symlinkJoin {
   name = "firefox-memory-control-${firefox.version}";
   paths = [ firefox freeMemory ];
 
+  passthru = { inherit firefox freeMemory; };
+
   meta = firefox.meta // {
     description = "Firefox with memory-pressure tab unloading and an on-demand reclaim utility";
     mainProgram = "firefox";

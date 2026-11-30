@@ -1,6 +1,6 @@
 { lib, pkgs', pkgs, inputs, config, options, ... }:
 let
-  inherit (lib) genAttrs mkIf mkMerge mkForce mapAttrs mkOptionDefault mkDefault optional optionalAttrs;
+  inherit (lib) escapeURL genAttrs mkIf mkMerge mkForce mapAttrs mkOptionDefault mkDefault optional optionalAttrs;
   inherit (lib.my) mkOpt' mkBoolOpt';
   inherit (lib.my.c) pubDomain;
 
@@ -118,7 +118,7 @@ in
             #       --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.nodejs_latest ]}
             #   '';
             # })
-          ]) ++ optional cfg.firefoxMemoryControl.enable firefoxMemoryControl;
+          ]) ++ optional cfg.firefoxMemoryControl.enable firefoxMemoryControl.freeMemory;
         };
 
         programs = {
@@ -190,6 +190,62 @@ in
           };
         };
       }
+
+      (mkIf pkgs.stdenv.hostPlatform.isLinux (
+        let
+          ublock = "uBlock0@raymondhill.net";
+          bitwarden = "{446900e4-71c2-419f-a6a7-df9c091e268b}";
+          sidebery = "{3c078156-979c-498b-8990-85f7987dd929}";
+        in
+        {
+          programs.firefox = {
+            enable = true;
+            package = mkIf cfg.firefoxMemoryControl.enable firefoxMemoryControl.firefox;
+
+            # Keep profiles in the legacy location rather than Home Manager's XDG default.
+            configPath = mkDefault ".mozilla/firefox";
+
+            # Home Manager owns profiles.ini, so profiles are declared here rather than in Firefox.
+            profiles.default = {
+              id = 0;
+              isDefault = true;
+              path = "default";
+              settings = {
+                "sidebar.position_start" = false;
+
+                # Show the full URL in the address bar.
+                "browser.urlbar.trimURLs" = false;
+                "browser.urlbar.trimHttps" = false;
+                "browser.urlbar.showSearchTerms.enabled" = false;
+              };
+            };
+
+            policies = {
+              ExtensionSettings = genAttrs [ ublock bitwarden sidebery ] (id: {
+                installation_mode = "normal_installed";
+                install_url = "https://addons.mozilla.org/firefox/downloads/latest/${escapeURL id}/latest.xpi";
+              } // optionalAttrs (id == bitwarden) {
+                default_area = "navbar";
+              });
+
+              # Bitwarden handles passwords.
+              OfferToSaveLogins = false;
+
+              "3rdparty".Extensions = {
+                ${bitwarden}.environment.base = "https://pass.${pubDomain}";
+
+                # Enforced over Sidebery's own settings on every load. Tab previews also need its
+                # optional "access your data for all websites" permission, granted once per profile.
+                ${sidebery}.settings = {
+                  colorizeTabs = true;
+                  colorizeTabsBranches = true;
+                  previewTabs = true;
+                };
+              };
+            };
+          };
+        }
+      ))
 
       (mkIf (cfg.manageGraphical && !pkgs.stdenv.isDarwin) {
         systemd.user = {
@@ -474,6 +530,11 @@ in
         };
 
         programs = {
+          firefox.profiles.default = {
+            settings."toolkit.legacyUserProfileCustomizations.stylesheets" = true;
+            userChrome = ./firefox-userChrome.css;
+          };
+
           waybar = import ./waybar.nix { inherit lib pkgs config font; };
           rofi = {
             enable = true;
@@ -518,7 +579,7 @@ in
               "x-scheme-handler/https"
               "x-scheme-handler/about"
               "x-scheme-handler/unknown"
-            ] (_: "chromium-browser.desktop");
+            ] (_: "firefox.desktop");
           };
         };
 

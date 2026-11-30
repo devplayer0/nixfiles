@@ -1,0 +1,20 @@
+/* Animated tab strip adapted from Sidebery's Firefox styles wiki.
+ * https://github.com/mbnuqw/sidebery/wiki/Firefox-Styles-Snippets-(via-userChrome.css)#dynamic-native-tabs-for-hiding-native-horizontal-tabs
+ */
+#TabsToolbar:not([customizing]) {
+  max-height: 4rem;
+  overflow: clip;
+  transition: max-height 180ms ease-in-out, visibility 180ms;
+}
+
+:root:has(#sidebar-box[checked][sidebarcommand="_3c078156-979c-498b-8990-85f7987dd929_-sidebar-action"])
+  #TabsToolbar:not([customizing]) {
+  max-height: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #TabsToolbar:not([customizing]) {
+    transition: none;
+  }
+}
