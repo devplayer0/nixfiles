@@ -137,8 +137,8 @@ Declared in `my.vms.instances` (`cpus`/`threads` are QEMU `smp` values):
 
 | VM | Cores | Threads | Memory | Network | Disks |
 |---|---|---|---|---|---|
-| `estuary` | 2 | 2 | 3 GiB | `base` | `esp` / `nix` / `persist` LVs + WAN NIC passthrough |
-| `shill` | 12 | 2 | 40 GiB | `vms` | `esp` / `nix` / `persist` + `media` / `minio` / `nix-cache` / `jam` LVs |
+| `estuary` | 2 | 2 | 6 GiB | `base` | `esp` / `nix` / `persist` LVs + WAN NIC passthrough |
+| `shill` | 12 | 2 | 34 GiB | `vms` | `esp` / `nix` / `persist` + `media` / `minio` / `nix-cache` / `jam` LVs |
 | `whale2` | 8 | 2 | 16 GiB | `vms` | `esp` / `nix` / `persist` + `oci` LV |
 | `git` | 12 | 2 | 40 GiB | `vms` | `esp` / `nix` / `persist` / `oci` + `git` / `gitea-actions-cache` LVs |
 | `mail` | 3 | 2 | 6 GiB | `vm-mail` tap | `root` / `data` LVs |

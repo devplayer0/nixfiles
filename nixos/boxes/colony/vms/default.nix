@@ -87,7 +87,7 @@
               cpus = 2;
               threads = 2;
             };
-            memory = 3072;
+            memory = 6144;
             networks = {
               # Mellanox ConnectX-2 hackery
               #wan = {
@@ -123,7 +123,7 @@
               cpus = 12;
               threads = 2;
             };
-            memory = 40960;
+            memory = 34816;
             networks.vms.mac = "52:54:00:27:3d:5c";
             cleanShutdown.timeout = 120;
             drives = [ ] ++ (optionals (!config.my.build.isDevVM) [
