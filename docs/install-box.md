@@ -18,6 +18,14 @@ For the installer image itself — what it contains, how it is built and release
   over SSH as `root` with `.keys/deploy.key`. The devshell sets
   `INSTALLER_SSH_OPTS = "-i .keys/deploy.key"`; set `INSTALLER` to the address, and
   `INSTALLER_SSH_PORT` if it is not 22.
+  - Networking is not brought up automatically in the installer (`networking.useNetworkd = false`
+    and `NetworkManager` is not started by default). Configure an interface from the console first
+    (and load its driver if PCI probing did not autoload it, e.g. `modprobe mlx5_core` for a
+    passed-through ConnectX VF).
+  - `install-common.sh` uses a fresh temporary `known_hosts` file with
+    `-o StrictHostKeyChecking=ask` on every invocation. After checking the fingerprint once,
+    prepend `-o StrictHostKeyChecking=accept-new` to `INSTALLER_SSH_OPTS` (keeping
+    `-i .keys/deploy.key`) for non-interactive `installer-shell` / `do-install` calls.
 - **Devshell commands** (from [`devshell/install.nix`](../devshell/install.nix)):
   `installer-shell [cmd]` and `do-install [--no-bootloader] [--no-substitute] <system>`.
 - **`INSTALL_ROOT`** is `/mnt` in the installer's environment — everything is mounted under it and
@@ -147,7 +155,9 @@ file in wholesale either — translate it into the box's own style, and referenc
 
 Create `nixos/boxes/<site>/<host>/default.nix` (a directory, so per-topic files can be added
 alongside it later) declaring `nixos.systems.<host>`, and add its path to the `configs` list in
-[`flake.nix`](../flake.nix). Then `git add` it.
+[`flake.nix`](../flake.nix). VMs hosted on an existing box (such as `palace` or `colony`) live
+under that host's `vms/` directory and are imported from its `vms/default.nix` instead. Then
+`git add` it.
 
 The minimum is `system`, `nixpkgs`, `home-manager` and a `configuration` with the hardware from
 Phase 4, the three filesystems, and networking. Beyond that:
@@ -157,12 +167,13 @@ Phase 4, the three filesystems, and networking. Beyond that:
   names in the `.network` files.
 - **Servers** set `my.server.enable = true`.
 - **Secrets:** set `my.secrets.key` to the ed25519 public key seeded in Phase 3 (the key only, no
-  `root@installer` comment). Note that **every box declares at least one secret** even if its own
+  `root@installer` comment). Note that **most boxes declare at least one secret** even if their own
   config declares none: [`nixos/modules/user.nix`](../nixos/modules/user.nix) adds
-  `user-passwd.txt` whenever `my.user.enable` is on, which is the default. So setting
-  `my.secrets.key` always adds the box to that file's recipients, and
-  `ragenix --rekey-one secrets/user-passwd.txt.age` is required — skip it and the box cannot
-  decrypt its user password on first boot. Confirm what the box actually declares with
+  `user-passwd.txt` whenever `my.user.enable` is on (the default) unless
+  `my.user.passwordSecret = null` (used on untrusted boxes). Setting `my.secrets.key` adds the box
+  to `user-passwd.txt`'s recipients whenever it is declared, requiring
+  `ragenix --rekey-one secrets/user-passwd.txt.age` — skip it and the box cannot decrypt its user
+  password on first boot. Confirm what the box actually declares with
   `nix eval .#nixosConfigurations.<host>.config.age.secrets --apply builtins.attrNames`, and
   re-encrypt each of those files the same way. Create any new secrets with `ragenix -e <path>`.
   Never use `--rekey`, which rewrites every secret in `secrets/`.
@@ -194,9 +205,13 @@ prints the target it resolved.
    regenerating — but any secret added to the box later must be re-encrypted for the new recipient
    list with `ragenix --rekey-one <path>`, one file at a time. Never reach for `ragenix --rekey`:
    it rewrites every secret in `secrets/` and buries the actual change in churn.
-3. **Deploy.** `deploy .#<host>` should now work over the `deploy` user. If the box is staged
-   somewhere without its final DNS name, `deploy --hostname <address> .#<host>` overrides the node
-   hostname for one run.
+3. **Deploy.** `deploy .#<host>` should now work over the `deploy` user.
+   - If the box is staged somewhere without its final DNS name, or before the site's DNS servers
+     (`river`/`stream` at home, `estuary` at colony) have been deployed with its new assignment,
+     `deploy --hostname <address> .#<host>` overrides the node hostname for one run.
+   - Before running `deploy` non-interactively, add the new hostname to `~/.ssh/known_hosts` (for
+     example via a quick `ssh -o StrictHostKeyChecking=accept-new`) so `deploy` does not hang
+     waiting on a host-key confirmation prompt.
 
 ## Phase 8 — Document it
 
