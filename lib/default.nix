@@ -107,7 +107,9 @@ rec {
     then throw "\nFailed assertions:\n${concatStringsSep "\n" (map (x: "- ${x}") failedAssertions)}"
     else showWarnings config.warnings res;
 
-  homeStateVersion' = hmBranch: "23.05";
+  # Home Manager changes some defaults with the state version, so bump these
+  # deliberately and compare the generated homes before and after.
+  homeStateVersion' = hmBranch: if hmBranch == "stable" || hmBranch == "mine-stable" then "26.05" else "26.11";
   homeStateVersion = hmBranch: {
     # The flake passes a default setting, but we don't care about that
     home.stateVersion = mkForce (homeStateVersion' hmBranch);

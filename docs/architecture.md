@@ -99,8 +99,8 @@ Each entry of `nixos.systems` is a submodule defined by `systemOpts` in
      match; a warning is emitted when they deliberately differ.
    - `home-manager.sharedModules` includes every module in `home-manager.modules` plus an inline
      module. The inline module passes `pkgsPath` / `pkgs'`, disables the release check, and pins
-     `home.stateVersion` through `homeStateVersion` (`22.11` for stable-flavoured channels,
-     `23.05` otherwise).
+     `home.stateVersion` through `homeStateVersion` (`26.05` for the stable Home Manager
+     branches, `26.11` otherwise).
 5. Finally `applyAssertions` throws with all failed assertion messages (and shows warnings)
    when the merged configuration is forced.
 
