@@ -1,4 +1,4 @@
-{ lib, pkgs, config, ... }:
+{ lib, pkgs, config, allAssignments, ... }:
 let
   inherit (builtins) mapAttrs toJSON;
   inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep;
@@ -289,6 +289,14 @@ in
         }
         (ssoServer [ "admins" ])
       ];
+      # estuary's Routinator
+      "rpki.${pubDomain}" = {
+        locations."/" = {
+          proxyPass = "http://${allAssignments.estuary.base.ipv4.address}:8323";
+          extraConfig = proxyHeaders;
+        };
+        useACMEHost = pubDomain;
+      };
       "gib.${pubDomain}" = {
         locations."/".proxyPass = "http://jackflix-ctr.${domain}:5055";
         useACMEHost = pubDomain;

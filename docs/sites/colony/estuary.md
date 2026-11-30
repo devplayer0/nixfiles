@@ -4,7 +4,7 @@ The colony edge router and firewall — the box that holds colony's public IPs
 and connects everything else at the site to the internet.
 
 - **Source:** [`nixos/boxes/colony/vms/estuary/`](../../../nixos/boxes/colony/vms/estuary)
-  (`default.nix`, `bgp.nix`, `dns.nix`, `bandwidth.nix`)
+  (`default.nix`, `bgp.nix`, `rpki.nix`, `dns.nix`, `bandwidth.nix`)
 - **Host:** VM on `colony` (gets the WAN NIC by PCI passthrough)
 - **nixpkgs:** `mine-stable`
 
@@ -148,6 +148,21 @@ One pair covers both route servers. See [RIPE routing policy and peering
 records](../../networking.md#ripe-routing-policy-and-peering-records) for the shared attribute
 convention and update procedure.
 
+## RPKI validator
+
+estuary runs [Routinator](https://routinator.docs.nlnetlabs.nl/) in
+[`rpki.nix`](../../../nixos/boxes/colony/vms/estuary/rpki.nix) for the edge routers' route origin
+validation.
+
+- RTR on port 3323 listens on loopback and on the `as211024` addresses, for
+  [`britway`](../../remote/britway.md)'s BIRD across the mesh. The firewall lets it in only from
+  the mesh.
+- The web UI and API on port 8323 listen on the `base` addresses, and the firewall lets only
+  `middleman` in: it publishes them at `rpki.nul.ie`, so nothing reaches Routinator's HTTP
+  server except through nginx.
+- Its cache is on `/persist`.
+- [`portcullis`](portcullis.md#rpki-validator) runs a second one for testing, which nothing uses.
+
 ## VPNs
 
 ### `as211024` L2 mesh
@@ -174,11 +189,12 @@ token-bucket filter on `wan` (outbound) and on an `ifb-wan` IFB device that ingr
 mirrored into (inbound), with
 [`bandwidth.py`](../../../nixos/boxes/colony/vms/estuary/bandwidth.py) as a `bandwidth-limiter`
 service that watches utilisation and can adjust the configured rate. **Currently disabled** — the
-file is not in estuary's `imports` (only `dns.nix` and `bgp.nix` are), so no shaping is applied.
+file is not in estuary's `imports` (only `dns.nix`, `bgp.nix` and `rpki.nix` are), so no shaping is applied.
 
 ## Notable config files
 
 - [`nixos/boxes/colony/vms/estuary/default.nix`](../../../nixos/boxes/colony/vms/estuary/default.nix) — system, networkd, firewall, WireGuard, mesh membership.
 - [`nixos/boxes/colony/vms/estuary/bgp.nix`](../../../nixos/boxes/colony/vms/estuary/bgp.nix) — BIRD2 config.
+- [`nixos/boxes/colony/vms/estuary/rpki.nix`](../../../nixos/boxes/colony/vms/estuary/rpki.nix) — Routinator.
 - [`nixos/boxes/colony/vms/estuary/dns.nix`](../../../nixos/boxes/colony/vms/estuary/dns.nix) — PowerDNS auth + recursor.
 - [`nixos/boxes/colony/vms/estuary/bandwidth.nix`](../../../nixos/boxes/colony/vms/estuary/bandwidth.nix) — WAN shaper (disabled, not imported).

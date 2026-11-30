@@ -86,6 +86,22 @@ in
           ACTION=="add", SUBSYSTEM=="net", DRIVERS=="igc", RUN+="${pkgs.ethtool}/bin/ethtool --set-eee $name eee off"
         '';
 
+        # RPKI validator for testing; nothing uses it until portcullis replaces estuary
+        services.routinator = {
+          enable = true;
+          settings = {
+            rtr-listen = [
+              "${assignments.hi.ipv4.address}:3323"
+              "[${assignments.hi.ipv6.address}]:3323"
+            ];
+            http-listen = [
+              "127.0.0.1:8323"
+            ];
+          };
+        };
+        # Retry if the `hi` addresses aren't up yet
+        systemd.services.routinator.serviceConfig.RestartSec = 5;
+
         environment.systemPackages = with pkgs; [
           pciutils
           usbutils
@@ -169,6 +185,9 @@ in
           };
 
           server.enable = true;
+
+          # Routinator's RTR. The home routers only let trusted networks into `hi`.
+          firewall.tcp.allowed = [ 3323 ];
         };
       };
   };

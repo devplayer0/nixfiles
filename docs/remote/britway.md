@@ -28,6 +28,19 @@ control plane, a tailnet exit node, and the BGP speaker for AS211024.
   sessions authenticated with a password from `britway/bgp-password-vultr.conf`) and exports
   everything to a `bgp.tools` monitoring session. It originates the internal, colony and home
   IPv6 prefixes documented in [networking](../networking.md#domains).
+- **RPKI validation** — BIRD checks route origins against the
+  [Routinator](https://routinator.docs.nlnetlabs.nl/) on
+  [`estuary`](../sites/colony/estuary.md#rpki-validator):
+  - It fills BIRD's `rpki4` / `rpki6` tables over RTR, across the mesh to estuary's `as211024`
+    address.
+  - britway doesn't run a validator itself: with a full table in BIRD, its 2 GiB has no room
+    for one.
+  - Routes that fail route origin validation are rejected on import from external sessions.
+    `import keep filtered` keeps them visible: list them with `birdc show route filtered`.
+  - The BGP sessions keep an `import table`, so BIRD re-runs the import filter whenever the
+    validated data changes.
+  - If the validator goes away, BIRD keeps its last data for two days; after that, routes are
+    accepted unvalidated.
 - **nginx** — reverse proxy fronting headscale (`hs.nul.ie` → `localhost` headscale port),
   with a wildcard ACME cert for `nul.ie` issued via Cloudflare DNS.
 

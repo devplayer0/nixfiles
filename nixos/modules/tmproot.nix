@@ -232,6 +232,13 @@ in
           }
         ];
 
+        # impermanence creates parent directories as 0755, but systemd refuses to start a
+        # `DynamicUser` service whose `/var/lib/private` isn't 0700
+        systemd.tmpfiles.rules = [
+          "z /var/lib/private 0700 root root -"
+          "z ${cfg.persistence.dir}/var/lib/private 0700 root root -"
+        ];
+
         environment.persistence."${cfg.persistence.dir}" = mkAliasDefinitions options.my.tmproot.persistence.config;
 
         virtualisation = {
@@ -485,6 +492,9 @@ in
       })
       (mkIf config.services.wastebin.enable {
         my.tmproot.persistence.config.directories = [ "/var/lib/private/wastebin" ];
+      })
+      (mkIf config.services.routinator.enable {
+        my.tmproot.persistence.config.directories = [ "/var/lib/private/routinator" ];
       })
       (mkIf config.services.photoprism.enable {
         my.tmproot.persistence.config.directories = [

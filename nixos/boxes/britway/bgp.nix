@@ -1,4 +1,4 @@
-{ lib, pkgs, config, assignments, ... }:
+{ lib, pkgs, config, assignments, allAssignments, ... }:
 let
   inherit (lib.my.c.britway) assignedV6;
 
@@ -52,8 +52,32 @@ in
           define PREFIXP = 110;
           define PREFPEER = 120;
 
+          roa4 table rpki4;
+          roa6 table rpki6;
+
+          # estuary's Routinator, over the mesh (britway has no memory to spare for one)
+          protocol rpki rpki_estuary {
+            roa4 { table rpki4; };
+            roa6 { table rpki6; };
+            remote ${allAssignments.estuary.as211024.ipv6.address} port 3323;
+            # Keep the last data for 2 days if the validator goes away
+            retry keep 90;
+            refresh keep 900;
+            expire keep 172800;
+          }
+
+          function rpki_invalid() -> bool {
+            case net.type {
+              NET_IP4: return roa_check(rpki4, net, bgp_path.last_nonaggregated) = ROA_INVALID;
+              NET_IP6: return roa_check(rpki6, net, bgp_path.last_nonaggregated) = ROA_INVALID;
+            }
+            return false;
+          }
+
           filter bgp_import {
-            if net !~ OWNNETSET4 && net !~ OWNNETSET6 then accept; else reject;
+            if net ~ OWNNETSET4 || net ~ OWNNETSET6 then reject;
+            if rpki_invalid() then reject;
+            accept;
           }
           filter bgp_export {
             if net ~ OWNNETSET4 || net ~ OWNNETSET6 then accept; else reject;
@@ -124,6 +148,8 @@ in
             allow local as;
             ipv4 {
               import keep filtered;
+              # Keeps received routes so ROA changes re-run the import filter
+              import table on;
               export none;
             };
           }
@@ -154,6 +180,7 @@ in
             allow local as;
             ipv6 {
               import keep filtered;
+              import table on;
               export filter bgp_export;
             };
           }

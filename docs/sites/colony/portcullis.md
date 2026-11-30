@@ -29,7 +29,8 @@ Not yet in service. The eventual job is to be the physical edge for the colony s
 taking over most of what `estuary` does today — WAN termination, firewalling and NAT, BGP for
 AS211024 and DNS. Some of that functionality stays on `estuary`, and the surrounding network
 topology will change with the move, so the split is not settled yet. Until it is, the config in
-this repository covers only what is needed to boot and reach the box.
+this repository covers what is needed to boot and reach the box, plus an
+[RPKI validator](#rpki-validator) for testing.
 
 ## Network assignments
 
@@ -115,6 +116,17 @@ the persist volume before first boot), so secrets could be encrypted for the box
 it to come up. The box declares nothing of its own yet — only the default `user-passwd.txt` that
 `my.user` brings in.
 
+## RPKI validator
+
+portcullis runs [Routinator](https://routinator.docs.nlnetlabs.nl/), ready for when it takes
+over from `estuary`. Nothing uses it yet: the edge routers validate against
+[estuary's](estuary.md#rpki-validator).
+
+- RTR on port 3323 listens on the `hi` addresses and is open in portcullis's firewall; the home
+  routers only let the trusted colony, mesh and Tailscale prefixes into `hi`.
+- The web UI and API on port 8323 listen on localhost only.
+- Its cache is on `/persist`.
+
 ## Notable config files
 
-- [`nixos/boxes/colony/portcullis/default.nix`](../../../nixos/boxes/colony/portcullis/default.nix) — hardware, filesystems and bootstrap networking.
+- [`nixos/boxes/colony/portcullis/default.nix`](../../../nixos/boxes/colony/portcullis/default.nix) — hardware, filesystems, bootstrap networking and Routinator.

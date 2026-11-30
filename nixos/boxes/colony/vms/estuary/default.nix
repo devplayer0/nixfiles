@@ -72,7 +72,7 @@ in
         kelderAddr = allAssignments.kelder.estuary.ipv4.address or (net.cidr.host 0 prefixes.vip2);
       in
       {
-        imports = [ "${modulesPath}/profiles/qemu-guest.nix" ./dns.nix ./bgp.nix ];
+        imports = [ "${modulesPath}/profiles/qemu-guest.nix" ./dns.nix ./bgp.nix ./rpki.nix ];
 
         config = mkMerge [
           {
