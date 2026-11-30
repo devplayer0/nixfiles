@@ -148,6 +148,17 @@ One pair covers both route servers. See [RIPE routing policy and peering
 records](../../networking.md#ripe-routing-policy-and-peering-records) for the shared attribute
 convention and update procedure.
 
+### Import policy and RPKI
+
+- `bgp_import` rejects our own prefixes and accepts everything else.
+- A local [Routinator](https://routinator.docs.nlnetlabs.nl/) validator feeds BIRD's `rpki4` /
+  `rpki6` tables over RTR on localhost. Its cache lives on `/persist`.
+- Routes that fail route origin validation are tagged with the large community
+  `211024:1000:2` but still accepted, so the number of invalid routes can be checked before
+  they are rejected. Count them with
+  `birdc show route where (211024, 1000, 2) ~ bgp_large_community count`.
+- If the validator goes away, BIRD keeps its last data for two days.
+
 ## VPNs
 
 ### `as211024` L2 mesh

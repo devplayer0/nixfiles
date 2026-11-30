@@ -8,6 +8,14 @@ in
 {
   config = {
     services = {
+      routinator = {
+        enable = true;
+        settings = {
+          rtr-listen = [ "127.0.0.1:3323" "[::1]:3323" ];
+          http-listen = [ "127.0.0.1:8323" ];
+        };
+      };
+
       bird = {
         enable = true;
         package = pkgs.bird2;
@@ -38,8 +46,35 @@ in
           define PREFIXP = 110;
           define PREFPEER = 120;
 
+          # Large community marking routes that fail RPKI route origin validation
+          define LC_RPKI_INVALID = (OWNAS, 1000, 2);
+
+          roa4 table rpki4;
+          roa6 table rpki6;
+
+          protocol rpki rpki_local {
+            roa4 { table rpki4; };
+            roa6 { table rpki6; };
+            remote "127.0.0.1" port 3323;
+            # Keep the last data for 2 days if the validator goes away
+            retry keep 90;
+            refresh keep 900;
+            expire keep 172800;
+          }
+
+          function rpki_invalid() -> bool {
+            case net.type {
+              NET_IP4: return roa_check(rpki4, net, bgp_path.last_nonaggregated) = ROA_INVALID;
+              NET_IP6: return roa_check(rpki6, net, bgp_path.last_nonaggregated) = ROA_INVALID;
+            }
+            return false;
+          }
+
           filter bgp_import {
-            if net !~ OWNNETSET4 && net !~ OWNNETSET6 then accept; else reject;
+            if net ~ OWNNETSET4 || net ~ OWNNETSET6 then reject;
+            # TODO: Reject once the number of invalid routes has been checked
+            if rpki_invalid() then bgp_large_community.add(LC_RPKI_INVALID);
+            accept;
           }
           filter bgp_export {
             if net ~ OWNNETSET4 || net ~ OWNNETSET6 then accept; else reject;

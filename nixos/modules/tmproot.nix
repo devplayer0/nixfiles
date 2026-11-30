@@ -517,6 +517,9 @@ in
       (mkIf config.services.wastebin.enable {
         my.tmproot.persistence.config.directories = [ "/var/lib/private/wastebin" ];
       })
+      (mkIf config.services.routinator.enable {
+        my.tmproot.persistence.config.directories = [ "/var/lib/private/routinator" ];
+      })
       (mkIf config.services.photoprism.enable {
         my.tmproot.persistence.config.directories = [
           {
