@@ -83,7 +83,8 @@ in
               import none;
               export filter {
                 if net ~ OWNNETSET4 then reject;
-                #krt_prefsrc = OWNIP4;
+                # Our own traffic shouldn't come from a peering LAN address
+                if source = RTS_BGP then krt_prefsrc = OWNIP4;
                 accept;
               };
             };
@@ -94,7 +95,7 @@ in
               export filter {
                 if net = HOMENET6 then accept;
                 if net ~ OWNNETSET6 then reject;
-                #krt_prefsrc = OWNIP6;
+                if source = RTS_BGP then krt_prefsrc = OWNIP6;
                 accept;
               };
             };
@@ -229,6 +230,8 @@ in
             description "LUJE.net labs (IPv6)";
             multihop 3;
             neighbor 2a07:cd40:1::9 as 202413;
+            # Keep the Frys-IX address the session has been using
+            source address 2001:7f8:10f::3:3850:196;
           }
 
           protocol bgp ixp6_clueix_rs1 from ixp_bgp6 {
