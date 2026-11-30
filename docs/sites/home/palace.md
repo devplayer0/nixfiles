@@ -195,16 +195,10 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
   [`palace/slop-broker.nix`](../../../nixos/boxes/home/palace/slop-broker.nix).
 - The broker holds the deploy key (age secret `palace/slop-broker-deploy.key`). That key is root on
   every box, so `palace` must be treated as being as sensitive as a workstation with `.keys/`.
-- Deploys are built by `slop-broker-build`, a user without keys that the broker reaches over SSH
-  (`services.slop-broker-builder`). It fetches
-  commits from Gitea with a read-only deploy key on `dev/nixfiles` (age secret
-  `palace/slop-broker-git.key`, mirrored in `/var/lib/slop-broker-build/repository.git`) and builds
-  with `palace`'s Nix daemon, so builds use the host's spare CPU and memory.
-- Because they run agent-written Nix, builds (the `nixbld` group) and the builder's own fetches
-  are kept off internal networks like `lan-untrusted` is (`lib.my.c.internalNets`), and only
-  `git` gets the builder's Gitea key. `nix-daemon.service` has memory limits and a low
-  `CPUWeight`, so builds can't starve the VMs. Builds you run on `palace` yourself are confined
-  the same way.
+- Deploys and cache builds run on [`nix-meister`](nix-meister.md) (`services.slop-broker-builder`),
+  which the broker reaches over SSH (`services.slop-broker.deploy.builder`). Built store paths are
+  copied directly from `nix-meister`'s store to deployment targets or to `object` without landing
+  in `palace`'s store.
 - Agents' use of the builder (the `builder` step of `slop deploy` and `slop build`) asks, showing
   the commits and their diff, with a one-hour lease on offer; commits already on `master` don't
   ask. `slop build` then pushes without asking again, while deploys still ask once built.

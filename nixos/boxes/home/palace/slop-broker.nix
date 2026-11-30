@@ -34,29 +34,12 @@
           owner = "root";
           mode = "0400";
         };
-        # Read-only deploy key for `dev/nixfiles` on Gitea
-        "palace/slop-broker-git.key" = {
-          owner = "slop-broker-build";
-          group = "slop-broker-build";
-          mode = "0400";
-        };
       };
 
       vms.instances.slop-cannon.qemuFlags = [ "device vhost-vsock-pci,guest-cid=${toString slopCannonCid}" ];
 
-      # Builds and the builder run agent-written Nix, so like `lan-untrusted` they only get the
-      # Internet (and `resolved`'s stub, which builds use for DNS)
       firewall.extraRules = ''
         table inet filter {
-          chain agent-builds {
-            ct state established,related return
-            ip daddr 127.0.0.53 meta l4proto { tcp, udp } th dport 53 return
-            ${lib.my.c.internalNets.nftReject}
-          }
-          chain output {
-            meta skgid ${toString config.ids.gids.nixbld} jump agent-builds
-            meta skuid slop-broker-build jump agent-builds
-          }
           # Only `middleman`, which publishes it, may reach the web app; `input` (not `wan-tcp`, which
           # ends in `return`) gets these after everything else
           chain input {
@@ -65,15 +48,6 @@
           }
         }
       '';
-    };
-
-    # Builds commits for `slop deploy` and `slop build`, as a user without keys; reached over SSH
-    # like a separate box
-    services.slop-broker-builder = {
-      enable = true;
-      repository = "git@git.nul.ie:dev/nixfiles.git";
-      keyFile = config.age.secrets."palace/slop-broker-git.key".path;
-      brokerKeys = [ (lib.trim (builtins.readFile lib.my.c.sshKeyFiles.deploy)) ];
     };
 
     services.slop-broker = {
@@ -147,7 +121,13 @@
         enable = true;
         keyFile = config.age.secrets."palace/slop-broker-deploy.key".path;
       };
-      deploy.enable = true;
+      deploy = {
+        enable = true;
+        builder = {
+          hostname = allAssignments.nix-meister.untrusted.ipv4.address;
+          sshOpts = [ "-p" "22" ];
+        };
+      };
       cache = {
         enable = true;
         hostname = "object-ctr.${lib.my.c.colony.domain}";
@@ -170,18 +150,6 @@
         issuer = "https://id.${lib.my.c.pubDomain}";
         clientSecretFile = config.age.secrets."palace/slop-broker-oidc-secret".path;
       };
-    };
-
-    # The ruleset check runs where `slop-broker-build` doesn't exist
-    networking.nftables.preCheckRuleset = ''
-      sed 's/skuid slop-broker-build/skuid nobody/g' -i ruleset.conf
-    '';
-
-    # Builds share the host with the VMs, including the router; keep them from starving those
-    systemd.services.nix-daemon.serviceConfig = {
-      MemoryHigh = "32G";
-      MemoryMax = "40G";
-      CPUWeight = 20;
     };
   };
 }

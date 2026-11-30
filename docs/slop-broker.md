@@ -14,7 +14,8 @@ it; for how it works, read the repository's
 
 | Box | Role |
 |---|---|
-| [`palace`](sites/home/palace.md) | Runs the broker, its builder and the approvals web app's listener; holds the deploy key |
+| [`palace`](sites/home/palace.md) | Runs the broker and the approvals web app's listener; holds the deploy key |
+| [`nix-meister`](sites/home/nix-meister.md) | Runs the builder (`services.slop-broker-builder`) on `untrusted` with its own store on `cellar` |
 | [`slop-cannon`](sites/home/slop-cannon.md) | The agents' VM; reaches the broker over vsock |
 | [`castle`](sites/home/castle.md) | Agents there are a requester over SSH; Dev also approves from it over SSH |
 | [`object`](sites/colony/shill/containers/object.md) | The binary cache that `slop build` pushes to |
