@@ -4,7 +4,9 @@
 , pkg-config
 , makeWrapper
 , cups
+, dbus
 , libGL
+, libxcb
 , libxcursor
 , libxi
 , libxkbcommon
@@ -13,6 +15,7 @@
 , vulkan-loader
 , wayland
 , xdg-utils
+, zenity
 }:
 rustPlatform.buildRustPackage rec {
   pname = "tracedraw";
@@ -44,7 +47,9 @@ rustPlatform.buildRustPackage rec {
   postFixup = ''
     wrapProgram "$out/bin/tracedraw" \
       --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath [
+        dbus
         libGL
+        libxcb
         libxcursor
         libxi
         libxkbcommon
@@ -53,7 +58,7 @@ rustPlatform.buildRustPackage rec {
         vulkan-loader
         wayland
       ]}" \
-      --suffix PATH : "${lib.makeBinPath [ cups xdg-utils ]}"
+      --suffix PATH : "${lib.makeBinPath [ cups xdg-utils zenity ]}"
   '';
 
   meta = {
