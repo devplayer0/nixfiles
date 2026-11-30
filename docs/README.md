@@ -78,7 +78,8 @@ h.nul.ie
 │   ├── sfh ──── container host VM ("shill from home")
 │   │   ├── hass ── Home Assistant + Frigate + MQTT (container)
 │   │   └── unifi ─ UniFi controller (container)
-│   └── slop-cannon ─ coding agents via Paseo (VM, on untrusted)
+│   ├── slop-cannon ─ coding agents via Paseo (VM, on untrusted)
+│   └── nix-meister ─ slop-broker Nix builder (VM, on untrusted)
 ├── stream (physical secondary router — Virgin Media WAN)
 └── castle (workstation / gaming desktop — netboot, NVMe-oF root)
 ```

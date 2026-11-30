@@ -103,7 +103,7 @@ in
             extraOptions = [ "-A /var/log/smartd/" "--interval=600" ];
           };
           udev.extraRules = ''
-            ACTION=="add", SUBSYSTEM=="net", ENV{ID_NET_DRIVER}=="mlx5_core", ENV{ID_PATH}=="pci-0000:44:00.0", ATTR{device/sriov_numvfs}="6"
+            ACTION=="add", SUBSYSTEM=="net", ENV{ID_NET_DRIVER}=="mlx5_core", ENV{ID_PATH}=="pci-0000:44:00.0", ATTR{device/sriov_numvfs}="7"
           '';
         };
 
@@ -226,6 +226,14 @@ in
                   VLANId=${toString vlans.untrusted}
                   LinkState=auto
                   MACAddress=52:54:00:71:22:ea
+                  MACSpoofCheck=yes
+
+                  # nix-meister (untrusted)
+                  [SR-IOV]
+                  VirtualFunction=6
+                  VLANId=${toString vlans.untrusted}
+                  LinkState=auto
+                  MACAddress=52:54:00:66:c3:6e
                   MACSpoofCheck=yes
                 '';
               };

@@ -1,7 +1,7 @@
 # palace
 
-The physical VM host for the home site. Runs the `river`, `cellar`, `sfh` and `slop-cannon` VMs and
-feeds them SR-IOV VFs, PCI NVMe drives, LVM disks and an NVMe-oF disk.
+The physical VM host for the home site. Runs the `river`, `cellar`, `sfh`, `slop-cannon` and
+`nix-meister` VMs and feeds them SR-IOV VFs, PCI NVMe drives, LVM disks and NVMe-oF disks.
 
 - **Source:** [`nixos/boxes/home/palace/default.nix`](../../../nixos/boxes/home/palace/default.nix)
   (VM definitions in [`palace/vms/default.nix`](../../../nixos/boxes/home/palace/vms/default.nix))
@@ -37,7 +37,7 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 ## Networking
 
 100G `uplink-dave` (mlx5, MTU 9000) connects to the `dave` switch and carries `lan-hi` (VLAN 100,
-the `hi` assignment). A udev rule creates six SR-IOV VFs on the PF. Two physically separate Intel
+the `hi` assignment). A udev rule creates seven SR-IOV VFs on the PF. Two physically separate Intel
 connections lead to `jim`: `host-jim` serves `palace` and `sfh`, while `river-jim-phy` is exported
 exclusively to `river`.
 
@@ -66,7 +66,7 @@ BPDUs without a guest-to-host receive-filter synchronization service.
 ```text
 dave
 └─ palace uplink-dave (ConnectX-4 PF)
-   ├─ VLAN 100 ───────────────────────────────> palace lan-hi ───> cellar NVMe/RDMA (slop-cannon's disk)
+   ├─ VLAN 100 ───────────────────────────────> palace lan-hi ───> cellar NVMe/RDMA (guest disks)
    ├─ VF 0  cellar-hi ────────────────────────> cellar lan-hi
    ├─ VF 1  river-rdma ───────────────────────> river rdma-hi ──> cellar NVMe/RDMA
    ├─ VF 2  sfh-hi ───────────────────────────> sfh lan-hi ─────> cellar NVMe/RDMA
@@ -74,7 +74,8 @@ dave
    │                                             ├─> hass host0
    │                                             └─> unifi host0
    ├─ VF 4  river-dave ───────────────────────> river lan-dave ──┐
-   └─ VF 5  slop-cannon-ut ───> slop-cannon lan-untrusted        │
+   ├─ VF 5  slop-cannon-ut ───> slop-cannon lan-untrusted        │
+   └─ VF 6  nix-meister-ut ───> nix-meister lan-untrusted        │
                                                                  ├─> river lan (RSTP)
 jim                                                              │
 ├─ palace river-jim-phy ── river-jim-tap ─────> river lan-jim ───┘
@@ -104,13 +105,13 @@ from the host to its guests. Interface names in the destination columns belong t
 
 | Switch port | Host interface | Host networks | Guest handoff |
 |---|---|---|---|
-| `dave` `palace` | `uplink-dave` | VLAN 100 → `lan-hi` | Six PCI VFs, listed below |
+| `dave` `palace` | `uplink-dave` | VLAN 100 → `lan-hi` | Seven PCI VFs, listed below |
 | `jim` `palace` | `host-jim` | Native `core` → `lan-core`; VLAN 110 → `lan-lo-phy` → `lan-lo` | `sfh-core-tap` and `sfh-lo-tap` |
 | `jim` `river` | `river-jim-phy` | No host L3 configuration | `river-jim-tap` macvtap → `river` `lan-jim` |
 
 #### ConnectX-4 VFs
 
-All six VFs belong to `uplink-dave`. VLAN filtering and carrier policy are applied on the PF.
+All seven VFs belong to `uplink-dave`. VLAN filtering and carrier policy are applied on the PF.
 
 | VF / PCI BDF | QEMU device | Guest | Guest interface | VLAN / carrier | Role |
 |---|---|---|---|---|---|
@@ -120,6 +121,7 @@ All six VFs belong to `uplink-dave`. VLAN filtering and carrier policy are appli
 | 3 / `44:00.4` | `sfh-ctrs` | [sfh](sfh/README.md#networking) | `ctrs-hi` | 100 / forced up | Container `hi` network |
 | 4 / `44:00.5` | `river-dave` | [river](river.md#virtual-machine-and-network-attachment) | `lan-dave` | Unfiltered trunk / automatic | Preferred RSTP attachment |
 | 5 / `44:00.6` | `slop-cannon-ut` | [slop-cannon](slop-cannon.md#network) | `lan-untrusted` | 120 / automatic | Agents' only network. MAC spoof checking is on. |
+| 6 / `44:00.7` | `nix-meister-ut` | [nix-meister](nix-meister.md#network) | `lan-untrusted` | 120 / automatic | Builder's only network. MAC spoof checking is on. |
 
 #### Virtual Ethernet handoffs
 
@@ -143,42 +145,44 @@ run before stage-two module loading. `sfh` requires the `frigate` LV before QEMU
 |---|---|---|---|---|
 | `cellar` | 8c × 2t | 16 GiB | `cellar-hi` VF 0 (`44:00.1`); NVMe `41:00.0`–`43:00.0` | pinned to NUMA node 1; split IRQ chip + vIOMMU |
 | `river` | 3c × 2t | 4 GiB | `river-rdma` VF 1 (`44:00.2`), `river-dave` VF 4 (`44:00.5`), `river-jim-tap` | only an ESP local disk (plus an installer ISO) — root is NVMe-oF from `cellar` |
-| `sfh` | 8c × 2t | 32 GiB | `sfh-hi` VF 2 (`44:00.3`), `sfh-ctrs` VF 3 (`44:00.4`); two USB host ports | no boot disk — netboots; gets the `hdds/frigate` LV |
+| `sfh` | 8c × 2t | 16 GiB | `sfh-hi` VF 2 (`44:00.3`), `sfh-ctrs` VF 3 (`44:00.4`); two USB host ports | no boot disk — netboots; gets the `hdds/frigate` LV |
 | `slop-cannon` | 16c × 2t | 24 GiB | `slop-cannon-ut` VF 5 (`44:00.6`) | disk is NVMe-oF from `cellar`, connected by `palace` (plus an installer ISO) |
+| `nix-meister` | 16c × 2t | 32 GiB | `nix-meister-ut` VF 6 (`44:00.7`) | disk is NVMe-oF from `cellar`, connected by `palace` (plus an installer ISO) |
 
-`slop-cannon`'s vCPUs are overcommitted (the VMs total more vCPUs than the host's 32 threads) so
-coding agents can burst; `vm@slop-cannon` has a low `CPUWeight`, so `cellar`, `river` and `sfh`
-win under contention.
+`slop-cannon`'s and `nix-meister`'s vCPUs are overcommitted (the VMs total more vCPUs than the
+host's 32 threads) so agents and builds can burst; both units have a low `CPUWeight`, so `cellar`,
+`river` and `sfh` win under contention.
 
 Boot ordering is enforced with systemd dependencies: `vm@river` waits for `cellar`'s SSH port (and
 for the `river-jim-tap` device), and `vm@sfh` waits for `river` — storage first, then the router,
-then everything that boots off both. `vm@slop-cannon` waits only for its disk (below); nothing
-waits for it.
+then everything that boots off both. `vm@slop-cannon` and `vm@nix-meister` wait only for their
+disks (below); nothing waits for them.
 
 `vm@` units don't restart on deploy (`restartIfChanged = false`); a changed VM config applies the
 next time the VM starts.
 
-### `slop-cannon`'s disk
+### Guest disks on `cellar`
 
-`palace` is an NVMe-oF initiator for one guest: `slop-cannon`'s disk is
-`nqn.2016-06.io.spdk:slop-cannon` on [`cellar`](cellar.md), connected by `palace` (`my.nvme.uuid`
-is its host NQN) and passed to QEMU as a virtio disk. The guest never speaks NVMe-oF itself:
-SPDK only checks the host NQN, which root in the guest could forge.
+`palace` is an NVMe-oF initiator for its untrusted guests: `slop-cannon`'s disk
+(`nqn.2016-06.io.spdk:slop-cannon`) and `nix-meister`'s disk (`nqn.2016-06.io.spdk:nix-meister`)
+on [`cellar`](cellar.md) are connected by `palace` (`my.nvme.uuid` is its host NQN) and passed to
+QEMU as virtio disks. Neither guest speaks NVMe-oF itself: SPDK only checks the host NQN, which
+root in a guest could forge.
 
-`palace` hosts `cellar`, so the connection is kept out of `palace`'s own boot and shutdown:
+`palace` hosts `cellar`, so both connections are kept out of `palace`'s own boot and shutdown:
 
-- `slop-cannon-disk.service` waits for `cellar`'s SSH port, runs `nvme connect -t rdma` over
-  `lan-hi` and disconnects on stop. It is `BindsTo` / `After` `vm@cellar`, and only
-  `vm@slop-cannon` requires it. Nothing in the initrd, `fileSystems` or `multi-user.target` uses
-  the disk.
-- Shutdown runs in reverse: `vm@slop-cannon`, then the disconnect, then `cellar`.
+- `slop-cannon-disk.service` and `nix-meister-disk.service` wait for `cellar`'s SSH port, run
+  `nvme connect -t rdma` over `lan-hi` and disconnect on stop. Each is `BindsTo` / `After`
+  `vm@cellar`, and only its own `vm@` unit requires it. Nothing in the initrd, `fileSystems` or
+  `multi-user.target` uses these disks.
+- Shutdown runs in reverse: the guest VM, then its disk disconnect, then `cellar`.
 - `--ctrl-loss-tmo 60`: if `cellar` dies, the controller is removed after a minute and QEMU sees
   I/O errors, instead of the kernel retrying forever.
-- `devices/global_filter` rejects `/dev/nvme*` in `lvm.conf`, so `palace` never activates the
+- `devices/global_filter` rejects `/dev/nvme*` in `lvm.conf`, so `palace` never activates a
   guest's volume group (also called `main`). `palace` has no NVMe of its own.
   - The filter has no accept pattern: LVM accepts a device if any of its names matches one, and
-    the disk's `/dev/disk/by-*` links would.
-  - Without it, `palace` sees two VGs called `main`, and LVM commands naming `main` refuse to
+    the disks' `/dev/disk/by-*` links would.
+  - Without it, `palace` sees multiple VGs called `main`, and LVM commands naming `main` refuse to
     run.
 
 ## `slop-broker`
@@ -234,6 +238,6 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
 - [`nixos/boxes/home/palace/default.nix`](../../../nixos/boxes/home/palace/default.nix) — host
   hardware, networkd (links/bridges/SR-IOV), LVM.
 - [`nixos/boxes/home/palace/vms/default.nix`](../../../nixos/boxes/home/palace/vms/default.nix) —
-  VM instances, boot ordering and `slop-cannon`'s disk connection.
+  VM instances, boot ordering and guest disk connections.
 - [`nixos/boxes/home/palace/slop-broker.nix`](../../../nixos/boxes/home/palace/slop-broker.nix) —
   the broker's policy for `slop-cannon`, its deploy key and the VM's vsock device.

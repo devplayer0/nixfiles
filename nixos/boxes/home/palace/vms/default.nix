@@ -1,6 +1,7 @@
 {
   imports = [
     ./cellar
+    ./nix-meister.nix
     ./river.nix
     ./sfh
     ./slop-cannon.nix
@@ -28,11 +29,14 @@
       };
     };
 
-    # `slop-cannon`'s disk: a partition of `cellar`'s RAID, connected here so the guest never
-    # speaks NVMe-oF itself
+    # Guest disks on `cellar`'s RAID, connected here so untrusted guests never speak NVMe-oF
     slopDisk = {
       nqn = "nqn.2016-06.io.spdk:slop-cannon";
       device = "/dev/disk/by-id/nvme-SPDK_bdev_Controller_SPDK00000000000004";
+    };
+    nixMeisterDisk = {
+      nqn = "nqn.2016-06.io.spdk:nix-meister";
+      device = "/dev/disk/by-id/nvme-SPDK_bdev_Controller_SPDK00000000000005";
     };
   in
   {
@@ -86,6 +90,30 @@
           done
         '';
       };
+
+      # Stops before `cellar` does, and gives up on a dead target rather than hanging I/O on `palace`
+      mkCellarDiskService = name: disk: mkMerge [
+        (awaitVM "cellar")
+        {
+          description = "Connect ${name}'s NVMe-oF disk";
+          path = with pkgs; [ nvme-cli systemd ];
+          script = ''
+            until nvme connect -t rdma -a ${allAssignments.cellar.hi.ipv4.address} -s 4420 \
+              -n ${disk.nqn} -q nqn.2014-08.org.nvmexpress:uuid:${uuid} --ctrl-loss-tmo 60; do
+              sleep 5
+            done
+            udevadm wait --timeout 30 ${disk.device}
+          '';
+          preStop = ''
+            nvme disconnect -n ${disk.nqn}
+          '';
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            TimeoutStartSec = "5min";
+          };
+        }
+      ];
     in
     {
       "vm@cellar" = {
@@ -109,35 +137,21 @@
       ];
       "vm@sfh" = (awaitVM "river");
 
-      # Only `vm@slop-cannon` needs this; stops before `cellar` does, and gives up on a dead
-      # target rather than hanging I/O on `palace`
-      slop-cannon-disk = mkMerge [
-        (awaitVM "cellar")
-        {
-          description = "Connect slop-cannon's NVMe-oF disk";
-          path = with pkgs; [ nvme-cli systemd ];
-          script = ''
-            until nvme connect -t rdma -a ${allAssignments.cellar.hi.ipv4.address} -s 4420 \
-              -n ${slopDisk.nqn} -q nqn.2014-08.org.nvmexpress:uuid:${uuid} --ctrl-loss-tmo 60; do
-              sleep 5
-            done
-            udevadm wait --timeout 30 ${slopDisk.device}
-          '';
-          preStop = ''
-            nvme disconnect -n ${slopDisk.nqn}
-          '';
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            TimeoutStartSec = "5min";
-          };
-        }
-      ];
+      slop-cannon-disk = mkCellarDiskService "slop-cannon" slopDisk;
       "vm@slop-cannon" = {
         requires = [ "slop-cannon-disk.service" ];
         bindsTo = [ "slop-cannon-disk.service" ];
         after = [ "slop-cannon-disk.service" ];
         # Coding agents; keep storage and the router responsive
+        serviceConfig.CPUWeight = 20;
+      };
+
+      nix-meister-disk = mkCellarDiskService "nix-meister" nixMeisterDisk;
+      "vm@nix-meister" = {
+        requires = [ "nix-meister-disk.service" ];
+        bindsTo = [ "nix-meister-disk.service" ];
+        after = [ "nix-meister-disk.service" ];
+        # Builds for `slop-broker`; keep storage and the router responsive
         serviceConfig.CPUWeight = 20;
       };
     };
@@ -225,7 +239,7 @@
               cpus = 8;
               threads = 2;
             };
-            memory = 32768;
+            memory = 16384;
             cleanShutdown.timeout = 120;
             networks = {
               netboot = {
@@ -282,6 +296,28 @@
               slop-cannon-ut = {
                 index = 0;
                 hostBDF = "44:00.6";
+              };
+            };
+          };
+
+          nix-meister = {
+            uuid = "5e0af688-828f-409f-a32b-d5be4706d853";
+            cpu = "host,topoext";
+            # Overcommitted so builds can burst; `vm@nix-meister` has a low CPU weight
+            smp = {
+              cpus = 16;
+              threads = 2;
+            };
+            memory = 32768;
+            cleanShutdown.timeout = 120;
+            drives = [
+              installerDisk
+              (mkMerge [ (vm.blockDisk "disk" nixMeisterDisk.device) { frontendOpts.bootindex = 0; } ])
+            ];
+            hostDevices = {
+              nix-meister-ut = {
+                index = 0;
+                hostBDF = "44:00.7";
               };
             };
           };

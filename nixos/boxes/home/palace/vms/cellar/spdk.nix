@@ -152,6 +152,13 @@ in
             hostnqn =
               "nqn.2014-08.org.nvmexpress:uuid:a5b573fe-59e0-4760-802d-4b6d2df6dcf2";
             serial = "SPDK00000000000004";
+          }) ++ (nvmfBdev {
+            # `nix-meister`'s disk; `palace` connects it and hands it to the VM
+            bdev = "NVMeRaidp5";
+            nqn = "nqn.2016-06.io.spdk:nix-meister";
+            hostnqn =
+              "nqn.2014-08.org.nvmexpress:uuid:a5b573fe-59e0-4760-802d-4b6d2df6dcf2";
+            serial = "SPDK00000000000005";
           });
         };
       };

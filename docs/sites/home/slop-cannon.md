@@ -58,7 +58,7 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 - The root is `tmproot`; `/tmp` is its own LV, cleaned on boot and mounted with `discard`, so
   agents' scratch files don't use RAM and freed space returns to the pool.
 - The disk is `nqn.2016-06.io.spdk:slop-cannon` on [`cellar`](cellar.md), connected by `palace`
-  (see [`palace`'s disk notes](palace.md#slop-cannons-disk)). The guest never speaks NVMe-oF.
+  (see [`palace`'s guest disk notes](palace.md#guest-disks-on-cellar)). The guest never speaks NVMe-oF.
 
 ## Users and secrets
 
