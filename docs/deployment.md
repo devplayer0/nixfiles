@@ -61,6 +61,8 @@ Generated profiles deploy in this order:
 node `sshOpts`. Box and home targets use the same `my.deploy.enable` gate and `@` → `-at-`
 mangling as `deploy`. If a box sets `my.deploy.sshHostnames`, the command checks the
 addresses in order for a reachable SSH port and uses the last address if the earlier checks fail.
+The rendered deploy-rs node carries them as `sshHostnames`, which deploy-rs ignores;
+[slop-broker](slop-broker.md) picks from them the same way.
 
 For NixOS containers, use `ssh-machine middleman` or `ssh-machine shill.container-middleman`.
 The qualified name selects the host when multiple containers share a name or a deploy node has

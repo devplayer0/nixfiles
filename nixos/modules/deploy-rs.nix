@@ -101,7 +101,7 @@ in
     enable = mkBoolOpt' true "Whether to expose deploy-rs configuration for this system.";
     inherit (lib.my.deploy-rs) node;
     sshHostnames = mkOpt' (listOf str) [ ]
-      "Addresses for ssh-machine in order of preference. Defaults to the deploy-rs hostname.";
+      "Addresses for ssh-machine and slop-broker in order of preference, also on the deploy-rs node as `sshHostnames`. Defaults to the deploy-rs hostname.";
 
     generate = {
       system = {

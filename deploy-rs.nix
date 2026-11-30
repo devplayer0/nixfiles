@@ -1,7 +1,7 @@
 { lib, config, ... }:
 let
   inherit (builtins) replaceStrings attrNames mapAttrs;
-  inherit (lib) nameValuePair mapAttrs' intersectLists filterAttrs mkOption;
+  inherit (lib) nameValuePair mapAttrs' intersectLists filterAttrs mkOption optionalAttrs;
 
   cfg = config.deploy-rs;
 
@@ -56,19 +56,27 @@ in
         magicRollback = false;
       };
 
-      # Filter out null values so deploy merges overriding options correctly
-      rendered = lib.my.deploy-rs.filterOpts cfg.deploy;
+      # Filter out null values so deploy merges overriding options correctly. Nodes with several
+      # addresses list them as `sshHostnames`, which deploy-rs ignores and slop-broker tries in
+      # order.
+      rendered =
+        let
+          filtered = lib.my.deploy-rs.filterOpts cfg.deploy;
+          withHostnames = name: node:
+            let hostnames = systems.${name}.configuration.config.my.deploy.sshHostnames or [ ];
+            in node // optionalAttrs (hostnames != [ ]) { sshHostnames = hostnames; };
+        in
+        filtered // { nodes = mapAttrs withHostnames filtered.nodes; };
 
       sshConnections = mapAttrs (name: node:
       let
         system = systems.${name}.configuration.config or null;
-        hostnames = if system == null then [ ] else system.my.deploy.sshHostnames;
         instances = if system == null then { } else system.my.containers.instances;
       in
       {
         inherit (node) sshUser;
         sshOpts = cfg.rendered.sshOpts ++ node.sshOpts;
-        hostnames = if hostnames == [ ] then [ node.hostname ] else hostnames;
+        hostnames = node.sshHostnames or [ node.hostname ];
         containers = attrNames instances;
         sudo = node.sudo or (cfg.rendered.sudo or "sudo -u");
       }) cfg.rendered.nodes;
