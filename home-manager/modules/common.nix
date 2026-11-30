@@ -84,6 +84,8 @@ in
         # never care about.
         home-manager.enable = true;
 
+        ripgrep.enable = true;
+
         git = {
           enable = true;
           settings = {

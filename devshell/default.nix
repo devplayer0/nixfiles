@@ -26,13 +26,16 @@ in
   packages = with pkgs; [
     coreutils
     determinate-nix
+    ripgrep
+    jujutsu
+    go-grip
+
     rage
     wireguard-tools
+
     (pkgs.writeShellScriptBin "deploy" ''
       exec ${deploy-rs.deploy-rs}/bin/deploy --skip-checks "$@"
     '')
     home-manager
-    jujutsu
-    go-grip
   ];
 }
