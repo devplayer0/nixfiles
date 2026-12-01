@@ -545,6 +545,23 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
   - **Shared pieces:** our aggregates are in `lib.my.c.as211024.aggregates`, and
     [`lib/bgp.nix`](../lib/bgp.nix) (`lib.my.bgp`) has session helpers, the bgp.tools collector
     session and the mesh statics both edges carry.
+  - **Import limits:** upstreams warn above a full table with room to grow. Peers and route
+    servers restart when they exceed a limit set for the session.
+
+### BGP communities
+
+Routes carry large communities under 211024. Any we receive from outside are stripped first, so
+only ours mean anything.
+
+| Community | Set when | Meaning |
+|---|---|---|
+| `211024:1:1` | Imported | Learned from an upstream |
+| `211024:1:2` | Imported | Learned from an IXP route server |
+| `211024:1:3` | Imported | Learned from a direct peer |
+| `211024:2:<site>` | Originated | Our prefix, originated at the site numbered in `lib.my.c.as211024.bgpSites` |
+
+Prefixes go out to external sessions only when they're both listed as announced and carry an
+origin community.
 
 ### RIPE routing policy and peering records
 

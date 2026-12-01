@@ -453,6 +453,12 @@ rec {
       colony = "2a0e:97c0:4d2::/48";
       internal = "2a0e:97c0:4df::/48";
     };
+    # For the `(211024, 2, site)` BGP community marking where a prefix was originated
+    bgpSites = {
+      colony = 1;
+      home = 2;
+      britway = 3;
+    };
 
     trusted = {
       v4 = [

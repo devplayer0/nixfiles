@@ -12,11 +12,28 @@ let
   familyOf = addr: if lib.my.isIPv6 addr then "ipv6" else "ipv4";
   short = family: if family == "ipv4" then "4" else "6";
 
-  # Import policy and preference for each session role
+  # Per role: local preference, the `(asn, 1, x)` community marking where routes were learned, and
+  # import limits
   roles = {
-    upstream = { preference = 100; };
-    peer = { preference = 120; };
-    routeServer = { preference = 110; };
+    upstream = {
+      preference = 100;
+      learned = 1;
+      # A full table, with room to grow; a jump past this is logged rather than cut off
+      maxPrefix = { ipv4 = 1500000; ipv6 = 400000; };
+      limitAction = "warn";
+    };
+    routeServer = {
+      preference = 110;
+      learned = 2;
+      maxPrefix = { };
+      limitAction = "restart";
+    };
+    peer = {
+      preference = 120;
+      learned = 3;
+      maxPrefix = { };
+      limitAction = "restart";
+    };
     # Monitoring sessions (e.g. bgp.tools): we send everything and accept nothing
     collector = { };
   };
@@ -69,6 +86,11 @@ let
         File holding the MD5 password as a quoted BIRD string (e.g. `"secret"`).
       '';
       preference = nullOrOpt' ints.unsigned "Local preference, overriding the role's default.";
+      maxPrefix = genAttrs families (family: nullOrOpt' ints.positive ''
+        Maximum number of ${family} routes to accept, overriding the role's default.
+      '');
+      limitAction = nullOrOpt' (enum [ "warn" "block" "restart" "disable" ])
+        "What to do when the session goes over `maxPrefix`, overriding the role's default.";
       extraConfig = mkOpt' lines "" "Extra BIRD config for the protocol.";
     };
   };
@@ -102,7 +124,14 @@ let
     in
     block "protocol static static${short family}" (
       mapAttrsToList route statics
-      ++ block' family [ "import all;" "export none;" ]
+      ++ block' family (
+        (if cfg.site == null then [ "import all;" ] else block' "import filter" [
+          "# Mark our own prefixes as originated here"
+          "if net ~ ${ownSet family} then bgp_large_community.add((${toString cfg.asn}, 2, ${toString cfg.site}));"
+          "accept;"
+        ])
+        ++ [ "export none;" ]
+      )
     );
 
   kernelProtocol = family:
@@ -129,8 +158,14 @@ let
 
   channel = name: s: family:
     let
+      role = roles.${s.role};
       announced = announcedTo name family;
-      preference = if s.preference != null then s.preference else roles.${s.role}.preference;
+      preference = if s.preference != null then s.preference else role.preference;
+      maxPrefix = if s.maxPrefix.${family} != null then s.maxPrefix.${family} else role.maxPrefix.${family} or null;
+      limitAction = if s.limitAction != null then s.limitAction else role.limitAction;
+      # With an origin site set, external export also needs our origin community
+      exportCond = "net ~ ${prefixSet announced}"
+        + optionalString (cfg.site != null) " && bgp_large_community ~ [(${toString cfg.asn}, 2, *)]";
     in
     block' family (if s.role == "collector" then [
       "import none;"
@@ -142,8 +177,11 @@ let
       "# Keeps received routes so ROA changes re-run the import filter"
       "import table on;"
     ] ++ [
-      "import filter bgp_import;"
-      (if announced == [ ] then "export none;" else "export where net ~ ${prefixSet announced};")
+      "import filter bgp_import_${s.role};"
+    ] ++ optionalLines (maxPrefix != null) [
+      "import limit ${toString maxPrefix} action ${limitAction};"
+    ] ++ [
+      (if announced == [ ] then "export none;" else "export where ${exportCond};")
       "preference ${toString preference};"
     ]);
 
@@ -203,14 +241,27 @@ let
     ++ [ "return false;" ]
   );
 
+  asn = toString cfg.asn;
+  usedRoles = lib.unique (filter (r: r != "collector")
+    (mapAttrsToList (_: s: s.role) enabledSessions));
+
+  importFilter = role: block "filter bgp_import_${role}" (
+    [ "if net ~ ${ownSet "ipv4"} || net ~ ${ownSet "ipv6"} then reject;" ]
+    ++ optionalLines rpkiEnabled [ "if rpki_invalid() then reject;" ]
+    ++ [
+      "# Our own communities only mean something when we set them"
+      "bgp_large_community.delete([(${asn}, *, *)]);"
+      "bgp_large_community.add((${asn}, 1, ${toString roles.${role}.learned}));"
+      "accept;"
+    ]
+  );
+
   sections = [
     [ ''router id from "${cfg.routerIdFrom}";'' ]
     (optionalLines rpkiEnabled rpkiConfig)
-    (block "filter bgp_import" (
-      [ "if net ~ ${ownSet "ipv4"} || net ~ ${ownSet "ipv6"} then reject;" ]
-      ++ optionalLines rpkiEnabled [ "if rpki_invalid() then reject;" ]
-      ++ [ "accept;" ]
-    ))
+  ]
+  ++ map importFilter usedRoles
+  ++ [
     ([ "protocol device {}" ] ++ block "protocol direct" [
       "interface ${concatMapStringsSep ", " (i: ''"${i}"'') cfg.directInterfaces};"
       "ipv4;"
@@ -242,6 +293,11 @@ in
     package = mkOpt' package pkgs.bird3 "BIRD package to run.";
     asn = mkOpt' ints.unsigned lib.my.c.as211024.asn "Our AS number.";
     routerIdFrom = mkOpt' str null "Interface whose address is used as the router ID.";
+    site = nullOrOpt' ints.unsigned ''
+      Site number (from `lib.my.c.as211024.bgpSites`) for the `(asn, 2, site)` community marking
+      prefixes originated here. When set, only prefixes carrying an origin community are announced
+      externally.
+    '';
     allowLocalAs = mkBoolOpt' false ''
       Whether to accept routes with our own AS in the path from external sessions (they're still
       rejected for our own prefixes).

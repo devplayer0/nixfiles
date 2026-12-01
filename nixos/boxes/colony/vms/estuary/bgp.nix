@@ -18,6 +18,7 @@ in
     my.bgp = {
       enable = true;
       routerIdFrom = "wan";
+      site = lib.my.c.as211024.bgpSites.colony;
       # So we can see routes we announce from other routers
       allowLocalAs = true;
       rpki.validators.local.address = "::1";
