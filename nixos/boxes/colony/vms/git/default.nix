@@ -236,7 +236,14 @@ in
                         "^~ /v2/".proxyPass = giteaTarget;
                         "^~ /attachments/".proxyPass = giteaTarget;
                         "^~ /user/oauth2/".proxyPass = giteaTarget;
-                        "~ ^/(?!api/|v2/|user/|attachments/)[^/]+/[^/]+/(info/refs|git-upload-pack|git-receive-pack|info/lfs(/.*)?|releases/download/.*)$".proxyPass = giteaTarget;
+                        "~ ^/(?!api/|v2/|user/|attachments/)[^/]+/[^/]+/(info/refs|git-upload-pack|git-receive-pack|info/lfs(/.*)?|releases/download/.*)$" = {
+                          proxyPass = giteaTarget;
+                          extraConfig = ''
+                            # Large clones and pushes (e.g. nixpkgs) can exceed the global 60s timeout while packing.
+                            proxy_read_timeout 10m;
+                            proxy_send_timeout 10m;
+                          '';
+                        };
 
                         # Expensive web endpoints (archives, blame, commit trees, Actions UI, search)
                         # go through Anubis with global + per-IP concurrency caps.
