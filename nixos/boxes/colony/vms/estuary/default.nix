@@ -68,6 +68,8 @@ in
         inherit (lib) flatten mkIf mkMerge mkForce optional;
         inherit (lib.my) networkdAssignment;
         inherit (lib.my.c) networkd;
+
+        kelderAddr = allAssignments.kelder.estuary.ipv4.address or (net.cidr.host 0 prefixes.vip2);
       in
       {
         imports = [ "${modulesPath}/profiles/qemu-guest.nix" ./dns.nix ./bgp.nix ];
@@ -164,7 +166,7 @@ in
                     wireguardPeers = [
                       {
                         PublicKey = "7N9YdQaCMWWIwAnW37vrthm9ZpbnG4Lx3gheHeRYz2E=";
-                        AllowedIPs = [ allAssignments.kelder.estuary.ipv4.address ];
+                        AllowedIPs = [ kelderAddr ];
                         PersistentKeepalive = 25;
                       }
                     ];
@@ -379,7 +381,7 @@ in
                   matchConfig.Name = "kelder";
                   routes = [
                     {
-                      Destination = allAssignments.kelder.estuary.ipv4.address;
+                      Destination = kelderAddr;
                       Scope = "link";
                     }
                   ];

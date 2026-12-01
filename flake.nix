@@ -212,7 +212,8 @@
         nixos/boxes/home/castle
         nixos/boxes/britway
         nixos/boxes/britnet.nix
-        nixos/boxes/kelder
+        # Disabled while out of service
+        # nixos/boxes/kelder
 
         # Homes
         # home-manager/configs/macsimum.nix

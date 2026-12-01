@@ -55,14 +55,17 @@ the host.
 
 ## Returning to service
 
-kelder is out of service and missed the November 2026 upgrade's live checks. Before its first
+kelder is currently out of service and excluded from `configs` in [`flake.nix`](../../../flake.nix);
+it missed the November 2026 upgrade's live checks. Before re-enabling it and running its first
 deploy after it returns:
 
 - Back up the `kelder-acquisition` state. The deploy moves Jellyfin to 12, Radarr to 7 and
   Sonarr to 5, and each migrates its database on start. Check playback, a search, download and
   import, and the Samba share afterwards.
 - Plan the `kelder-spoder` Nextcloud migration from its
-  [page](containers/kelder-spoder.md) and the TODO beside its `mine-stable` pin.
+  [page](containers/kelder-spoder.md) and the TODO beside its `mine-stable` pin (`nextcloud32` and
+  `services.nextcloud.config.adminpassFile` were removed in NixOS 26.11).
+- Re-enable `nixos/boxes/kelder` in [`flake.nix`](../../../flake.nix).
 
 ## Notable config files
 

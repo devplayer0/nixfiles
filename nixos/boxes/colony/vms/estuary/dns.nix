@@ -183,7 +183,7 @@ in
             darts-cust IN A ${net.cidr.host 0 prefixes.darts.v4}
             darts-cust IN AAAA ${net.cidr.host 1 prefixes.darts.v6}
 
-            andrey-cust IN A ${allAssignments.kelder.estuary.ipv4.address}
+            andrey-cust IN A ${allAssignments.kelder.estuary.ipv4.address or (net.cidr.host 0 prefixes.vip2)}
 
             jam-cust IN A ${net.cidr.host 0 prefixes.jam.v4}
             jam-fwd IN A ${allAssignments.shill.internal.ipv4.address}
