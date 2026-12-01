@@ -59,6 +59,7 @@ in
         inherit rules;
         settings = {
           model = "opus";
+          autoCompactWindow = 350000;
           theme = "auto";
           statusLine = {
             type = "command";
