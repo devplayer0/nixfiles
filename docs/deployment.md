@@ -287,14 +287,21 @@ point release. Building straight against it fails on hash mismatches and, worse,
 package list by import-from-derivation — which would drag *evaluation* of this flake onto the
 network and let an OpenWrt feed rebuild break `check-system` for unrelated boxes.
 
-The `openwrt-feeds` input exists to stop that. It holds expanded per-package metadata and vendors
-the repository indexes themselves, so every `.apk` is a plain pinned `fetchurl`, image builds read
-the indexes from the flake rather than OpenWrt's mutable URLs, and no import-from-derivation is
-involved. Its generated files run to hundreds of thousands of lines and are rewritten wholesale on
-each refresh, which is why they live in their own repository rather than here. Regenerate and push
-that repository with `nix run .#update`, then refresh this flake's pin with
-`nix flake update openwrt-feeds`; adding a release or target means adding it to that repository's
-`pins` first.
+The `openwrt-feeds` input exists to stop that:
+
+- **Pinned metadata and indexes.** It holds expanded per-package metadata and vendors the
+  repository indexes themselves, so every `.apk` is a plain pinned `fetchurl`, image builds read
+  the indexes from the flake rather than OpenWrt's mutable URLs, and no import-from-derivation is
+  involved.
+- **Cached build inputs.** Images are built via `openwrt-feeds.lib.build`, which emits a `sources`
+  output referencing the fetched ImageBuilder tarball, `.apk` packages, and repository indexes. CI
+  builds and GC-roots every output in Harmonia, keeping those fixed-output inputs substitutable
+  across `nixpkgs` upgrades even after OpenWrt overwrites them upstream.
+- **Separate repository.** The generated files run to hundreds of thousands of lines and are
+  rewritten wholesale on each refresh, which is why they live in their own repository rather than
+  here. Regenerate and push that repository with `nix run .#update` (or its `Update feeds`
+  workflow), then refresh this flake's pin with `nix flake update openwrt-feeds`; adding a release
+  or target means adding it to that repository's `pins` first.
 
 ## CI
 
