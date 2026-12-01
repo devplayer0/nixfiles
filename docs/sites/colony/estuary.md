@@ -136,6 +136,14 @@ home routers' `as211024` VIP.
   peers (Meta included) and route servers alike.
 - **RPKI:** routes that fail route origin validation against the local
   [Routinator](#rpki-validator) are rejected on import, as on britway.
+- **ColoClue's internal routes:** ColoClue sends routes to its members that are longer than
+  /24 or /48, or carry the members' private ASNs. The ColoClue sessions accept them within
+  ColoClue's registered space (`neighborSpace`); otherwise traffic to other members would take
+  `94.142.240.0/21` via the Frys-IX route servers.
+- **Static default:** `wan` keeps a static default route to ColoClue for anything the full table
+  doesn't cover. Its gateway differs from every BGP next hop, so the `default-route` nftables
+  counters (`nft list counters table inet default-route`) count exactly the traffic using it, to
+  show whether it can go.
 
 Currently disabled (`enable = false`): efero transit over FogIXP ("not working so
 well lately") and the NL-ix Cloudflare sessions.

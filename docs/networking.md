@@ -539,6 +539,14 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
     `label`, its `ixp` and, for single-family sessions, the family.
   - **Prefixes:** our own are never accepted from outside. Those marked to announce go out to
     external sessions exactly as listed, either to all of them or to a named subset.
+  - **Import filters:** external sessions also reject bogon prefixes (private, reserved and
+    documentation ranges, and IPv6 outside `2000::/3`), IPv4 outside /8-/24 and IPv6 outside
+    /16-/48, and empty, over-long or bogon-ASN paths. `import keep filtered` keeps rejected
+    routes visible in `birdc show route filtered`. Per session:
+    - `stripAsns` removes ASNs a neighbor puts in every path (Vultr's private ones) before the
+      checks.
+    - `neighborSpace` accepts the neighbor's internal routes within its own address space at
+      any length and with private ASNs (ColoClue's routes to its members).
   - **RPKI:** when validators are set, routes that fail route origin validation are rejected, and
     each session keeps an `import table` so the filter re-runs when the validated data changes.
   - **BIRD versions:** the build parses the generated config with both BIRD 2 and BIRD 3.

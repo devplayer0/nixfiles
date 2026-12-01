@@ -24,10 +24,12 @@ control plane, a tailnet exit node, and the BGP speaker for AS211024.
 - **Tailscale exit node** — advertises `--advertise-exit-node` plus routes to the home v4/v6
   prefixes; tailnet traffic is SNATed out `veth0` (v4 to the Vultr public IP, v6 to the
   `as211024` mesh address).
-- **BGP edge** — `bird2` speaks BGP as AS211024 to Vultr transit (AS64515, separate v4/v6
+- **BGP edge** — BIRD 2 speaks BGP as AS211024 to Vultr transit (AS64515, separate v4/v6
   sessions authenticated with a password from `britway/bgp-password-vultr.conf`) and exports
   everything to a `bgp.tools` monitoring session. It originates the internal, colony and home
-  IPv6 prefixes documented in [networking](../networking.md#domains).
+  IPv6 prefixes documented in [networking](../networking.md#domains). Vultr starts every path
+  with its private ASNs 64515 and 65534, which BIRD strips on import before the
+  [bogon checks](../networking.md#bgp).
 - **RPKI validation** — BIRD checks route origins against the
   [Routinator](https://routinator.docs.nlnetlabs.nl/) on
   [`estuary`](../sites/colony/estuary.md#rpki-validator):

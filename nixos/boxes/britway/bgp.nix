@@ -5,6 +5,12 @@ let
   inherit (lib.my.bgp) upstream;
 
   vultrPassword = config.age.secrets."britway/bgp-password-vultr.conf".path;
+  vultr = {
+    multihop = 2;
+    passwordFile = vultrPassword;
+    # Vultr's private ASNs start every path
+    stripAsns = [ 64515 65534 ];
+  };
 in
 {
   config = {
@@ -40,14 +46,9 @@ in
             sourceAddress = assignments.vultr.ipv6.address;
           };
 
-          upstream4_vultr = upstream 64515 "Vultr transit" "169.254.169.254" // {
-            multihop = 2;
-            passwordFile = vultrPassword;
-          };
-          upstream6_vultr = upstream 64515 "Vultr transit" "2001:19f0:ffff::1" // {
+          upstream4_vultr = upstream 64515 "Vultr transit" "169.254.169.254" // vultr;
+          upstream6_vultr = upstream 64515 "Vultr transit" "2001:19f0:ffff::1" // vultr // {
             localAddress = assignedV6;
-            multihop = 2;
-            passwordFile = vultrPassword;
           };
         };
       };

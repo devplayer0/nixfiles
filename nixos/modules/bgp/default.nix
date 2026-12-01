@@ -91,6 +91,15 @@ let
       '');
       limitAction = nullOrOpt' (enum [ "warn" "block" "restart" "disable" ])
         "What to do when the session goes over `maxPrefix`, overriding the role's default.";
+      stripAsns = mkOpt' (listOf ints.unsigned) [ ] ''
+        ASNs to remove from paths learned on this session before they're checked, for a neighbor
+        that puts private ASNs of its own into every path.
+      '';
+      neighborSpace = mkOpt' (listOf str) [ ] ''
+        The neighbor's own address space (CIDRs). Routes within it are accepted at any prefix
+        length and with private ASNs in the path, for a network's internal routes to its members.
+        Bogon, own-prefix and RPKI checks still apply.
+      '';
       extraConfig = mkOpt' lines "" "Extra BIRD config for the protocol.";
     };
   };
@@ -177,7 +186,7 @@ let
       "# Keeps received routes so ROA changes re-run the import filter"
       "import table on;"
     ] ++ [
-      "import filter bgp_import_${s.role};"
+      "import filter ${importFilterName name s};"
     ] ++ optionalLines (maxPrefix != null) [
       "import limit ${toString maxPrefix} action ${limitAction};"
     ] ++ [
@@ -242,25 +251,106 @@ let
   );
 
   asn = toString cfg.asn;
-  usedRoles = lib.unique (filter (r: r != "collector")
-    (mapAttrsToList (_: s: s.role) enabledSessions));
 
-  importFilter = role: block "filter bgp_import_${role}" (
-    [ "if net ~ ${ownSet "ipv4"} || net ~ ${ownSet "ipv6"} then reject;" ]
-    ++ optionalLines rpkiEnabled [ "if rpki_invalid() then reject;" ]
+  # Routes no external session should send us (our own prefixes, bogons, RPKI invalid), and ones
+  # that don't belong in the global table: prefixes too long or too short, and paths that are
+  # empty, absurdly long or contain bogon ASNs
+  bogonConfig = [
+    "define BOGON_ASNS = [ ${concatStringsSep ", " bogonAsns} ];"
+    "define BOGON_PREFIXES_4 = ${prefixSet bogonPrefixes.ipv4};"
+    "define BOGON_PREFIXES_6 = ${prefixSet bogonPrefixes.ipv6};"
+    ""
+  ] ++ block "function bgp_unwanted() -> bool" (
+    [ "if net ~ ${ownSet "ipv4"} || net ~ ${ownSet "ipv6"} then return true;" ]
+    ++ block "case net.type" [
+      "NET_IP4: if net ~ BOGON_PREFIXES_4 then return true;"
+      "NET_IP6: if !(net ~ [ 2000::/3+ ]) || net ~ BOGON_PREFIXES_6 then return true;"
+    ]
+    ++ optionalLines rpkiEnabled [ "if rpki_invalid() then return true;" ]
+    ++ [ "return false;" ]
+  ) ++ [ "" ] ++ block "function bgp_implausible() -> bool" (
+    block "case net.type" [
+      "NET_IP4: if net.len < 8 || net.len > 24 then return true;"
+      "NET_IP6: if net.len < 16 || net.len > 48 then return true;"
+    ]
     ++ [
+      "if bgp_path.len = 0 || bgp_path.len > 100 then return true;"
+      "if bgp_path ~ [= * BOGON_ASNS * =] then return true;"
+      "return false;"
+    ]
+  );
+
+  # Reserved for documentation, private use or AS_TRANS, or not yet allocated
+  bogonAsns = [ "0" "23456" "64496..131071" "4200000000..4294967295" ];
+  bogonPrefixes = {
+    ipv4 = [
+      "0.0.0.0/8+"
+      "10.0.0.0/8+"
+      "100.64.0.0/10+"
+      "127.0.0.0/8+"
+      "169.254.0.0/16+"
+      "172.16.0.0/12+"
+      "192.0.0.0/24+"
+      "192.0.2.0/24+"
+      "192.88.99.0/24+"
+      "192.168.0.0/16+"
+      "198.18.0.0/15+"
+      "198.51.100.0/24+"
+      "203.0.113.0/24+"
+      "224.0.0.0/4+"
+      "240.0.0.0/4+"
+    ];
+    # Within 2000::/3, which is all that's checked otherwise
+    ipv6 = [
+      "2001::/32{33,128}"
+      "2001:2::/48+"
+      "2001:10::/28+"
+      "2001:db8::/32+"
+      "2002::/16+"
+      "3ffe::/16+"
+      "3fff::/20+"
+    ];
+  };
+
+  # Sessions that strip ASNs or accept a neighbor's internal routes get a filter of their own; the
+  # rest share their role's
+  ownFilter = s: s.stripAsns != [ ] || s.neighborSpace != [ ];
+  importFilterName = name: s: if ownFilter s then "bgp_import_${name}" else "bgp_import_${s.role}";
+  importFilter = name: { role, stripAsns ? [ ], neighborSpace ? [ ], ... }: block "filter ${name}" (
+    optionalLines (stripAsns != [ ]) [
+      "bgp_path.delete([ ${concatMapStringsSep ", " toString stripAsns} ]);"
+    ]
+    ++ [ "if bgp_unwanted() then reject;" ]
+    ++ (if neighborSpace == [ ] then [ "if bgp_implausible() then reject;" ] else [
+      "# The neighbor's internal routes"
+      "if !(${inSpace neighborSpace}) && bgp_implausible() then reject;"
+    ])
+    ++ [
+      ""
       "# Our own communities only mean something when we set them"
       "bgp_large_community.delete([(${asn}, *, *)]);"
       "bgp_large_community.add((${asn}, 1, ${toString roles.${role}.learned}));"
       "accept;"
     ]
   );
+  # BIRD prefix sets can't mix families
+  inSpace = space: concatMapStringsSep " || "
+    (family: "net ~ ${prefixSet (map (p: "${p}+") (filter (p: familyOf p == family) space))}")
+    (filter (family: lib.any (p: familyOf p == family) space) families);
+  importFilters =
+    let
+      external = filterAttrs (_: s: s.role != "collector") enabledSessions;
+      roleNames = lib.unique (mapAttrsToList (_: s: s.role) (filterAttrs (_: s: !ownFilter s) external));
+    in
+    map (role: importFilter "bgp_import_${role}" { inherit role; }) roleNames
+    ++ mapAttrsToList (name: s: importFilter (importFilterName name s) s) (filterAttrs (_: ownFilter) external);
 
   sections = [
     [ ''router id from "${cfg.routerIdFrom}";'' ]
     (optionalLines rpkiEnabled rpkiConfig)
+    bogonConfig
   ]
-  ++ map importFilter usedRoles
+  ++ importFilters
   ++ [
     ([ "protocol device {}" ] ++ block "protocol direct" [
       "interface ${concatMapStringsSep ", " (i: ''"${i}"'') cfg.directInterfaces};"

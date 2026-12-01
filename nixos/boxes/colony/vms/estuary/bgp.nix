@@ -5,6 +5,18 @@ let
   inherit (lib.my.bgp) upstream peer routeServer;
 
   coloclue4 = [ "upstream4_coloclue_dc6_1" "upstream4_coloclue_dc6_2" ];
+  # ColoClue's routes to its members (long prefixes, members' private ASNs), within its registered
+  # space (`bgpq4 AS8283`)
+  coloclue = {
+    neighborSpace = [
+      "94.142.240.0/21"
+      "185.52.224.0/22"
+      "91.208.34.0/24"
+      "203.56.44.0/24"
+      "2001:678:688::/48"
+      "2a02:898::/32"
+    ];
+  };
 
   ixp = name: s: s // { ixp = name; };
   clueix = ixp "Clue-IX";
@@ -15,6 +27,20 @@ let
 in
 {
   config = {
+    # Count what leaves through the static default rather than a BGP route: the gateway address
+    # differs from every BGP next hop. `nft list counters table inet default-route` shows them.
+    my.firewall.extraRules = ''
+      table inet default-route {
+        counter ipv4 {}
+        counter ipv6 {}
+        chain postrouting {
+          type filter hook postrouting priority filter;
+          oifname wan rt ip nexthop ${assignments.internal.ipv4.gateway} counter name ipv4
+          oifname wan rt ip6 nexthop ${assignments.internal.ipv6.gateway} counter name ipv6
+        }
+      }
+    '';
+
     my.bgp = {
       enable = true;
       routerIdFrom = "wan";
@@ -60,10 +86,10 @@ in
           sourceAddress = assignments.base.ipv6.address;
         };
 
-        upstream4_coloclue_dc6_1 = upstream 8283 "ColoClue dc6-1" "94.142.240.252";
-        upstream4_coloclue_dc6_2 = upstream 8283 "ColoClue dc6-2" "94.142.240.253";
-        upstream6_coloclue_dc6_1 = upstream 8283 "ColoClue dc6-1" "2a02:898:0:20::e1";
-        upstream6_coloclue_dc6_2 = upstream 8283 "ColoClue dc6-2" "2a02:898:0:20::e2";
+        upstream4_coloclue_dc6_1 = upstream 8283 "ColoClue dc6-1" "94.142.240.252" // coloclue;
+        upstream4_coloclue_dc6_2 = upstream 8283 "ColoClue dc6-2" "94.142.240.253" // coloclue;
+        upstream6_coloclue_dc6_1 = upstream 8283 "ColoClue dc6-1" "2a02:898:0:20::e1" // coloclue;
+        upstream6_coloclue_dc6_2 = upstream 8283 "ColoClue dc6-2" "2a02:898:0:20::e2" // coloclue;
 
         upstream6_ifog = upstream 34927 "iFog transit" "2a0c:9a40:100f:370::1";
 
