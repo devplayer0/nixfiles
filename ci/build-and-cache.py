@@ -76,21 +76,22 @@ def evaluate(nix_options: list[str], work: Path) -> tuple[bool, list[dict]]:
 
 
 def build(jobs: list[dict]) -> tuple[bool, dict[str, str]]:
-    """Build the jobs' outputs, returning whether all built and the built ones by job."""
+    """Build every output of the jobs, returning whether all built and the built paths."""
     ok = succeeds(
         "nix", "build", "--keep-going", "--no-link",
-        *(f"{job['drvPath']}^out" for job in jobs),
+        *(f"{job['drvPath']}^*" for job in jobs),
     )
 
     built = {}
     for job in jobs:
         name = job["attrPath"][0]
-        path = job["outputs"]["out"]
-        if succeeds("nix-store", "--check-validity", path):
-            built[name] = path
-        else:
-            annotate_error(f"Build of {name} failed", "See the build log above.")
-            ok = False
+        for output, path in job["outputs"].items():
+            key = name if output == "out" else f"{name}.{output}"
+            if succeeds("nix-store", "--check-validity", path):
+                built[key] = path
+            else:
+                annotate_error(f"Build of {key} failed", "See the build log above.")
+                ok = False
 
     return ok, built
 

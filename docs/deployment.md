@@ -320,8 +320,8 @@ The script works in stages:
   attributes in a pool of workers. Each worker reuses one evaluation of the flake for several
   jobs, and the worker count and per-worker memory bound (`CI_EVAL_WORKERS`,
   `CI_EVAL_WORKER_MEMORY`) cap the evaluation's memory on the runner.
-- **Build.** One `nix build --keep-going` builds every evaluated derivation, so a failing job
-  doesn't stop the others.
+- **Build.** One `nix build --keep-going` builds every output of every evaluated derivation, so a
+  failing job doesn't stop the others.
 - **Cache.** Every output that built is pushed to the Harmonia cache with
   [`ci/push-to-cache.sh`](../ci/push-to-cache.sh). Any evaluation or build failure fails the run
   at this point.
