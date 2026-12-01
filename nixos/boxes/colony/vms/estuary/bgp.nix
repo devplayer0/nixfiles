@@ -1,457 +1,153 @@
-{ lib, pkgs, config, assignments, allAssignments, ... }:
+{ lib, assignments, ... }:
 let
-  securebitSpace = "2a0e:97c0:4d0::/44";
-  intnet6 = "2a0e:97c0:4df::/48";
-  amsnet6 = "2a0e:97c0:4d2::/48";
-  homenet6 = "2a0e:97c0:4d0::/48";
+  inherit (lib.my.c.colony.prefixes) vip1 vip2 vip3;
+  inherit (lib.my.c.as211024.aggregates) v6;
+  inherit (lib.my.bgp) upstream peer routeServer;
+
+  coloclue4 = [ "upstream4_coloclue_eun2" "upstream4_coloclue_eun3" ];
+
+  ixp = name: s: s // { ixp = name; };
+  clueix = ixp "Clue-IX";
+  frysix = ixp "Frys-IX";
+  fogixp = ixp "FogIXP";
+  # NL-ix sessions sit just below the same kind of session elsewhere
+  nlix = s: ixp "NL-ix" s // { preference = (if s.role == "peer" then 120 else 110) - 1; };
 in
 {
   config = {
-    services = {
-      bird = {
-        enable = true;
-        package = pkgs.bird2;
-        # TODO: Clean up and modularise
-        config = ''
-          define OWNAS = 211024;
+    my.bgp = {
+      enable = true;
+      routerIdFrom = "wan";
+      # So we can see routes we announce from other routers
+      allowLocalAs = true;
+      rpki.validators.local.address = "::1";
 
-          define CCVIP1 = ${lib.my.c.colony.prefixes.vip1};
-          define CCVIP2 = ${lib.my.c.colony.prefixes.vip2};
-          define CCVIP3 = ${lib.my.c.colony.prefixes.vip3};
+      prefixes = {
+        "${assignments.internal.ipv4.address}/32".announce = false;
+        # Colony VIPs, announced only to ColoClue
+        ${vip1}.announceTo = coloclue4;
+        ${vip2}.announceTo = coloclue4;
+        ${vip3}.announceTo = coloclue4;
 
-          define OWNIP4 = ${assignments.internal.ipv4.address};
-          define OWNNETSET4 = [ ${assignments.internal.ipv4.address}/32 ];
-          define CCNETSET4 = [ ${lib.my.c.colony.prefixes.vip1}, ${lib.my.c.colony.prefixes.vip2}, ${lib.my.c.colony.prefixes.vip3} ];
+        ${v6.internal} = { };
+        ${v6.colony} = { };
+        # Not announced from here: we have issues with sending ICMPv6 too big back on the wrong
+        # interface right now...
+        ${v6.home}.announce = false;
+      };
+      statics = lib.my.bgp.meshStatics // {
+        ${vip1} = { interface = "base"; install = true; };
+        ${vip2} = { interface = "base"; install = true; };
+        ${vip3} = { interface = "base"; install = true; };
+        ${v6.colony}.interface = "base";
+      };
+      directInterfaces = [ "wan" "clue-ix" "frys-ix" "nl-ix" "fogixp" "ifog-transit" ];
+      kernel = {
+        ipv4 = {
+          installBgp = true;
+          sourceAddress = assignments.internal.ipv4.address;
+        };
+        ipv6 = {
+          installBgp = true;
+          sourceAddress = assignments.base.ipv6.address;
+        };
+      };
 
-          define INTNET6 = ${intnet6};
-          define AMSNET6 = ${amsnet6};
-          define HOMENET6 = ${homenet6};
+      sessions = {
+        bgptools = lib.my.bgp.bgptools {
+          neighbor = "2a0c:2f07:9459::b10";
+          sourceAddress = assignments.base.ipv6.address;
+        };
 
-          define OWNIP6 = ${assignments.base.ipv6.address};
-          # we have issues with sending ICMPv6 too big back on the wrong interface right now...
-          define OWNNETSET6 = [ ${intnet6}, ${amsnet6} ];
-          define CCNETSET6 = [ ];
-          #define TRANSSET6 = [ ::1/128 ];
+        upstream4_coloclue_eun2 = upstream 8283 "ColoClue euNetworks 2" "94.142.240.253";
+        upstream4_coloclue_eun3 = upstream 8283 "ColoClue euNetworks 3" "94.142.240.252";
+        upstream6_coloclue_eun2 = upstream 8283 "ColoClue euNetworks 2" "2a02:898:0:20::e2";
+        upstream6_coloclue_eun3 = upstream 8283 "ColoClue euNetworks 3" "2a02:898:0:20::e1";
 
-          define DUB1IP6 = ${lib.my.c.home.vips.as211024.v6};
+        upstream6_ifog = upstream 34927 "iFog transit" "2a0c:9a40:100f:370::1";
 
-          define PREFIXP = 110;
-          define PREFPEER = 120;
+        upstream6_frysix_he = frysix (upstream 6939 "Hurricane Electric" "2001:7f8:10f::1b1b:154");
 
-          filter bgp_import {
-            if net !~ OWNNETSET4 && net !~ OWNNETSET6 then accept; else reject;
-          }
-          filter bgp_export {
-            if net ~ OWNNETSET4 || net ~ OWNNETSET6 then accept; else reject;
-          }
-          filter bgp_export_cc {
-            if net ~ OWNNETSET4 || net ~ OWNNETSET6 || net ~ CCNETSET4 || net ~ CCNETSET6 then accept; else reject;
-          }
+        # Not working so well lately...
+        upstream4_fogixp_efero = fogixp (upstream 208431 "efero transit" "185.1.147.107") // { enable = false; };
+        upstream6_fogixp_efero = fogixp (upstream 208431 "efero transit" "2001:7f8:ca:1::107") // { enable = false; };
 
-          router id from "wan";
+        peer6_luje_labs = peer 202413 "LUJE.net labs" "2a07:cd40:1::9" // {
+          multihop = 3;
+          # Keep the Frys-IX address the session has been using
+          sourceAddress = "2001:7f8:10f::3:3850:196";
+        };
 
-          protocol device {}
-          protocol direct {
-            interface "wan", "clue-ix", "frys-ix", "nl-ix", "fogixp", "ifog-transit";
-            ipv4;
-            ipv6;
-          }
-          protocol static static4 {
-            route CCVIP1 via "base";
-            route CCVIP2 via "base";
-            route CCVIP3 via "base";
+        ixp6_clueix_rs1 = clueix (routeServer 218511 "Route server 1" "2001:7f8:154::21:8511:1") // {
+          localRole = "rs_client";
+          ttlSecurity = true;
+        };
+        ixp6_clueix_rs2 = clueix (routeServer 218511 "Route server 2" "2001:7f8:154::21:8511:2") // {
+          localRole = "rs_client";
+          ttlSecurity = true;
+        };
 
-            ipv4 {
-              import all;
-              export none;
-            };
-          }
-          protocol static static6 {
-            # Special case: We have to do the routing on behalf of this _internal_ next-hop
-            route INTNET6 via "as211024";
-            route AMSNET6 via "base";
-            route HOMENET6 via DUB1IP6;
+        peer6_clueix_luje = clueix (peer 212855 "LUJE.net" "2001:7f8:154::21:2855:1");
 
-            ipv6 {
-              import all;
-              export none;
-            };
-          }
+        ixp4_frysix_rs3 = frysix (routeServer 56393 "Route server 3" "185.1.160.255");
+        ixp6_frysix_rs3 = frysix (routeServer 56393 "Route server 3" "2001:7f8:10f::dc49:1");
+        ixp4_frysix_rs4 = frysix (routeServer 56393 "Route server 4" "185.1.161.0");
+        ixp6_frysix_rs4 = frysix (routeServer 56393 "Route server 4" "2001:7f8:10f::dc49:2");
 
-          protocol kernel kernel4 {
-            ipv4 {
-              import none;
-              export filter {
-                if net ~ OWNNETSET4 then reject;
-                # Our own traffic shouldn't come from a peering LAN address
-                if source = RTS_BGP then krt_prefsrc = OWNIP4;
-                accept;
-              };
-            };
-          }
-          protocol kernel kernel6 {
-            ipv6 {
-              import none;
-              export filter {
-                if net = HOMENET6 then accept;
-                if net ~ OWNNETSET6 then reject;
-                if source = RTS_BGP then krt_prefsrc = OWNIP6;
-                accept;
-              };
-            };
-          }
+        peer4_frysix_luje = frysix (peer 212855 "LUJE.net" "185.1.160.152");
+        peer6_frysix_luje = frysix (peer 212855 "LUJE.net" "2001:7f8:10f::3:3f95:152");
 
-          protocol bgp bgptools {
-            local as OWNAS;
-            multihop;
-            description "bgp.tools monitoring";
-            neighbor 2a0c:2f07:9459::b10 as 212232;
-            source address OWNIP6;
-            ipv4 {
-              import none;
-              export all;
-              add paths tx;
-            };
-            ipv6 {
-              import none;
-              export all;
-              add paths tx;
-            };
-          }
+        peer4_frysix_he = frysix (peer 6939 "Hurricane Electric" "185.1.160.154");
 
-          template bgp base_bgp4 {
-            local as OWNAS;
-            direct;
-            allow local as;
-            ipv4 {
-              import keep filtered;
-              export none;
-            };
-          }
+        peer4_frysix_cloudflare1 = frysix (peer 13335 "Cloudflare 1" "185.1.160.217");
+        peer4_frysix_cloudflare2 = frysix (peer 13335 "Cloudflare 2" "185.1.160.109");
+        peer6_frysix_cloudflare1 = frysix (peer 13335 "Cloudflare 1" "2001:7f8:10f::3417:217");
+        peer6_frysix_cloudflare2 = frysix (peer 13335 "Cloudflare 2" "2001:7f8:10f::3417:109");
 
-          template bgp upstream_bgp4 from base_bgp4 {
-            ipv4 {
-              #import none;
-              import filter bgp_import;
-            };
-          }
-          template bgp peer_bgp4 from base_bgp4 {
-            ipv4 {
-              import filter bgp_import;
-              preference PREFPEER;
-            };
-          }
-          template bgp nlix_peer_bgp4 from peer_bgp4 {
-            ipv4 { preference (PREFPEER-1); };
-          }
-          template bgp ixp_bgp4 from base_bgp4 {
-            ipv4 {
-              import filter bgp_import;
-              preference PREFIXP;
-            };
-          }
+        peer4_frysix_jurrian = frysix (peer 212635 "AS212635 aka jurrian" "185.1.160.134");
+        peer6_frysix_jurrian = frysix (peer 212635 "AS212635 aka jurrian" "2001:7f8:10f::3:3e9b:134");
 
-          template bgp base_bgp6 {
-            local as OWNAS;
-            direct;
-            # So we can see routes we announce from other routers
-            allow local as;
-            ipv6 {
-              import keep filtered;
-              export filter bgp_export;
-            };
-          }
+        peer4_frysix_meta1 = frysix (peer 32934 "Meta 1" "185.1.160.225");
+        peer4_frysix_meta2 = frysix (peer 32934 "Meta 2" "185.1.160.226");
+        peer6_frysix_meta1 = frysix (peer 32934 "Meta 1" "2001:7f8:10f::80a6:225");
+        peer6_frysix_meta2 = frysix (peer 32934 "Meta 2" "2001:7f8:10f::80a6:226");
 
-          template bgp upstream_bgp6 from base_bgp6 {
-            ipv6 {
-              #import none;
-              import filter bgp_import;
-            };
-          }
-          template bgp peer_bgp6 from base_bgp6 {
-            ipv6 {
-              import filter bgp_import;
-              preference PREFPEER;
-            };
-          }
-          template bgp nlix_peer_bgp6 from peer_bgp6 {
-            ipv6 { preference (PREFPEER-1); };
-          }
-          template bgp ixp_bgp6 from base_bgp6 {
-            ipv6 {
-              import filter bgp_import;
-              preference PREFIXP;
-            };
-          }
+        ixp4_nlix_rs1 = nlix (routeServer 34307 "Route server 1" "193.239.116.255");
+        ixp6_nlix_rs1 = nlix (routeServer 34307 "Route server 1" "2001:7f8:13::a503:4307:1");
+        ixp4_nlix_rs2 = nlix (routeServer 34307 "Route server 2" "193.239.117.0");
+        ixp6_nlix_rs2 = nlix (routeServer 34307 "Route server 2" "2001:7f8:13::a503:4307:2");
 
-          protocol bgp upstream4_coloclue_eun2 from upstream_bgp4 {
-            description "ColoClue euNetworks 2 (IPv4)";
-            neighbor 94.142.240.253 as 8283;
-            ipv4 { export filter bgp_export_cc; };
-          }
-          protocol bgp upstream4_coloclue_eun3 from upstream_bgp4 {
-            description "ColoClue euNetworks 3 (IPv4)";
-            neighbor 94.142.240.252 as 8283;
-            ipv4 { export filter bgp_export_cc; };
-          }
+        peer4_nlix_luje = nlix (peer 212855 "LUJE.net" "193.239.116.87");
+        peer6_nlix_luje = nlix (peer 212855 "LUJE.net" "2001:7f8:13::a521:2855:1");
 
-          protocol bgp upstream6_coloclue_eun2 from upstream_bgp6 {
-            description "ColoClue euNetworks 2 (IPv6)";
-            neighbor 2a02:898:0:20::e2 as 8283;
-            ipv6 { export filter bgp_export_cc; };
-          }
-          protocol bgp upstream6_coloclue_eun3 from upstream_bgp6 {
-            description "ColoClue euNetworks 3 (IPv6)";
-            neighbor 2a02:898:0:20::e1 as 8283;
-            ipv6 { export filter bgp_export_cc; };
-          }
+        peer4_nlix_meta1 = nlix (peer 32934 "Meta 1" "193.239.116.147");
+        peer4_nlix_meta2 = nlix (peer 32934 "Meta 2" "193.239.116.148");
+        peer6_nlix_meta1 = nlix (peer 32934 "Meta 1" "2001:7f8:13::a503:2934:1");
+        peer6_nlix_meta2 = nlix (peer 32934 "Meta 2" "2001:7f8:13::a503:2934:2");
 
-          protocol bgp upstream6_ifog from upstream_bgp6 {
-            description "iFog transit (IPv6)";
-            neighbor 2a0c:9a40:100f:370::1 as 34927;
-          }
+        peer4_nlix_jurrian = nlix (peer 212635 "AS212635 aka jurrian" "193.239.117.55");
+        peer6_nlix_jurrian = nlix (peer 212635 "AS212635 aka jurrian" "2001:7f8:13::a521:2635:1");
 
-          protocol bgp upstream6_frysix_he from upstream_bgp6 {
-            description "Hurricane Electric (on Frys-IX, IPv6)";
-            neighbor 2001:7f8:10f::1b1b:154 as 6939;
-          }
+        peer4_nlix_apple = nlix (peer 714 "Apple" "193.239.117.113");
+        peer6_nlix_apple = nlix (peer 714 "Apple" "2001:7f8:13::a500:714:2");
 
-          # Not working so well lately...
-          # protocol bgp upstream4_fogixp_efero from upstream_bgp4 {
-          #   description "efero transit (on FogIXP, IPv4)";
-          #   neighbor 185.1.147.107 as 208431;
-          # }
-          # protocol bgp upstream6_fogixp_efero from upstream_bgp6 {
-          #   description "efero transit (on FogIXP, IPv6)";
-          #   neighbor 2001:7f8:ca:1::107 as 208431;
-          # }
+        peer4_nlix_cloudflare1 = nlix (peer 13335 "Cloudflare 1" "193.239.117.14") // { enable = false; };
+        peer4_nlix_cloudflare2 = nlix (peer 13335 "Cloudflare 2" "193.239.117.114") // { enable = false; };
+        peer4_nlix_cloudflare3 = nlix (peer 13335 "Cloudflare 3" "193.239.118.138") // { enable = false; };
+        peer6_nlix_cloudflare1 = nlix (peer 13335 "Cloudflare 1" "2001:7f8:13::a501:3335:1") // { enable = false; };
+        peer6_nlix_cloudflare2 = nlix (peer 13335 "Cloudflare 2" "2001:7f8:13::a501:3335:2") // { enable = false; };
+        peer6_nlix_cloudflare3 = nlix (peer 13335 "Cloudflare 3" "2001:7f8:13::a501:3335:3") // { enable = false; };
 
-          protocol bgp peer6_luje_labs from peer_bgp6 {
-            description "LUJE.net labs (IPv6)";
-            multihop 3;
-            neighbor 2a07:cd40:1::9 as 202413;
-            # Keep the Frys-IX address the session has been using
-            source address 2001:7f8:10f::3:3850:196;
-          }
+        ixp4_fogixp_rs1 = fogixp (routeServer 47498 "Route server 1" "185.1.147.111");
+        ixp6_fogixp_rs1 = fogixp (routeServer 47498 "Route server 1" "2001:7f8:ca:1::111");
+        ixp4_fogixp_rs2 = fogixp (routeServer 47498 "Route server 2" "185.1.147.222");
+        ixp6_fogixp_rs2 = fogixp (routeServer 47498 "Route server 2" "2001:7f8:ca:1::222");
 
-          protocol bgp ixp6_clueix_rs1 from ixp_bgp6 {
-            description "Clue-IX route server 1 (IPv6)";
-            local role rs_client;
-            ttl security on;
-            neighbor 2001:7f8:154::21:8511:1 as 218511;
-          }
+        peer4_fogixp_jurrian = fogixp (peer 212635 "AS212635 aka jurrian" "185.1.147.34");
+        peer6_fogixp_jurrian = fogixp (peer 212635 "AS212635 aka jurrian" "2001:7f8:ca:1::34");
 
-          protocol bgp ixp6_clueix_rs2 from ixp_bgp6 {
-            description "Clue-IX route server 2 (IPv6)";
-            local role rs_client;
-            ttl security on;
-            neighbor 2001:7f8:154::21:8511:2 as 218511;
-          }
-
-          protocol bgp peer6_clueix_luje from peer_bgp6 {
-            description "LUJE.net (on Clue-IX, IPv6)";
-            neighbor 2001:7f8:154::21:2855:1 as 212855;
-          }
-
-          protocol bgp ixp4_frysix_rs3 from ixp_bgp4 {
-            description "Frys-IX route server 3 (IPv4)";
-            neighbor 185.1.160.255 as 56393;
-          }
-          protocol bgp ixp6_frysix_rs3 from ixp_bgp6 {
-            description "Frys-IX route server 3 (IPv6)";
-            neighbor 2001:7f8:10f::dc49:1 as 56393;
-          }
-
-          protocol bgp ixp4_frysix_rs4 from ixp_bgp4 {
-            description "Frys-IX route server 4 (IPv4)";
-            neighbor 185.1.161.0 as 56393;
-          }
-          protocol bgp ixp6_frysix_rs4 from ixp_bgp6 {
-            description "Frys-IX route server 4 (IPv6)";
-            neighbor 2001:7f8:10f::dc49:2 as 56393;
-          }
-
-          protocol bgp peer4_frysix_luje from peer_bgp4 {
-            description "LUJE.net (on Frys-IX, IPv4)";
-            neighbor 185.1.160.152 as 212855;
-          }
-          protocol bgp peer6_frysix_luje from peer_bgp6 {
-            description "LUJE.net (on Frys-IX, IPv6)";
-            neighbor 2001:7f8:10f::3:3f95:152 as 212855;
-          }
-
-          protocol bgp peer4_frysix_he from peer_bgp4 {
-            description "Hurricane Electric (on Frys-IX, IPv4)";
-            neighbor 185.1.160.154 as 6939;
-          }
-
-          protocol bgp peer4_frysix_cloudflare1 from peer_bgp4 {
-            description "Cloudflare 1 (on Frys-IX, IPv4)";
-            neighbor 185.1.160.217 as 13335;
-          }
-          protocol bgp peer4_frysix_cloudflare2 from peer_bgp4 {
-            description "Cloudflare 2 (on Frys-IX, IPv4)";
-            neighbor 185.1.160.109 as 13335;
-          }
-          protocol bgp peer6_frysix_cloudflare1 from peer_bgp6 {
-            description "Cloudflare 1 (on Frys-IX, IPv6)";
-            neighbor 2001:7f8:10f::3417:217 as 13335;
-          }
-          protocol bgp peer6_frysix_cloudflare2 from peer_bgp6 {
-            description "Cloudflare 2 (on Frys-IX, IPv6)";
-            neighbor 2001:7f8:10f::3417:109 as 13335;
-          }
-
-          protocol bgp peer4_frysix_jurrian from peer_bgp4 {
-            description "AS212635 aka jurrian (on Frys-IX, IPv4)";
-            neighbor 185.1.160.134 as 212635;
-          }
-          protocol bgp peer6_frysix_jurrian from peer_bgp6 {
-            description "AS212635 aka jurrian (on Frys-IX, IPv6)";
-            neighbor 2001:7f8:10f::3:3e9b:134 as 212635;
-          }
-
-          protocol bgp peer4_nlix_luje from nlix_peer_bgp4 {
-            description "LUJE.net (on NL-ix, IPv4)";
-            neighbor 193.239.116.87 as 212855;
-          }
-          protocol bgp peer6_nlix_luje from nlix_peer_bgp6 {
-            description "LUJE.net (on NL-ix, IPv6)";
-            neighbor 2001:7f8:13::a521:2855:1 as 212855;
-          }
-
-          protocol bgp peer4_nlix_meta1 from nlix_peer_bgp4 {
-            description "Meta 1 (on NL-ix, IPv4)";
-            neighbor 193.239.116.147 as 32934;
-          }
-          protocol bgp peer4_nlix_meta2 from nlix_peer_bgp4 {
-            description "Meta 2 (on NL-ix, IPv4)";
-            neighbor 193.239.116.148 as 32934;
-          }
-          protocol bgp peer6_nlix_meta1 from nlix_peer_bgp6 {
-            description "Meta 1 (on NL-ix, IPv6)";
-            neighbor 2001:7f8:13::a503:2934:1 as 32934;
-          }
-          protocol bgp peer6_nlix_meta2 from nlix_peer_bgp6 {
-            description "Meta 2 (on NL-ix, IPv6)";
-            neighbor 2001:7f8:13::a503:2934:2 as 32934;
-          }
-
-          protocol bgp peer4_frysix_meta1 from peer_bgp4 {
-            description "Meta 1 (on Frys-IX, IPv4)";
-            neighbor 185.1.160.225 as 32934;
-          }
-          protocol bgp peer4_frysix_meta2 from peer_bgp4 {
-            description "Meta 2 (on Frys-IX, IPv4)";
-            neighbor 185.1.160.226 as 32934;
-          }
-          protocol bgp peer6_frysix_meta1 from peer_bgp6 {
-            description "Meta 1 (on Frys-IX, IPv6)";
-            neighbor 2001:7f8:10f::80a6:225 as 32934;
-          }
-          protocol bgp peer6_frysix_meta2 from peer_bgp6 {
-            description "Meta 2 (on Frys-IX, IPv6)";
-            neighbor 2001:7f8:10f::80a6:226 as 32934;
-          }
-
-          protocol bgp ixp4_nlix_rs1 from ixp_bgp4 {
-            description "NL-ix route server 1 (IPv4)";
-            neighbor 193.239.116.255 as 34307;
-            ipv4 { preference (PREFIXP-1); };
-          }
-          protocol bgp ixp6_nlix_rs1 from ixp_bgp6 {
-            description "NL-ix route server 1 (IPv6)";
-            neighbor 2001:7f8:13::a503:4307:1 as 34307;
-            ipv6 { preference (PREFIXP-1); };
-          }
-
-          protocol bgp ixp4_nlix_rs2 from ixp_bgp4 {
-            description "NL-ix route server 2 (IPv4)";
-            neighbor 193.239.117.0 as 34307;
-            ipv4 { preference (PREFIXP-1); };
-          }
-          protocol bgp ixp6_nlix_rs2 from ixp_bgp6 {
-            description "NL-ix route server 2 (IPv6)";
-            neighbor 2001:7f8:13::a503:4307:2 as 34307;
-            ipv6 { preference (PREFIXP-1); };
-          }
-
-          # protocol bgp peer4_nlix_cloudflare1 from nlix_peer_bgp4 {
-          #   description "Cloudflare NL-ix 1 (IPv4)";
-          #   neighbor 193.239.117.14 as 13335;
-          # }
-          # protocol bgp peer4_nlix_cloudflare2 from nlix_peer_bgp4 {
-          #   description "Cloudflare NL-ix 2 (IPv4)";
-          #   neighbor 193.239.117.114 as 13335;
-          # }
-          # protocol bgp peer4_nlix_cloudflare3 from nlix_peer_bgp4 {
-          #   description "Cloudflare NL-ix 3 (IPv4)";
-          #   neighbor 193.239.118.138 as 13335;
-          # }
-          # protocol bgp peer6_nlix_cloudflare1 from nlix_peer_bgp6 {
-          #   description "Cloudflare NL-ix 1 (IPv6)";
-          #   neighbor 2001:7f8:13::a501:3335:1 as 13335;
-          # }
-          # protocol bgp peer6_nlix_cloudflare2 from nlix_peer_bgp6 {
-          #   description "Cloudflare NL-ix 2 (IPv6)";
-          #   neighbor 2001:7f8:13::a501:3335:2 as 13335;
-          # }
-          # protocol bgp peer6_nlix_cloudflare3 from nlix_peer_bgp6 {
-          #   description "Cloudflare NL-ix 3 (IPv6)";
-          #   neighbor 2001:7f8:13::a501:3335:3 as 13335;
-          # }
-          protocol bgp peer4_nlix_jurrian from nlix_peer_bgp4 {
-            description "AS212635 aka jurrian (on NL-ix, IPv4)";
-            neighbor 193.239.117.55 as 212635;
-          }
-          protocol bgp peer6_nlix_jurrian from nlix_peer_bgp6 {
-            description "AS212635 aka jurrian (on NL-ix, IPv6)";
-            neighbor 2001:7f8:13::a521:2635:1 as 212635;
-          }
-          protocol bgp peer4_nlix_apple from nlix_peer_bgp4 {
-            description "Apple (on NL-ix, IPv4)";
-            neighbor 193.239.117.113 as 714;
-          }
-          protocol bgp peer6_nlix_apple from nlix_peer_bgp6 {
-            description "Apple (on NL-ix, IPv6)";
-            neighbor 2001:7f8:13::a500:714:2 as 714;
-          }
-
-          protocol bgp ixp4_fogixp_rs1 from ixp_bgp4 {
-            description "FogIXP route server 1 (IPv4)";
-            neighbor 185.1.147.111 as 47498;
-          }
-          protocol bgp ixp6_fogixp_rs1 from ixp_bgp6 {
-            description "FogIXP route server 1 (IPv6)";
-            neighbor 2001:7f8:ca:1::111 as 47498;
-          }
-
-          protocol bgp ixp4_fogixp_rs2 from ixp_bgp4 {
-            description "FogIXP route server 2 (IPv4)";
-            neighbor 185.1.147.222 as 47498;
-          }
-          protocol bgp ixp6_fogixp_rs2 from ixp_bgp6 {
-            description "FogIXP route server 2 (IPv6)";
-            neighbor 2001:7f8:ca:1::222 as 47498;
-          }
-
-          protocol bgp peer4_fogixp_jurrian from peer_bgp4 {
-            description "AS212635 aka jurrian (on FogIXP, IPv4)";
-            neighbor 185.1.147.34 as 212635;
-          }
-          protocol bgp peer6_fogixp_jurrian from peer_bgp6 {
-            description "AS212635 aka jurrian (on FogIXP, IPv6)";
-            neighbor 2001:7f8:ca:1::34 as 212635;
-          }
-          protocol bgp peer4_fogixp_luje from peer_bgp4 {
-            description "LUJE.net (on FogIXP, IPv4)";
-            neighbor 185.1.147.42 as 212855;
-          }
-          protocol bgp peer6_fogixp_luje from peer_bgp6 {
-            description "LUJE.net (on FogIXP, IPv6)";
-            neighbor 2001:7f8:ca:1::42 as 212855;
-          }
-        '';
+        peer4_fogixp_luje = fogixp (peer 212855 "LUJE.net" "185.1.147.42");
+        peer6_fogixp_luje = fogixp (peer 212855 "LUJE.net" "2001:7f8:ca:1::42");
       };
     };
   };

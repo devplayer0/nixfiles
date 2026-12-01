@@ -124,7 +124,7 @@ in
                 waitOnline = "systemd-networkd-wait-online@wan.service";
               in
               {
-                bird2 = {
+                bird = {
                   after = [ waitOnline ];
                   # requires = [ waitOnline ];
                 };

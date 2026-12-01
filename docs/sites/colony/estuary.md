@@ -13,7 +13,7 @@ and connects everything else at the site to the internet.
 - **Edge routing / firewall / NAT** — owns the colony public IPv4/IPv6 assignments, NATs outbound
   traffic, and port-forwards inbound services (see [Firewall and NAT](#firewall-and-nat)).
 - **DNS** — PowerDNS authoritative server *and* recursor (see [DNS](#dns)).
-- **BGP** — BIRD2 speaking AS211024 with upstreams, IXP route servers and
+- **BGP** — BIRD 3 speaking AS211024 with upstreams, IXP route servers and
   direct peers (see [BGP](#bgp)).
 - **VPNs** — the `as211024` L2 VXLAN mesh plus three point-to-point WireGuard
   tunnels (see [VPNs](#vpns)).
@@ -106,7 +106,8 @@ addresses, serving `prefixes.all` and the Tailscale prefixes.
 
 ## BGP
 
-BIRD2 ([`bgp.nix`](../../../nixos/boxes/colony/vms/estuary/bgp.nix)) speaking **AS211024**:
+BIRD 3 speaking **AS211024**, configured with [`my.bgp`](../../networking.md#bgp) in
+[`bgp.nix`](../../../nixos/boxes/colony/vms/estuary/bgp.nix):
 
 | Peer | ASN | Role | Where / notes |
 |---|---|---|---|
@@ -129,11 +130,14 @@ Statics originate the site prefixes: the `vip*` ranges via `base`, the
 ams1/internal v6 prefixes via `base`/`as211024`, and the home /48 towards the
 home routers' `as211024` VIP.
 
-NL-ix direct peers use `nlix_peer_bgp4` / `nlix_peer_bgp6`, which inherit the
-normal peer policy with preference `PREFPEER-1`. Meta uses the same lower
-NL-ix preference as the other direct peers.
+- **Announcements:** the `vip*` ranges go only to ColoClue. The home /48 isn't announced from
+  here.
+- **NL-ix:** sessions there sit one below the normal preference for their role, for direct
+  peers (Meta included) and route servers alike.
+- **RPKI:** routes that fail route origin validation against the local
+  [Routinator](#rpki-validator) are rejected on import, as on britway.
 
-Currently disabled (commented out): efero transit over FogIXP ("not working so
+Currently disabled (`enable = false`): efero transit over FogIXP ("not working so
 well lately") and the NL-ix Cloudflare sessions.
 
 Clue-IX uses IPv6-only RIPE policy entries under the existing IXP remarks:
@@ -194,7 +198,7 @@ file is not in estuary's `imports` (only `dns.nix`, `bgp.nix` and `rpki.nix` are
 ## Notable config files
 
 - [`nixos/boxes/colony/vms/estuary/default.nix`](../../../nixos/boxes/colony/vms/estuary/default.nix) — system, networkd, firewall, WireGuard, mesh membership.
-- [`nixos/boxes/colony/vms/estuary/bgp.nix`](../../../nixos/boxes/colony/vms/estuary/bgp.nix) — BIRD2 config.
+- [`nixos/boxes/colony/vms/estuary/bgp.nix`](../../../nixos/boxes/colony/vms/estuary/bgp.nix) — BGP sessions, prefixes and statics, as `my.bgp` options.
 - [`nixos/boxes/colony/vms/estuary/rpki.nix`](../../../nixos/boxes/colony/vms/estuary/rpki.nix) — Routinator.
 - [`nixos/boxes/colony/vms/estuary/dns.nix`](../../../nixos/boxes/colony/vms/estuary/dns.nix) — PowerDNS auth + recursor.
 - [`nixos/boxes/colony/vms/estuary/bandwidth.nix`](../../../nixos/boxes/colony/vms/estuary/bandwidth.nix) — WAN shaper (disabled, not imported).

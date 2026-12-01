@@ -529,10 +529,11 @@ firewalls.
 
 ## BGP
 
-Both edge routers run BIRD 2 as AS211024.
+Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on `estuary`);
+`britway` stays on BIRD 2 until BIRD 3 is shown to fit a full table in its 2 GiB.
 
 - **`my.bgp`:** [`nixos/modules/bgp`](../nixos/modules/bgp) generates the BIRD config
-  from structured options. `britway` uses it; `estuary`'s config is still written by hand.
+  from structured options. Both `britway` and `estuary` use it.
   - **Sessions:** each has a role (`upstream`, `peer`, `routeServer` or `collector`), which sets
     its import policy and local preference. BIRD descriptions are generated from the session's
     `label`, its `ixp` and, for single-family sessions, the family.
