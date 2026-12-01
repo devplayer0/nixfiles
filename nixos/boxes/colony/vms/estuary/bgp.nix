@@ -11,6 +11,7 @@ let
   # ColoClue's routes to its members (long prefixes, members' private ASNs), within its registered
   # space (`bgpq4 AS8283`)
   coloclue = {
+    network = "ColoClue";
     neighborSpace = [
       "94.142.240.0/21"
       "185.52.224.0/22"

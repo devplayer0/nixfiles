@@ -453,6 +453,15 @@ rec {
       colony = "2a0e:97c0:4d2::/48";
       internal = "2a0e:97c0:4df::/48";
     };
+    # Our AS-set, which every RPSL export announces
+    asSet = "AS211024:AS-DEVPLAYER0";
+    # Boxes with `my.bgp` sessions, for tools that collect them (`update-bgp-peers`, `ripe-aut-num`)
+    routers = [ "estuary" "britway" ];
+    # Changes to the policy `ripe-aut-num` generates from the sessions, by neighbor ASN: an entry
+    # (`name`, `group` of `upstream` / `peer` / `routeServer`, and `imports.<family>` filters)
+    # adds or replaces that network's policy, and `null` drops it. For example:
+    #   "64500" = { name = "Example"; group = "peer"; imports.ipv6 = "AS64500:AS-EXAMPLE"; };
+    autNumOverrides = { };
     # For the `(211024, 2, site)` BGP community marking where a prefix was originated
     bgpSites = {
       colony = 1;

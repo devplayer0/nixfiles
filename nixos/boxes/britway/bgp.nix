@@ -10,6 +10,8 @@ let
     passwordFile = vultrPassword;
     # Vultr's private ASNs start every path
     stripAsns = [ 64515 65534 ];
+    network = "Vultr";
+    publicAsn = 20473;
   };
 in
 {

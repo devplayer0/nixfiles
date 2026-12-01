@@ -5,11 +5,10 @@ Collects the ASNs of the peer and route server sessions on the given BGP routers
 `my.bgp.sessions`), looks them up in PeeringDB and writes each network's name, IRR AS-set and
 recommended max-prefix values. `my.bgp` reads the file for session defaults.
 
-Usage: update-bgp-peers <router>...
-
 Set PEERINGDB_API_KEY to avoid PeeringDB's anonymous rate limit.
 """
 
+import argparse
 import json
 import os
 import subprocess
@@ -76,11 +75,29 @@ def render(networks: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="update-bgp-peers",
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "routers",
+        nargs="*",
+        metavar="router",
+        help="BGP routers to take sessions from (default: lib.my.c.as211024.routers)",
+    )
+    return parser.parse_args()
+
+
 def main() -> int:
-    routers = sys.argv[1:]
-    if not routers:
-        print(__doc__.strip(), file=sys.stderr)
-        return 2
+    routers = parse_args().routers or json.loads(
+        subprocess.run(
+            ["nix", "eval", "--json", ".#lib.my.c.as211024.routers"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    )
 
     asns: set[int] = set()
     for router in routers:

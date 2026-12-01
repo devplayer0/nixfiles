@@ -185,8 +185,14 @@ in
     {
       name = "update-bgp-peers";
       category = "tasks";
-      help = "Refresh `lib/peeringdb.toml` from PeeringDB for the given BGP routers";
+      help = "Refresh `lib/peeringdb.toml` from PeeringDB for the BGP routers";
       command = ''nix run .#update-bgp-peers -- "$@"'';
+    }
+    {
+      name = "ripe-aut-num";
+      category = "tasks";
+      help = "Generate our RIPE `aut-num` routing policy from the BGP sessions (`--diff` against the live one)";
+      command = ''nix run .#ripe-aut-num -- "$@"'';
     }
     {
       name = "update-installer";

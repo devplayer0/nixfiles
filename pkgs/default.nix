@@ -27,6 +27,10 @@ in
     exec ${pkgs.python3}/bin/python3 ${../ci/update-bgp-peers.py} "$@"
   '';
 
+  ripe-aut-num = pkgs.writeShellScriptBin "ripe-aut-num" ''
+    exec ${pkgs.python3}/bin/python3 ${../ci/ripe-aut-num.py} "$@"
+  '';
+
   update-docs-dns =
     let
       python = pkgs.python3.withPackages (ps: [ ps.dnspython ]);

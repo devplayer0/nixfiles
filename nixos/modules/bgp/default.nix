@@ -71,6 +71,16 @@ let
         single-family session, the address family.
       '';
       ixp = nullOrOpt' str "IXP the session runs over, if any.";
+      network = mkOption {
+        type = str;
+        default = if config.role == "routeServer" && config.ixp != null then "${config.ixp} route servers"
+          else lib.removeSuffix " " (lib.head (builtins.match "(.*[^0-9])[0-9]*" config.label));
+        defaultText = literalMD "the `label` without a trailing number, or `<ixp> route servers`";
+        description = "Name of the neighbor's network, for our routing policy in the RIPE Database.";
+      };
+      publicAsn = nullOrOpt' ints.unsigned ''
+        The neighbor's public ASN, for registry objects, when the session uses a private one.
+      '';
       role = mkOpt' (enum (attrNames roles)) "peer" ''
         What the session is for. Sets the default import and export policy and local preference.
       '';
@@ -144,6 +154,34 @@ let
     cfg.prefixes);
 
   rpkiEnabled = cfg.rpki.validators != { };
+
+  # Our routing policy for the RIPE Database: per neighbor network, the group it's listed under and
+  # an import filter per family. Upstream sessions accept anything, others the neighbor's AS-set.
+  rpslRank = [ "upstream" "routeServer" "peer" ];
+  rpslImport = s:
+    if s.role == "upstream" then "ANY"
+    else if s.asSet == null then "AS${toString s.asn}"
+    # RPSL filters name the set without its registry
+    else concatMapStringsSep " OR " (set: lib.last (splitString "::" set))
+      (filter (set: set != "") (splitString " " s.asSet));
+  rpsl = lib.mapAttrs
+    (asn: ss:
+      let
+        ranked = lib.sortOn (s: lib.lists.findFirstIndex (r: r == s.role) 0 rpslRank) ss;
+        main = head ranked;
+      in
+      {
+        asn = lib.toInt asn;
+        name = main.network;
+        group = main.role;
+        imports = lib.listToAttrs (concatMap
+          (family:
+            let carrying = filter (s: builtins.elem family s.families) ranked;
+            in optional (carrying != [ ]) (lib.nameValuePair family (rpslImport (head carrying))))
+          families);
+      })
+    (lib.groupBy (s: toString (if s.publicAsn != null then s.publicAsn else s.asn))
+      (lib.attrValues (filterAttrs (_: s: s.role != "collector") enabledSessions)));
 
   # Config is built as lists of lines so nested blocks indent cleanly
   indent = map (l: if l == "" then "" else "  ${l}");
@@ -480,6 +518,15 @@ in
       rejected on import.
     '';
 
+    rpsl = mkOption {
+      type = attrs;
+      readOnly = true;
+      internal = true;
+      description = ''
+        Routing policy for our RIPE `aut-num`, by neighbor ASN, generated from the sessions (see
+        `ripe-aut-num`).
+      '';
+    };
     peeringdb = mkOpt' (attrsOf attrs) lib.my.bgp.peeringdb ''
       Network details from PeeringDB, by ASN, with `as_set` and `max_prefix.{ipv4,ipv6}` used as
       session defaults.
@@ -515,6 +562,7 @@ in
     };
 
     system.checks = map checkWith [ pkgs.bird2 pkgs.bird3 ];
+    my.bgp.rpsl = rpsl;
 
     systemd = mkIf (irrNetworks != { }) {
       # BIRD doesn't wait for IRR servers: it starts with the last lists, or placeholders

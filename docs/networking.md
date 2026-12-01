@@ -563,8 +563,8 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
     network's routes match nothing. A session's `irr` either rejects routes outside its list or
     only tags them.
   - **PeeringDB data:** [`lib/peeringdb.toml`](../lib/peeringdb.toml) holds each peer and route
-    server network's name, IRR AS-set and max-prefix values. Refresh it with
-    `update-bgp-peers estuary britway` and review the diff; override a value in the session's
+    server network's name, IRR AS-set and max-prefix values. Refresh it with `update-bgp-peers`
+    and review the diff; override a value in the session's
     options rather than editing the file.
 
 ### BGP communities
@@ -585,10 +585,23 @@ origin community.
 
 ### RIPE routing policy and peering records
 
-Maintain the routing policy in the RIPE `aut-num` object for AS211024, keeping peers grouped
-under the existing upstream, direct-peering and IXP remarks. Keep plain `import` / `export`
-attributes for IPv4 unicast and add `mp-import` / `mp-export` with `afi ipv6.unicast` for IPv6.
-For example, when the same policy applies to both families:
+The routing policy in the RIPE `aut-num` object for AS211024 is generated from the BGP sessions:
+`ripe-aut-num --diff` compares it with the live object, and `ripe-aut-num` prints the whole
+object to paste into an update.
+
+- **Groups:** networks are listed under the upstream, direct-peering and IXP remarks by their
+  sessions' roles, named by each session's `network`.
+- **Imports:** upstreams `accept ANY`; peers and route servers accept their AS-set (`asSet`,
+  from PeeringDB unless set on the session). Exports announce `AS211024:AS-DEVPLAYER0`.
+- **Private ASNs:** a session's `publicAsn` gives the ASN to list (Vultr's sessions use 64515,
+  but it's registered as AS20473).
+- **Overrides:** `lib.my.c.as211024.autNumOverrides` adds or replaces a network's entry, or drops
+  it, for networks without a session in `my.bgp`.
+- **Other attributes** (contacts, maintainers) come from the live object unchanged.
+
+The generated policy keeps plain `import` / `export` attributes for IPv4 unicast and adds
+`mp-import` / `mp-export` with `afi ipv6.unicast` for IPv6. For example, when the same policy
+applies to both families:
 
 ```rpsl
 import:    from AS56393 accept AS-FRYS-IX-CONNECTED
@@ -604,8 +617,8 @@ peering. Address families describe the routes exchanged, independently of the BG
 transport address. See [RFC 4012](https://www.rfc-editor.org/rfc/rfc4012.html#section-2).
 
 To update the policy, find `AS211024` in the [RIPE Database](https://apps.db.ripe.net/db-web-ui/query),
-select **Update**, authenticate through `devplayer0-mnt`, add the entries under the appropriate
-remarks and submit. Check the success response and query the object again to confirm the result.
+select **Update**, authenticate through `devplayer0-mnt`, replace the object with the output of
+`ripe-aut-num` and submit. Check the success response and query the object again to confirm the result.
 These registry entries document policy; they do not configure BIRD.
 
 For a new peering, also check the prefix authorisations and connection records:
