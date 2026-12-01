@@ -1,6 +1,6 @@
 { lib, pkgsFlake, pkgs, pkgs', self, inputs, config, ... }:
 let
-  inherit (lib) mkIf mkDefault mkMerge optionalAttrs versionOlder;
+  inherit (lib) mkIf mkDefault mkMerge optionalAttrs;
   inherit (lib.my) mkDefault';
 
   runtimeDependencyReplacements = import ../../lib/runtime-dependency-replacements.nix { inherit lib pkgs pkgsFlake; };
@@ -122,7 +122,7 @@ in
         # Containers share the host kernel. Block SCTP on the system that owns it.
         # TODO: Lift once every kernel in use carries the NGINX2Root SCTP use-after-free fix,
         # upstream f2540da93a11 ("sctp: do not free a new asoc peeled off while sendmsg slept").
-        # Not in 6.18.64 or 7.3.5 or their stable queues (checked 2026-11-22).
+        # Not in 6.18.66 or 7.3.7 or their stable queues (checked 2026-12-01).
         extraModprobeConfig = mkIf (!config.boot.isContainer) ''
           install sctp ${pkgs.coreutils}/bin/false
         '';
@@ -155,9 +155,6 @@ in
         initrd = {
           systemd = {
             emergencyAccess = mkDefault true;
-          } // optionalAttrs (versionOlder pkgsFlake.lib.trivial.release "26.11") {
-            # TODO: Remove when 26.11 is stable. Newer NixOS always uses systemd stage 1.
-            enable = mkDefault true;
           };
           services.lvm.enable = mkDefault true;
         };
@@ -195,14 +192,13 @@ in
       };
 
       services = {
-        # TODO: Remove if-else when 26.11 releases
-        kmscon = if (pkgsFlake.lib.trivial.release == "26.11") then {
+        kmscon = {
           enable = mkDefault false;
           config = {
             hwaccel = config.hardware.graphics.enable;
             font-name = "SauceCodePro Nerd Font Mono";
           };
-        } else { };
+        };
         getty.greetingLine = mkDefault' ''<<< Welcome to ${config.system.nixos.distroName} ${config.system.nixos.label} (\m) - \l >>>'';
 
         # Needs a console TTY, which containers don't have

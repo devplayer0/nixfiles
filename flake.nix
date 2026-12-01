@@ -29,13 +29,15 @@
     devshell.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
     nixpkgs-unstable.url = "nixpkgs/nixos-unstable";
-    nixpkgs-stable.url = "nixpkgs/nixos-26.05";
+    nixpkgs-stable.url = "nixpkgs/nixos-26.11";
+    # TODO: Remove once `object`'s MinIO is migrated.
+    nixpkgs-26-05.url = "nixpkgs/nixos-26.05";
     nixpkgs-mine.url = "github:devplayer0/nixpkgs/devplayer0";
     nixpkgs-mine-stable.url = "github:devplayer0/nixpkgs/devplayer0-stable";
 
     home-manager-unstable.url = "home-manager";
     home-manager-unstable.inputs.nixpkgs.follows = "nixpkgs-unstable";
-    home-manager-stable.url = "home-manager/release-26.05";
+    home-manager-stable.url = "home-manager/release-26.11";
     home-manager-stable.inputs.nixpkgs.follows = "nixpkgs-stable";
 
     # Determinate Nix, used as the common Nix implementation across systems, homes, the devshell and

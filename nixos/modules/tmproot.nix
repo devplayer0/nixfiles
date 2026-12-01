@@ -1,8 +1,8 @@
-{ lib, pkgs, pkgsFlake, options, config, ... }:
+{ lib, pkgs, options, config, ... }:
 let
   inherit (lib)
     optionalString concatStringsSep concatMap concatMapStringsSep mkIf mkDefault mkMerge mkForce mkVMOverride
-    mkAliasDefinitions mapAttrsToList filterAttrs optionalAttrs versionOlder;
+    mkAliasDefinitions mapAttrsToList filterAttrs;
   inherit (lib.my) mkOpt' mkBoolOpt' mkVMOverride';
 
   cfg = config.my.tmproot;
@@ -231,37 +231,6 @@ in
             message = "The 'fileSystems' option does not specify your persistence file system (${cfg.persistence.dir}).";
           }
         ];
-
-        # TODO: Remove when 26.11 is stable. Newer NixOS has no scripted initrd.
-        boot = optionalAttrs (versionOlder pkgsFlake.lib.trivial.release "26.11") {
-          # Catch non-existent source directories that are needed for boot (see `pathsNeededForBoot` in
-          # nixos/lib/util.nix). We do this by monkey-patching the `waitDevice` function that would otherwise hang.
-          # Seems like systemd initrd doesn't care because it uses the systemd.mount units
-          # ("If this mount is a bind mount and the specified path does not exist yet it is created as directory.")
-          initrd.postDeviceCommands = mkIf (!config.boot.initrd.systemd.enable) ''
-              ensurePersistSource() {
-                [ -e "/mnt-root$1" ] && return
-                echo "Persistent source directory $1 does not exist, creating..."
-                install -dm "$2" "/mnt-root$1" || fail
-              }
-
-              _waitDevice() {
-                local device="$1"
-
-                ${concatMapStringsSep " || \\\n  " (d:
-                  let
-                    sourceDir = "${d.persistentStoragePath}${d.directory}";
-                  in
-                    ''([ "$device" = "/mnt-root${sourceDir}" ] && ensurePersistSource "${sourceDir}" "${d.mode}")'')
-                  cfg.persistence.config.directories}
-
-                waitDevice "$@"
-              }
-
-              type waitDevice > /dev/null || (echo "waitDevice is missing!"; fail)
-              alias waitDevice=_waitDevice
-            '';
-        };
 
         environment.persistence."${cfg.persistence.dir}" = mkAliasDefinitions options.my.tmproot.persistence.config;
 

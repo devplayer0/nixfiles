@@ -22,19 +22,19 @@ in
       };
     };
 
-    configuration = { lib, pkgs, pkgsFlakes, config, assignments, ... }:
+    configuration = { lib, pkgs, inputs, config, assignments, ... }:
     let
       inherit (lib) mkMerge mkIf mkForce;
       inherit (config.my.user.homeConfig.lib.file) mkOutOfStoreSymlink;
       inherit (lib.my) networkdAssignment systemdAwaitPostgres;
 
-      # TODO: Migrate the object store and remove this MinIO compatibility pin.
-      minioPkgs = import pkgsFlakes.mine-stable {
+      # TODO: Migrate the object store and remove this MinIO compatibility pin (and `nixpkgs-26-05`).
+      minioPkgs = import inputs.nixpkgs-26-05 {
         inherit (pkgs.stdenv.hostPlatform) system;
         config.permittedInsecurePackages = [ "minio-2025-10-15T17-29-55Z" ];
       };
-      # Unstable reserves services.minio for its removed-option diagnostic.
-      minioModule = import "${pkgsFlakes.mine-stable}/nixos/modules/services/web-servers/minio.nix" {
+      # 26.11+ reserves services.minio for its removed-option diagnostic.
+      minioModule = import "${inputs.nixpkgs-26-05}/nixos/modules/services/web-servers/minio.nix" {
         inherit lib;
         pkgs = minioPkgs;
         config = config // { services = config.services // { minio = config.my.minio; }; };

@@ -256,8 +256,8 @@ rec {
   in
   {
     trivial = prev.trivial // {
-      release = "26.11:u-${prev.trivial.release}";
-      codeName = "Irritating";
+      release = "26.12:u-${prev.trivial.release}";
+      codeName = "Jaded";
       revisionWithDefault = default: self.rev or default;
       versionSuffix = ".${date}.${revCode self}:u-${revCode pkgsFlake}";
     };

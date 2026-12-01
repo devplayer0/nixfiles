@@ -75,7 +75,6 @@ in
             kernelModules = [ "dm-raid" ];
             availableKernelModules = [ "nvme" "xhci_pci" "ahci" "usb_storage" "usbhid" "sd_mod" "sr_mod" ];
             systemd = {
-              enable = true;
               # Onlu activate volumes needed for boot to prevent thin check from getting killed while switching root
               contents."/etc/lvm/lvm.conf".text = ''
                 activation/auto_activation_volume_list = [ "main/colony-nix" "main/colony-persist" ]

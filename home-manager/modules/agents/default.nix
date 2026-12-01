@@ -1,4 +1,4 @@
-{ lib, pkgs, inputs, config, options, ... }:
+{ lib, pkgs, inputs, config, ... }:
 let
   inherit (lib) mkIf optional optionalAttrs mapAttrs attrValues types;
   inherit (lib.my) mkOpt' mkBoolOpt';
@@ -28,10 +28,10 @@ in
     };
 
     programs = {
-      # TODO: Remove mutableSettings guard when Home Manager 26.11 releases; 26.05 lacks it.
       codex = {
         enable = true;
         package = agentPkgs.codex;
+        mutableSettings = true;
         settings.sandbox_workspace_write.network_access = true;
         settings.tui = {
           status_line = [
@@ -47,8 +47,6 @@ in
           ];
           status_line_use_colors = true;
         };
-      } // optionalAttrs (options.programs.codex ? mutableSettings) {
-        mutableSettings = true;
       } // optionalAttrs (rules != { }) {
         context = "${agentContext}";
       };

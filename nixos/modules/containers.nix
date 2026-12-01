@@ -1,6 +1,6 @@
-{ lib, pkgs, options, config, systems, ... }:
+{ lib, pkgs, config, systems, ... }:
 let
-  inherit (builtins) attrNames attrValues all hashString toJSON any;
+  inherit (builtins) attrNames attrValues all hashString any;
   inherit (lib)
     groupBy' mapAttrsToList optionalString optional concatMapStringsSep filterAttrs mkOption mkDefault mkIf mkMerge;
   inherit (lib.my) mkOpt' mkBoolOpt';
@@ -11,14 +11,9 @@ let
   ctrProfiles = n: "/nix/var/nix/profiles/per-container/${n}";
 
   # Restart a container when its rendered .nspawn file changes
-  # TODO: Drop the fallback when 26.11 is stable. Older NixOS renders all .nspawn files into one directory.
   nspawnTrigger = n:
     let
-      hash = hashString "sha256" (
-        if options.systemd.nspawn.type.getSubOptions [ ] ? settings
-        then config.environment.etc."systemd/nspawn/${n}.nspawn".text
-        else toJSON config.systemd.nspawn."${n}"
-      );
+      hash = hashString "sha256" config.environment.etc."systemd/nspawn/${n}.nspawn".text;
     in
     "${n}.nspawn:${hash}";
 
