@@ -104,6 +104,15 @@ let
         The neighbor's IRR AS-set, possibly prefixed with its registry (e.g. `RIPE::AS-FOO`).
         For peers and route servers, defaults to the network's PeeringDB value.
       '';
+      irr = mkOption {
+        type = enum [ "enforce" "tag" "off" ];
+        default = if config.role == "peer" && config.asSet != null then "enforce" else "off";
+        defaultText = literalMD "`enforce` for peers with an `asSet`, otherwise `off`";
+        description = ''
+          How to use the prefix list built from the neighbor's `asSet`: reject routes outside it,
+          tag them with `(asn, 3, 1)` and accept them, or ignore it.
+        '';
+      };
       limitAction = nullOrOpt' (enum [ "warn" "block" "restart" "disable" ])
         "What to do when the session goes over `maxPrefix`, overriding the role's default.";
       stripAsns = mkOpt' (listOf ints.unsigned) [ ] ''
@@ -269,7 +278,7 @@ let
     ++ [ "return false;" ]
   );
 
-  asn = toString cfg.asn;
+  asn' = toString cfg.asn;
 
   # Routes no external session should send us (our own prefixes, bogons, RPKI invalid), and ones
   # that don't belong in the global table: prefixes too long or too short, and paths that are
@@ -331,11 +340,11 @@ let
     ];
   };
 
-  # Sessions that strip ASNs or accept a neighbor's internal routes get a filter of their own; the
-  # rest share their role's
-  ownFilter = s: s.stripAsns != [ ] || s.neighborSpace != [ ];
+  # Sessions that strip ASNs, accept a neighbor's internal routes or check IRR get a filter of
+  # their own; the rest share their role's
+  ownFilter = s: s.stripAsns != [ ] || s.neighborSpace != [ ] || s.irr != "off";
   importFilterName = name: s: if ownFilter s then "bgp_import_${name}" else "bgp_import_${s.role}";
-  importFilter = name: { role, stripAsns ? [ ], neighborSpace ? [ ], ... }: block "filter ${name}" (
+  importFilter = name: { role, stripAsns ? [ ], neighborSpace ? [ ], irr ? "off", asn ? null, ... }: block "filter ${name}" (
     optionalLines (stripAsns != [ ]) [
       "bgp_path.delete([ ${concatMapStringsSep ", " toString stripAsns} ]);"
     ]
@@ -347,11 +356,18 @@ let
     ++ [
       ""
       "# Our own communities only mean something when we set them"
-      "bgp_large_community.delete([(${asn}, *, *)]);"
-      "bgp_large_community.add((${asn}, 1, ${toString roles.${role}.learned}));"
-      "accept;"
+      "bgp_large_community.delete([(${asn'}, *, *)]);"
+      "bgp_large_community.add((${asn'}, 1, ${toString roles.${role}.learned}));"
     ]
+    ++ optionalLines (irr != "off") ([ "" "# Outside the neighbor's IRR prefix list" ]
+      ++ block "case net.type" (map
+      (family:
+        let action = if irr == "enforce" then "reject" else "bgp_large_community.add((${asn'}, 3, 1))";
+        in "NET_IP${short family}: if !(net ~ ${irrSet asn family}) then ${action};")
+      families))
+    ++ [ "accept;" ]
   );
+
   # BIRD prefix sets can't mix families
   inSpace = space: concatMapStringsSep " || "
     (family: "net ~ ${prefixSet (map (p: "${p}+") (filter (p: familyOf p == family) space))}")
@@ -364,10 +380,33 @@ let
     map (role: importFilter "bgp_import_${role}" { inherit role; }) roleNames
     ++ mapAttrsToList (name: s: importFilter (importFilterName name s) s) (filterAttrs (_: ownFilter) external);
 
+  # IRR prefix lists, one include file per network, fetched by `bird-irr` into its state directory
+  irrSessions = filterAttrs (_: s: s.role != "collector" && s.irr != "off") enabledSessions;
+  irrNetworks = lib.listToAttrs (mapAttrsToList (_: s: lib.nameValuePair (toString s.asn) s.asSet) irrSessions);
+  irrSet = asn: family: "IRR_AS${toString asn}_${short family}";
+  irrDir = "/var/lib/bird-irr";
+  irrIncludes = map (asn: ''include "irr/AS${asn}.conf";'') (attrNames irrNetworks);
+  # Until a list is fetched, a network's routes match nothing (and are rejected or tagged)
+  irrPlaceholder = asn:
+    "define ${irrSet asn "ipv4"} = [ 0.0.0.0/32 ];\ndefine ${irrSet asn "ipv6"} = [ ::/128 ];";
+  irrPlaceholders = dir: concatStringsSep "\n" (mapAttrsToList
+    (asn: _: ''[ -e ${dir}/AS${asn}.conf ] || printf '${irrPlaceholder asn}\n' > ${dir}/AS${asn}.conf'')
+    irrNetworks);
+
+  irrFetch = pkgs.writeShellApplication {
+    name = "bird-irr";
+    runtimeInputs = with pkgs; [ bgpq4 cfg.package systemd ];
+    text = ''
+      exec ${pkgs.python3}/bin/python3 ${./irr.py} \
+        ${pkgs.writeText "bird-irr-networks.json" (builtins.toJSON irrNetworks)} ${irrDir} /etc/bird/bird.conf
+    '';
+  };
+
   sections = [
     [ ''router id from "${cfg.routerIdFrom}";'' ]
     (optionalLines rpkiEnabled rpkiConfig)
     bogonConfig
+    irrIncludes
   ]
   ++ importFilters
   ++ [
@@ -388,10 +427,17 @@ let
   dummyPasswords = concatStringsSep "\n"
     (mapAttrsToList (name: _: "echo '\"dummy\"' > ${name}-password.conf") passwordSessions);
 
+  # Stand-ins for the files BIRD includes from outside the store
+  checkIncludes = ''
+    ${dummyPasswords}
+    mkdir -p irr
+    ${irrPlaceholders "irr"}
+  '';
+
   # Generated config must parse with both BIRD 2 and BIRD 3
   checkWith = bird: pkgs.runCommand "bird-config-check-${bird.name}" { } ''
     cp ${config.environment.etc."bird/bird.conf".source} bird.conf
-    ${dummyPasswords}
+    ${checkIncludes}
     ${bird}/bin/bird -d -p -c bird.conf
     touch $out
   '';
@@ -448,19 +494,56 @@ in
         assertion = (s.interface == null) != (s.gateway == null);
         message = "my.bgp.statics.\"${prefix}\" needs exactly one of `interface` and `gateway`";
       })
-      cfg.statics;
+      cfg.statics
+    ++ mapAttrsToList
+      (name: s: {
+        assertion = s.asSet != null;
+        message = "my.bgp.sessions.${name} needs an `asSet` for IRR filtering";
+      })
+      irrSessions;
 
     environment.etc = mkMerge (mapAttrsToList
       (name: s: { "bird/${name}-password.conf".source = s.passwordFile; })
-      passwordSessions);
+      passwordSessions
+    ++ [ (mkIf (irrNetworks != { }) { "bird/irr".source = irrDir; }) ]);
 
     services.bird = {
       enable = true;
       inherit (cfg) package;
-      preCheckConfig = dummyPasswords;
+      preCheckConfig = checkIncludes;
       config = birdConfig;
     };
 
     system.checks = map checkWith [ pkgs.bird2 pkgs.bird3 ];
+
+    systemd = mkIf (irrNetworks != { }) {
+      # BIRD doesn't wait for IRR servers: it starts with the last lists, or placeholders
+      services.bird.serviceConfig.ExecStartPre = [
+        "+${pkgs.writeShellScript "bird-irr-placeholders" ''
+          mkdir -p ${irrDir}
+          ${irrPlaceholders irrDir}
+        ''}"
+      ];
+
+      services.bird-irr = {
+        description = "Fetch IRR prefix lists for BIRD";
+        wants = [ "network-online.target" ];
+        after = [ "network-online.target" "bird.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = lib.getExe irrFetch;
+          StateDirectory = "bird-irr";
+        };
+      };
+      timers.bird-irr = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnBootSec = "5min";
+          OnUnitActiveSec = "6h";
+          RandomizedDelaySec = "30min";
+        };
+      };
+    };
+    my.tmproot.persistence.config.directories = mkIf (irrNetworks != { }) [ irrDir ];
   };
 }

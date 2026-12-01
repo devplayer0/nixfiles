@@ -144,6 +144,8 @@ home routers' `as211024` VIP.
   doesn't cover. Its gateway differs from every BGP next hop, so the `default-route` nftables
   counters (`nft list counters table inet default-route`) count exactly the traffic using it, to
   show whether it can go.
+- **IRR:** direct peers only tag routes outside their IRR prefix list (`211024:3:1`) for now,
+  so we can see what enforcing would drop.
 
 Currently disabled (`enable = false`): efero transit over FogIXP ("not working so
 well lately") and the NL-ix Cloudflare sessions.
