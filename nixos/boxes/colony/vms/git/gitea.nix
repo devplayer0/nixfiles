@@ -112,6 +112,13 @@ in
         };
         mailerPasswordFile = config.age.secrets."gitea/mail.txt".path;
         settings = {
+          # Cap the pool so a web traffic spike on Gitea cannot exhaust `colony-psql`
+          # for other services sharing it.
+          database = {
+            MAX_OPEN_CONNS = 25;
+            MAX_IDLE_CONNS = 10;
+            CONN_MAX_LIFETIME = "5m";
+          };
           server = {
             SSH_DOMAIN = "git.${pubDomain}";
             HTTP_ADDR = "::";

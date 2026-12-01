@@ -15,7 +15,8 @@ The Git forge at `git.nul.ie` (self-registration disabled), configured in
 [`gitea.nix`](../../../nixos/boxes/colony/vms/git/gitea.nix).
 
 - Backed by PostgreSQL on [`colony-psql`](shill/containers/colony-psql.md) (waited on via
-  `lib.my.systemdAwaitPostgres`).
+  `lib.my.systemdAwaitPostgres`), with `database.MAX_OPEN_CONNS` capped so web spikes on Gitea
+  cannot exhaust PostgreSQL connections for other services.
 - LFS enabled; all object storage (incl. LFS and packages) is on MinIO at `s3.nul.ie` (bucket
   `gitea`, on [`object`](shill/containers/object.md)) — the secret is spliced into `app.ini` at
   startup.
@@ -43,10 +44,21 @@ One Docker-mode instance (`main-docker`) on podman (privileged, `podman` network
 - The action cache lives on a dedicated disk (`/var/cache/gitea-runner`).
 - Executes the repo's own `.gitea/workflows/ci.yaml`.
 
-### nginx
+### nginx and Anubis
 
-Terminates TLS for `git.nul.ie` (and a default vhost) and proxies to Gitea on `:3000`. ACME
-(Let's Encrypt, production) issues `nul.ie` + `*.nul.ie` via the Cloudflare DNS-01 challenge.
+Terminates TLS for `git.nul.ie` (and a default vhost) and proxies browser traffic through
+Anubis (`anubis-gitea` over its Unix socket) to Gitea on `:3000`. ACME (Let's Encrypt, production)
+issues `nul.ie` + `*.nul.ie` via the Cloudflare DNS-01 challenge.
+
+- **Bot mitigation:** Anubis runs with its default policy plus explicit proof-of-work challenges
+  (independent of User-Agent) for source archive downloads (`/archive/`, including the API archive
+  endpoint) and expensive repository web routes (`blame`, `commits`, `commit`, `src/commit`,
+  `actions`, `search`, `graph`, `compare`). `nginx` also applies global and per-IP `limit_conn`
+  caps on those heavy routes.
+- **Direct programmatic routes:** `nginx` proxies `/api/` (other than archive downloads), `/v2/`
+  (OCI registry), `/attachments/`, `/user/oauth2/` (Pocket ID callback), Git smart HTTP / LFS, and
+  `/releases/download/` straight to Gitea so `git`, `tea`, `gitea-runner`, `netboot` and OCI pulls
+  never hit Anubis.
 
 ### podman
 

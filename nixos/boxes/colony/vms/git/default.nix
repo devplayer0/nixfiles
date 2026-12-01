@@ -79,7 +79,10 @@ in
 
             users = {
               users = {
-                nginx.extraGroups = [ "acme" ];
+                nginx.extraGroups = [
+                  "acme"
+                  config.users.groups.anubis.name
+                ];
               };
             };
 
@@ -105,6 +108,108 @@ in
             services = {
               fstrim = lib.my.c.colony.fstrimConfig;
               netdata.enable = true;
+
+              anubis.instances.gitea = {
+                settings = {
+                  TARGET = "http://127.0.0.1:3000";
+                  REDIRECT_DOMAINS = "git.${pubDomain}";
+                  SERVE_ROBOTS_TXT = true;
+                  WEBMASTER_EMAIL = "dev@${pubDomain}";
+                };
+                policy = {
+                  # Compose our own rule order so archive downloads and heavy git-spawning
+                  # routes are challenged regardless of User-Agent (before default allow rules).
+                  useDefaultBotRules = false;
+                  extraBots = [
+                    {
+                      name = "challenge-gitea-archives";
+                      path_regex = "^/(?:api/v1/repos/)?[^/]+/[^/]+/archive/";
+                      action = "CHALLENGE";
+                      challenge = {
+                        algorithm = "fast";
+                        difficulty = 4;
+                      };
+                    }
+                    {
+                      name = "challenge-gitea-heavy-routes";
+                      path_regex = "^/[^/]+/[^/]+/(blame|commits|commit|src/commit|actions|search|graph|compare)(/|$)";
+                      action = "CHALLENGE";
+                      challenge = {
+                        algorithm = "fast";
+                        difficulty = 4;
+                      };
+                    }
+                    {
+                      import = "(data)/meta/default-config.yaml";
+                    }
+                  ];
+                  # Preserve Anubis's default thresholds/status codes when using a custom policy.
+                  settings = {
+                    dnsbl = false;
+                    status_codes = {
+                      CHALLENGE = 200;
+                      DENY = 200;
+                    };
+                    store = {
+                      backend = "memory";
+                      parameters = { };
+                    };
+                    thresholds = [
+                      {
+                        name = "minimal-suspicion";
+                        expression = "weight <= 0";
+                        action = "ALLOW";
+                      }
+                      {
+                        name = "mild-suspicion";
+                        expression.all = [
+                          "weight > 0"
+                          "weight < 10"
+                        ];
+                        action = "CHALLENGE";
+                        challenge = {
+                          algorithm = "metarefresh";
+                          difficulty = 1;
+                        };
+                      }
+                      {
+                        name = "moderate-suspicion";
+                        expression.all = [
+                          "weight >= 10"
+                          "weight < 20"
+                        ];
+                        action = "CHALLENGE";
+                        challenge = {
+                          algorithm = "fast";
+                          difficulty = 2;
+                        };
+                      }
+                      {
+                        name = "mild-proof-of-work";
+                        expression.all = [
+                          "weight >= 20"
+                          "weight < 30"
+                        ];
+                        action = "CHALLENGE";
+                        challenge = {
+                          algorithm = "fast";
+                          difficulty = 4;
+                        };
+                      }
+                      {
+                        name = "extreme-suspicion";
+                        expression = "weight >= 30";
+                        action = "CHALLENGE";
+                        challenge = {
+                          algorithm = "fast";
+                          difficulty = 6;
+                        };
+                      }
+                    ];
+                  };
+                };
+              };
+
               nginx = {
                 enable = true;
                 enableReload = true;
@@ -120,10 +225,23 @@ in
 
                   # caching
                   proxy_cache_path /var/cache/nginx levels=1:2 keys_zone=CACHE:10m inactive=7d max_size=512m;
+
+                  # Concurrency caps on expensive git-spawning routes: both per-IP and global
+                  # (a constant key catches rotating-IP scraper waves).
+                  limit_conn_zone "1" zone=git_heavy_global:1m;
+                  limit_conn_zone $binary_remote_addr zone=git_heavy_ip:10m;
+                  limit_conn_status 429;
                 '';
 
                 virtualHosts =
                 let
+                  giteaTarget = "http://127.0.0.1:3000";
+                  anubisTarget = "http://unix:${config.services.anubis.instances.gitea.settings.BIND}";
+                  heavyLimit = ''
+                    limit_conn git_heavy_global 12;
+                    limit_conn git_heavy_ip 2;
+                  '';
+
                   hosts = {
                     "_" = {
                       default = true;
@@ -135,7 +253,30 @@ in
                     };
 
                     "git.${pubDomain}" = {
-                      locations."/".proxyPass = "http://localhost:3000";
+                      locations = {
+                        # API archive downloads still go through Anubis and the heavy-route cap.
+                        "~ ^/api/v1/repos/[^/]+/[^/]+/archive/" = {
+                          proxyPass = anubisTarget;
+                          extraConfig = heavyLimit;
+                        };
+
+                        # Programmatic endpoints bypass Anubis: REST/Actions/Packages APIs,
+                        # OCI registry, release attachments, OIDC callback, Git smart HTTP & LFS.
+                        "/api/".proxyPass = giteaTarget;
+                        "^~ /v2/".proxyPass = giteaTarget;
+                        "^~ /attachments/".proxyPass = giteaTarget;
+                        "^~ /user/oauth2/".proxyPass = giteaTarget;
+                        "~ ^/(?!api/|v2/|user/|attachments/)[^/]+/[^/]+/(info/refs|git-upload-pack|git-receive-pack|info/lfs(/.*)?|releases/download/.*)$".proxyPass = giteaTarget;
+
+                        # Expensive web endpoints (archives, blame, commit trees, Actions UI, search)
+                        # go through Anubis with global + per-IP concurrency caps.
+                        "~ ^/(?!api/|v2/|user/|attachments/)[^/]+/[^/]+/(archive|blame|commits|commit|src/commit|actions|search|graph|compare)(/|$)" = {
+                          proxyPass = anubisTarget;
+                          extraConfig = heavyLimit;
+                        };
+
+                        "/".proxyPass = anubisTarget;
+                      };
                     };
                   };
 
@@ -162,6 +303,8 @@ in
               };
               containers.containersConf.settings.network.default_subnet = podmanSubnet;
             };
+
+            systemd.services.nginx.after = [ "anubis-gitea.service" ];
 
             systemd.network = {
               links = {
