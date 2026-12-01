@@ -6,7 +6,7 @@ and connects everything else at the site to the internet.
 - **Source:** [`nixos/boxes/colony/vms/estuary/`](../../../nixos/boxes/colony/vms/estuary)
   (`default.nix`, `bgp.nix`, `dns.nix`, `bandwidth.nix`)
 - **Host:** VM on `colony` (gets the WAN NIC by PCI passthrough)
-- **nixpkgs:** `mine`
+- **nixpkgs:** `mine-stable`
 
 ## Role
 

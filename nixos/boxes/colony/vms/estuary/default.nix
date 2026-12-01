@@ -24,8 +24,8 @@ in
   };
   nixos.systems.estuary = {
     system = "x86_64-linux";
-    nixpkgs = "mine";
-    home-manager = "mine";
+    nixpkgs = "mine-stable";
+    home-manager = "mine-stable";
 
     assignments = {
       internal = {
