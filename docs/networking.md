@@ -554,7 +554,12 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
     [`lib/bgp.nix`](../lib/bgp.nix) (`lib.my.bgp`) has session helpers, the bgp.tools collector
     session and the mesh statics both edges carry.
   - **Import limits:** upstreams warn above a full table with room to grow. Peers and route
-    servers restart when they exceed a limit set for the session.
+    servers restart when they exceed their limit: by default the network's PeeringDB value plus
+    a fifth, since several send close to it.
+  - **PeeringDB data:** [`lib/peeringdb.toml`](../lib/peeringdb.toml) holds each peer and route
+    server network's name, IRR AS-set and max-prefix values. Refresh it with
+    `update-bgp-peers estuary britway` and review the diff; override a value in the session's
+    options rather than editing the file.
 
 ### BGP communities
 

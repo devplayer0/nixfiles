@@ -27,12 +27,14 @@ let
       learned = 2;
       maxPrefix = { };
       limitAction = "restart";
+      peeringdb = true;
     };
     peer = {
       preference = 120;
       learned = 3;
       maxPrefix = { };
       limitAction = "restart";
+      peeringdb = true;
     };
     # Monitoring sessions (e.g. bgp.tools): we send everything and accept nothing
     collector = { };
@@ -52,6 +54,13 @@ let
       gateway = nullOrOpt' str "Next hop to route the prefix via.";
       install = mkBoolOpt' false "Whether to install the route into the kernel's routing table.";
     };
+  };
+
+  # A session option defaulting to the neighbor's PeeringDB entry, for roles that use it
+  fromPeeringdb = session: type: get: description: mkOption {
+    inherit type description;
+    default = if roles.${session.role} ? peeringdb then get (networkOf session.asn) else null;
+    defaultText = literalMD "the network's value in `my.bgp.peeringdb`, for peers and route servers";
   };
 
   sessionOpts = with lib.types; { name, config, ... }: {
@@ -86,9 +95,15 @@ let
         File holding the MD5 password as a quoted BIRD string (e.g. `"secret"`).
       '';
       preference = nullOrOpt' ints.unsigned "Local preference, overriding the role's default.";
-      maxPrefix = genAttrs families (family: nullOrOpt' ints.positive ''
-        Maximum number of ${family} routes to accept, overriding the role's default.
+      maxPrefix = genAttrs families (family: fromPeeringdb config (nullOr ints.positive)
+        (n: withHeadroom (n.max_prefix.${family} or null)) ''
+        Maximum number of ${family} routes to accept. For peers and route servers, defaults to the
+        network's PeeringDB value plus a fifth; upstreams get the role's full-table limit.
       '');
+      asSet = fromPeeringdb config (nullOr str) (n: n.as_set or null) ''
+        The neighbor's IRR AS-set, possibly prefixed with its registry (e.g. `RIPE::AS-FOO`).
+        For peers and route servers, defaults to the network's PeeringDB value.
+      '';
       limitAction = nullOrOpt' (enum [ "warn" "block" "restart" "disable" ])
         "What to do when the session goes over `maxPrefix`, overriding the role's default.";
       stripAsns = mkOpt' (listOf ints.unsigned) [ ] ''
@@ -103,6 +118,10 @@ let
       extraConfig = mkOpt' lines "" "Extra BIRD config for the protocol.";
     };
   };
+
+  networkOf = asn: cfg.peeringdb.${toString asn} or { };
+  # PeeringDB max-prefix values are often close to what a network actually sends
+  withHeadroom = n: if n == null then null else n + n / 5;
 
   enabledSessions = filterAttrs (_: s: s.enable) cfg.sessions;
 
@@ -415,6 +434,10 @@ in
       rejected on import.
     '';
 
+    peeringdb = mkOpt' (attrsOf attrs) lib.my.bgp.peeringdb ''
+      Network details from PeeringDB, by ASN, with `as_set` and `max_prefix.{ipv4,ipv6}` used as
+      session defaults.
+    '';
     sessions = mkOpt' (attrsOf (submodule sessionOpts)) { } "BGP sessions, by BIRD protocol name.";
     extraConfig = mkOpt' lines "" "Extra BIRD config.";
   };

@@ -183,6 +183,12 @@ in
       command = ''nix flake update home-manager-{unstable,stable}'';
     }
     {
+      name = "update-bgp-peers";
+      category = "tasks";
+      help = "Refresh `lib/peeringdb.toml` from PeeringDB for the given BGP routers";
+      command = ''nix run .#update-bgp-peers -- "$@"'';
+    }
+    {
       name = "update-installer";
       category = "tasks";
       help = "Update installer tag (to trigger new release)";

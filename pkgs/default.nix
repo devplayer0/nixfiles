@@ -23,6 +23,10 @@ in
     exec ${pkgs.python3}/bin/python3 ${../ci/update-docs-options.py} "$@"
   '';
 
+  update-bgp-peers = pkgs.writeShellScriptBin "update-bgp-peers" ''
+    exec ${pkgs.python3}/bin/python3 ${../ci/update-bgp-peers.py} "$@"
+  '';
+
   update-docs-dns =
     let
       python = pkgs.python3.withPackages (ps: [ ps.dnspython ]);

@@ -3,6 +3,9 @@ let
   inherit (c.as211024) aggregates;
 in
 rec {
+  # Peer and route server networks from PeeringDB, by ASN (refreshed by `update-bgp-peers`)
+  peeringdb = (builtins.fromTOML (builtins.readFile ./peeringdb.toml)).networks;
+
   # A BGP session for `my.bgp.sessions`
   session = role: asn: label: neighbor: { inherit role asn label neighbor; };
   upstream = session "upstream";
