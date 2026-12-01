@@ -117,33 +117,39 @@ in
                   WEBMASTER_EMAIL = "dev@${pubDomain}";
                 };
                 policy = {
-                  # Compose our own rule order so archive downloads and heavy git-spawning
-                  # routes are challenged regardless of User-Agent (before default allow rules).
+                  # Put DENY rules first so known AI/cloud scrapers are rejected even on
+                  # heavy routes, then funnel all challenged routes through ONE single
+                  # challenge threshold: Anubis binds its cookie to the matching rule's
+                  # hash and clears the cookie on a mismatch, so multiple CHALLENGE rules
+                  # on the same host cause open tabs (e.g. PRs + CI log polling) to
+                  # wipe each other's cookies.
                   useDefaultBotRules = false;
                   extraBots = [
+                    { import = "(data)/bots/_deny-pathological.yaml"; }
+                    { import = "(data)/bots/aggressive-brazilian-scrapers.yaml"; }
+                    { import = "(data)/common/domain-fronting.yaml"; }
+                    { import = "(data)/meta/ai-block-aggressive.yaml"; }
+                    { import = "(data)/crawlers/xai.yaml"; }
+                    { import = "(data)/common/keep-internet-working.yaml"; }
                     {
-                      name = "challenge-gitea-archives";
+                      name = "weigh-gitea-archives";
                       path_regex = "^/(?:api/v1/repos/)?[^/]+/[^/]+/archive/";
-                      action = "CHALLENGE";
-                      challenge = {
-                        algorithm = "fast";
-                        difficulty = 4;
-                      };
+                      action = "WEIGH";
+                      weight.adjust = 10;
                     }
                     {
-                      name = "challenge-gitea-heavy-routes";
+                      name = "weigh-gitea-heavy-routes";
                       path_regex = "^/[^/]+/[^/]+/(blame|commits|commit|src/commit|actions|search|graph|compare)(/|$)";
-                      action = "CHALLENGE";
-                      challenge = {
-                        algorithm = "fast";
-                        difficulty = 4;
-                      };
+                      action = "WEIGH";
+                      weight.adjust = 10;
                     }
                     {
-                      import = "(data)/meta/default-config.yaml";
+                      name = "generic-browser";
+                      user_agent_regex = "Mozilla|Opera";
+                      action = "WEIGH";
+                      weight.adjust = 10;
                     }
                   ];
-                  # Preserve Anubis's default thresholds/status codes when using a custom policy.
                   settings = {
                     dnsbl = false;
                     status_codes = {
@@ -161,48 +167,12 @@ in
                         action = "ALLOW";
                       }
                       {
-                        name = "mild-suspicion";
-                        expression.all = [
-                          "weight > 0"
-                          "weight < 10"
-                        ];
-                        action = "CHALLENGE";
-                        challenge = {
-                          algorithm = "metarefresh";
-                          difficulty = 1;
-                        };
-                      }
-                      {
-                        name = "moderate-suspicion";
-                        expression.all = [
-                          "weight >= 10"
-                          "weight < 20"
-                        ];
-                        action = "CHALLENGE";
-                        challenge = {
-                          algorithm = "fast";
-                          difficulty = 2;
-                        };
-                      }
-                      {
-                        name = "mild-proof-of-work";
-                        expression.all = [
-                          "weight >= 20"
-                          "weight < 30"
-                        ];
+                        name = "challenge";
+                        expression = "weight > 0";
                         action = "CHALLENGE";
                         challenge = {
                           algorithm = "fast";
                           difficulty = 4;
-                        };
-                      }
-                      {
-                        name = "extreme-suspicion";
-                        expression = "weight >= 30";
-                        action = "CHALLENGE";
-                        challenge = {
-                          algorithm = "fast";
-                          difficulty = 6;
                         };
                       }
                     ];
@@ -239,7 +209,7 @@ in
                   anubisTarget = "http://unix:${config.services.anubis.instances.gitea.settings.BIND}";
                   heavyLimit = ''
                     limit_conn git_heavy_global 12;
-                    limit_conn git_heavy_ip 2;
+                    limit_conn git_heavy_ip 4;
                   '';
 
                   hosts = {

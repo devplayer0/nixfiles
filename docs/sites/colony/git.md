@@ -50,10 +50,11 @@ Terminates TLS for `git.nul.ie` (and a default vhost) and proxies browser traffi
 Anubis (`anubis-gitea` over its Unix socket) to Gitea on `:3000`. ACME (Let's Encrypt, production)
 issues `nul.ie` + `*.nul.ie` via the Cloudflare DNS-01 challenge.
 
-- **Bot mitigation:** Anubis runs with its default policy plus explicit proof-of-work challenges
-  (independent of User-Agent) for source archive downloads (`/archive/`, including the API archive
-  endpoint) and expensive repository web routes (`blame`, `commits`, `commit`, `src/commit`,
-  `actions`, `search`, `graph`, `compare`). `nginx` also applies global and per-IP `limit_conn`
+- **Bot mitigation:** Anubis denies known AI and pathological scrapers first, then weighs browser
+  User-Agents, source archive downloads (`/archive/`, including the API archive endpoint) and
+  expensive repository web routes (`blame`, `commits`, `commit`, `src/commit`, `actions`, `search`,
+  `graph`, `compare`) into a single proof-of-work challenge threshold so one browser cookie covers
+  every route without invalidating open tabs. `nginx` also applies global and per-IP `limit_conn`
   caps on those heavy routes.
 - **Direct programmatic routes:** `nginx` proxies `/api/` (other than archive downloads), `/v2/`
   (OCI registry), `/attachments/`, `/user/oauth2/` (Pocket ID callback), Git smart HTTP / LFS, and
