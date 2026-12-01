@@ -30,8 +30,11 @@ against the candidate revisions and leave a concrete next step for any outstandi
 
 ## Setup facts
 
-- **Fork checkout** defaults to `../nixpkgs` relative to this flake's root. Verify `origin` points
-  to the `devplayer0/nixpkgs` fork and `upstream` to `NixOS/nixpkgs`. Ask for the location if needed.
+- **Fork checkout** defaults to `../nixpkgs` relative to this flake's root (on `slop-cannon`, use
+  the shared checkout at `~/src/nixpkgs`, since Paseo worktrees live under `~/.paseo/worktrees/`).
+  Verify `origin` points to the primary fork remote `https://git.nul.ie/dev/nixpkgs.git` (where
+  `slop-cannon` has collaborator push access, mirrored to `https://github.com/devplayer0/nixpkgs.git`)
+  and `upstream` to `NixOS/nixpkgs`. Ask for the location if needed.
 - **Fork branches:** `devplayer0` (tracks `nixos-unstable`) and `devplayer0-stable` (tracks the
   current NixOS stable). Each is a small stack of local patches rebased onto upstream.
 - **Flake pins** in `flake.nix` (`inputs`):
@@ -91,8 +94,10 @@ For **both** branches — `devplayer0` onto `upstream/nixos-unstable`, and `devp
    against `upstream/release-<STABLE>`). For each commit, check whether it has landed upstream or
    been superseded — e.g. `git log --oneline upstream/nixos-unstable -- <path>` or grep the
    upstream tree for the package/option. Note any patch that now looks redundant.
-4. Rebase: `git switch devplayer0 && git rebase upstream/nixos-unstable` (and the stable branch
-   onto `upstream/release-<STABLE>`).
+4. Rebase: `git switch devplayer0 && git rebase upstream/nixos-unstable` (and for
+   `devplayer0-stable`, `git rebase upstream/release-<STABLE>` — or when advancing to a new stable
+   release branch, `git rebase --onto upstream/release-<STABLE> <old-base>` so backports from the
+   previous release branch are not replayed).
    - ⏸ **Conflicts:** stop. Report which patch conflicts and against what upstream change; let the
      maintainer resolve, or drop the patch if it has been upstreamed.
    - Clean rebase: continue.

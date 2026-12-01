@@ -29,8 +29,9 @@ Key reminders (see the doc for the full steps):
   If a temporary pin is chosen, add a TODO for the deferred migration.
 - **Check the current NixOS stable first** (Phase 1) — the fork's `devplayer0-stable` rebase target
   and the `flake.nix` stable pins must agree on one release.
-- Use `../nixpkgs` relative to this flake's root as the default checkout of the
-  `devplayer0/nixpkgs` fork.
+- Use `../nixpkgs` relative to this flake's root as the default checkout of the fork (or
+  `~/src/nixpkgs` on `slop-cannon`). Its primary remote is `https://git.nul.ie/dev/nixpkgs.git`,
+  where `slop-cannon` has collaborator push access; GitHub mirrors from there.
 - **Fetch the upstream branches explicitly** and re-verify the fork patch stack with `git log`.
   Check for requested backports on each rebase base before cherry-picking them.
   Compare both patch stacks with `git range-diff` and summarize the changes before asking to push.
