@@ -322,7 +322,7 @@ in
         ];
       };
     })
-    (mkIf pkgs.stdenv.isLinux (mkMerge [
+    (mkIf pkgs.stdenv.hostPlatform.isLinux (mkMerge [
       {
         home = {
           packages = with pkgs; [
@@ -356,7 +356,7 @@ in
         };
       })
     ]))
-    (mkIf (pkgs.stdenv.isDarwin && config.my.isStandalone) {
+    (mkIf (pkgs.stdenv.hostPlatform.isDarwin && config.my.isStandalone) {
       home = {
         # No targets.genericLinux equivalent apparently
         sessionVariablesExtra =

@@ -59,7 +59,6 @@ in
         enable = true;
         alsa.enable = true;
         pulse.enable = true;
-        jack.enable = true;
       };
       dbus = {
         packages = [ (pkgs.gcr_3 or pkgs.gcr) ];

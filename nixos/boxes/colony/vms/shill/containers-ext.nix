@@ -21,14 +21,16 @@ in
     nspawn = {
       jam = {
         enable = true;
-        execConfig = {
-          Boot = true;
-          PrivateUsers = "pick";
-          LinkJournal = false;
-        };
-        networkConfig = {
-          Private = true;
-          VirtualEthernet = true;
+        settings = {
+          Exec = {
+            Boot = true;
+            PrivateUsers = "pick";
+            LinkJournal = false;
+          };
+          Network = {
+            Private = true;
+            VirtualEthernet = true;
+          };
         };
       };
     };

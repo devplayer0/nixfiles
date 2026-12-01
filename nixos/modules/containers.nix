@@ -138,39 +138,41 @@ in
 
       systemd = mkMerge (mapAttrsToList (n: c: {
         nspawn."${n}" = {
-          execConfig = {
-            Boot = true;
-            Ephemeral = true;
-            LinkJournal = false;
-            NotifyReady = true;
-            ResolvConf = "bind-stub";
-            PrivateUsers = false;
-          };
-          filesConfig =
-          let
-            binds = groupBy'
-              (l: b: l ++ [ (if b.hostPath != null then "${b.hostPath}:${b.mountPoint}" else b.mountPoint) ])
-              [ ]
-              (b: if b.readOnly then "ro" else "rw")
-              (attrValues c.bindMounts);
-          in {
-            BindReadOnly = [
-              "/nix/store"
-              "/nix/var/nix/db"
-              "/nix/var/nix/daemon-socket"
-            ] ++ optional config.my.build.isDevVM "${config.my.secrets.vmKeyPath}:${devVMKeyPath}" ++ binds.ro or [ ];
-            Bind = [
-              "${ctrProfiles n}:/nix/var/nix/profiles"
-              "/nix/var/nix/gcroots/per-container/${n}:/nix/var/nix/gcroots"
-              "${cfg.persistDir}/${n}:/persist"
-            ] ++ binds.rw or [ ];
-          };
-          networkConfig = if (c.networking.bridge != null) then {
-            Bridge = c.networking.bridge;
-          } else if (c.networking.macVLAN != null) then {
-            MACVLAN = "${c.networking.macVLAN}:host0";
-          } else {
-            VirtualEthernet = true;
+          settings = {
+            Exec = {
+              Boot = true;
+              Ephemeral = true;
+              LinkJournal = false;
+              NotifyReady = true;
+              ResolvConf = "bind-stub";
+              PrivateUsers = false;
+            };
+            Files =
+            let
+              binds = groupBy'
+                (l: b: l ++ [ (if b.hostPath != null then "${b.hostPath}:${b.mountPoint}" else b.mountPoint) ])
+                [ ]
+                (b: if b.readOnly then "ro" else "rw")
+                (attrValues c.bindMounts);
+            in {
+              BindReadOnly = [
+                "/nix/store"
+                "/nix/var/nix/db"
+                "/nix/var/nix/daemon-socket"
+              ] ++ optional config.my.build.isDevVM "${config.my.secrets.vmKeyPath}:${devVMKeyPath}" ++ binds.ro or [ ];
+              Bind = [
+                "${ctrProfiles n}:/nix/var/nix/profiles"
+                "/nix/var/nix/gcroots/per-container/${n}:/nix/var/nix/gcroots"
+                "${cfg.persistDir}/${n}:/persist"
+              ] ++ binds.rw or [ ];
+            };
+            Network = if (c.networking.bridge != null) then {
+              Bridge = c.networking.bridge;
+            } else if (c.networking.macVLAN != null) then {
+              MACVLAN = "${c.networking.macVLAN}:host0";
+            } else {
+              VirtualEthernet = true;
+            };
           };
         };
         services."systemd-nspawn@${n}" =

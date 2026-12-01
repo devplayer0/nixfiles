@@ -159,12 +159,12 @@ in
 
         systemd.nspawn = {
           hass = {
-            networkConfig = {
+            settings.Network = {
               MACVLAN = mkForce "ctrs-hi:host0 ctrs-lo:lan-lo";
             };
           };
           unifi = {
-            networkConfig = {
+            settings.Network = {
               MACVLAN = mkForce "ctrs-hi:host0 ctrs-core:lan-core";
             };
           };

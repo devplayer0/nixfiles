@@ -96,7 +96,7 @@ in
             closeSocks
           '';
       };
-      vm-viewer = mkIf (!pkgs.stdenv.isDarwin) {
+      vm-viewer = mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
         help = "Access remote VM's display with virt-viewer";
         packages = with pkgs; [ virt-viewer ];
         script =

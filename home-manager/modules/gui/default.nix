@@ -56,7 +56,7 @@ in
     standalone = mkBoolOpt' false "Enable settings for fully Nix managed systems";
     screensaver.brainrotTextCommand = mkOpt' (either path str) genLipsum "Command to generate brainrot text.";
     firefoxMemoryControl = {
-      enable = mkBoolOpt' pkgs.stdenv.isLinux "Enable memory-pressure tab unloading in Firefox";
+      enable = mkBoolOpt' pkgs.stdenv.hostPlatform.isLinux "Enable memory-pressure tab unloading in Firefox";
       lowAvailableMiB = mkOpt' ints.positive 2048 "Available memory threshold at which Firefox starts unloading tabs.";
       highAvailableMiB = mkOpt' ints.positive 3072 "Available memory threshold at which Firefox stops unloading tabs.";
       pollIntervalMs = mkOpt' ints.positive 1000 "Memory-pressure polling interval in milliseconds.";
@@ -249,7 +249,7 @@ in
         }
       ))
 
-      (mkIf (cfg.manageGraphical && !pkgs.stdenv.isDarwin) {
+      (mkIf (cfg.manageGraphical && !pkgs.stdenv.hostPlatform.isDarwin) {
         systemd.user = {
           services = {
             wait-for-sway = {
@@ -301,6 +301,7 @@ in
           ];
 
           pointerCursor = {
+            enable = true;
             package = pkgs.posy-cursors;
             name = "Posy_Cursor";
             size = 32;
@@ -485,7 +486,7 @@ in
         };
         qt = {
           enable = true;
-          platformTheme.name = "gtk";
+          platformTheme.name = "gtk3";
         };
 
         services = {
@@ -540,12 +541,12 @@ in
           waybar = import ./waybar.nix { inherit lib pkgs config font; };
           rofi = {
             enable = true;
-            font = "${font.name} ${toString font.size}";
             plugins = with pkgs; [
               rofi-calc
               rofi-emoji
             ];
-            extraConfig = {
+            settings = {
+              font = "${font.name} ${toString font.size}";
               modes = "window,run,ssh,filebrowser,calc,emoji";
               emoji-mode = "copy";
             };
@@ -595,7 +596,7 @@ in
         };
       })
 
-      (mkIf (cfg.standalone && !pkgs.stdenv.isDarwin) {
+      (mkIf (cfg.standalone && !pkgs.stdenv.hostPlatform.isDarwin) {
         xdg = {
           userDirs = {
             enable = true;
