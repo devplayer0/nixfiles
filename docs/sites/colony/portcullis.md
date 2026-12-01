@@ -50,7 +50,7 @@ topology is decided. While it is staged at home it holds a single home `hi` assi
 
 ### 10G to the home `hi` VLAN
 
-`et10g-0` runs over fibre to [`fergal`](fergal.md), which uplinks to jim's `sfp-spare` port. That
+`et10g-0` runs over a DAC to [`fergal`](fergal.md), which uplinks to jim's `sfp-spare` port. That
 uplink is untagged VLAN 1, so `hi` is carried tagged on a `lan-hi` VLAN interface rather than on the
 port itself; the physical link takes the `hi` jumbo MTU so the whole path is consistent with the
 rest of the VLAN. `lan-hi` carries the static assignment, resolves through the router VIPs like

@@ -25,8 +25,9 @@ An 8-port SFP+ switch running OpenWrt, bought to sit in front of
 is expected to travel to Nikhef with `portcullis` rather than stay behind.
 
 While staged at home it hangs off jim's spare SFP+ port, so `portcullis` can reach the home `hi`
-VLAN over 10G: `lan1` uplinks to jim's `sfp-spare`, `lan2` goes to `portcullis`, and the other six
-cages are empty. See [the home switches](../home/switches.md) for the fabric it borrows.
+VLAN over 10G: `lan1` goes to `portcullis` over a passive DAC, `lan8` uplinks to jim's `sfp-spare`
+over an SR optic, and the other six cages are empty. See [the home switches](../home/switches.md)
+for the fabric it borrows.
 
 ## Network assignments
 
@@ -44,14 +45,24 @@ jim's `sfp-spare`, and `switch.1` is where fergal's own management address lives
 uci show network | grep bridge-vlan
 ```
 
-Tagging all eight rather than just `lan1`/`lan2` keeps a spare cage usable without a reconfigure;
+Tagging all eight rather than just the two in use keeps a spare cage usable without a reconfigure;
 there is nothing sensitive behind it while fergal is on the bench.
 
-**Jumbo frames pass, despite what `ip link` says.** Every DSA port and the `switch` bridge read
-`mtu 1500`, but the RTL9303 forwards between ports in hardware and isn't bound by those — a
-`ping -M do -s 8972` from `portcullis` to the `hi` VIP crosses fergal intact, which is what makes
-the 9000-MTU `hi` VLAN usable over this path. The 1500 does apply to traffic punted to the CPU,
-i.e. fergal's own management on `switch.1`.
+**Jumbo frames need the port MTU in UCI.** The switch enforces a maximum frame length on each port,
+programmed from that port's Linux MTU: the MTU plus Ethernet header, two VLAN tags and FCS. Every
+`lanN` therefore has a `device` section setting `mtu 9000`, which is what makes the 9000-MTU `hi`
+VLAN usable over this path:
+
+```
+uci show network | grep mtu
+```
+
+The `switch` bridge follows its members to 9000, and DSA raises the conduit `eth0` to match, which
+also sets the limit of the CPU port. fergal's own management on `switch.1` stays at 1500.
+
+Firmware built before the per-port MTU support (OpenWrt main, September 2026) never programmed the
+port limits, so jumbo frames crossed the switch while every port read `mtu 1500`. Current firmware
+drops frames above the port MTU, so a port left at the default passes nothing larger than 1500.
 
 ## Firmware
 
