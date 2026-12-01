@@ -16,6 +16,7 @@
     pocket-id = ./pocket-id;
     gui = ./gui;
     l2mesh = ./l2mesh.nix;
+    bgp = ./bgp;
     borgthin = ./borgthin.nix;
     nvme = ./nvme;
     spdk = ./spdk.nix;

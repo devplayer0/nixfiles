@@ -446,6 +446,14 @@ rec {
   };
 
   as211024 = rec {
+    asn = 211024;
+    # Our announced aggregates
+    aggregates.v6 = {
+      home = "2a0e:97c0:4d0::/48";
+      colony = "2a0e:97c0:4d2::/48";
+      internal = "2a0e:97c0:4df::/48";
+    };
+
     trusted = {
       v4 = [
         colony.prefixes.as211024.v4
