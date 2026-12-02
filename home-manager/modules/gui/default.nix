@@ -238,6 +238,7 @@ in
                 # Enforced over Sidebery's own settings on every load. Tab previews also need its
                 # optional "access your data for all websites" permission, granted once per profile.
                 ${sidebery}.settings = {
+                  rmChildTabs = "all";
                   colorizeTabs = true;
                   colorizeTabsBranches = true;
                   # Renders on the left side weirdly?
