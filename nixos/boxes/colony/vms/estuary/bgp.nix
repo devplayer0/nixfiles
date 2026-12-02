@@ -108,7 +108,15 @@ in
         upstream4_fogixp_efero = fogixp (upstream 208431 "efero transit" "185.1.147.107") // { enable = false; };
         upstream6_fogixp_efero = fogixp (upstream 208431 "efero transit" "2001:7f8:ca:1::107") // { enable = false; };
 
+        ixp4_clueix_rs1 = clueix (routeServer 218511 "Route server 1" "185.0.26.253") // {
+          localRole = "rs_client";
+          ttlSecurity = true;
+        };
         ixp6_clueix_rs1 = clueix (routeServer 218511 "Route server 1" "2001:7f8:154::21:8511:1") // {
+          localRole = "rs_client";
+          ttlSecurity = true;
+        };
+        ixp4_clueix_rs2 = clueix (routeServer 218511 "Route server 2" "185.0.26.254") // {
           localRole = "rs_client";
           ttlSecurity = true;
         };
@@ -117,6 +125,7 @@ in
           ttlSecurity = true;
         };
 
+        peer4_clueix_luje = clueix (peer 212855 "LUJE.net" "185.0.26.1");
         peer6_clueix_luje = clueix (peer 212855 "LUJE.net" "2001:7f8:154::21:2855:1");
 
         ixp4_frysix_rs3 = frysix (routeServer 56393 "Route server 3" "185.1.160.255");

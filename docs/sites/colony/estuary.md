@@ -33,7 +33,7 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 
 | Interface | Parent | VLAN | IPv4 | IPv6 | Purpose |
 |---|---|---|---|---|---|
-| `clue-ix` | `wan` | 121 | — | `2001:7f8:154::21:1024:1/64` | Clue-IX peering LAN |
+| `clue-ix` | `wan` | 121 | `185.0.26.43/24` | `2001:7f8:154::21:1024:1/64` | Clue-IX peering LAN |
 | `frys-ix` | `ifog` | 701 | `185.1.160.196/23` | `2001:7f8:10f::3:3850:196/64` | Frys-IX peering LAN |
 | `nl-ix` | `ifog` | 1845 | `193.239.116.145/22` | `2001:7f8:13::a521:1024:1/64` | NL-ix peering LAN |
 | `fogixp` | `ifog` | 1147 | `185.1.147.159/24` | `2001:7f8:ca:1::159/64` | FogIXP peering LAN |
@@ -114,11 +114,11 @@ BIRD 3 speaking **AS211024**, configured with [`my.bgp`](../../networking.md#bgp
 | ColoClue | AS8283 | Upstream | `dc6-1` and `dc6-2`, v4+v6 |
 | iFog | AS34927 | Upstream | IPv6 transit |
 | Hurricane Electric | AS6939 | Upstream | IPv6 over Frys-IX |
-| Clue-IX | AS218511 | IXP route server | rs1/rs2, IPv6 only; `rs_client` role and GTSM |
+| Clue-IX | AS218511 | IXP route server | rs1/rs2; `rs_client` role and GTSM |
 | Frys-IX | AS56393 | IXP route server | |
 | NL-ix | AS34307 | IXP route server | lower preference |
 | FogIXP | AS47498 | IXP route server | |
-| LUJE.net | AS212855 | Direct peer | Clue-IX (IPv6), Frys-IX/FogIXP/NL-ix (v4+v6); NL-ix lower preference |
+| LUJE.net | AS212855 | Direct peer | Clue-IX/Frys-IX/FogIXP/NL-ix (v4+v6); NL-ix lower preference |
 | jurrian | AS212635 | Direct peer | |
 | Meta | AS32934 | Direct peer | Frys-IX/NL-ix |
 | Cloudflare | AS13335 | Direct peer | Frys-IX |
@@ -153,17 +153,8 @@ home routers' `as211024` VIP.
 Currently disabled (`enable = false`): efero transit over FogIXP ("not working so
 well lately") and the NL-ix Cloudflare sessions.
 
-Clue-IX uses IPv6-only RIPE policy entries under the existing IXP remarks:
-
-```rpsl
-remarks:   \/\/ Clue-IX route servers \/\/
-mp-import: afi ipv6.unicast from AS218511 accept AS218511:AS-CLUE-IX
-mp-export: afi ipv6.unicast to AS218511 announce AS211024:AS-DEVPLAYER0
-```
-
-One pair covers both route servers. See [RIPE routing policy and peering
-records](../../networking.md#ripe-routing-policy-and-peering-records) for the shared attribute
-convention and update procedure.
+The RIPE `aut-num` policy for these sessions is generated with `ripe-aut-num`; see [RIPE
+routing policy and peering records](../../networking.md#ripe-routing-policy-and-peering-records).
 
 ## RPKI validator
 

@@ -273,7 +273,7 @@ in
               in
               mkMerge
               [
-                (mkIXPConfig "clue-ix" null "2001:7f8:154::21:1024:1/64")
+                (mkIXPConfig "clue-ix" "185.0.26.43/24" "2001:7f8:154::21:1024:1/64")
                 (mkIXPConfig "frys-ix" "185.1.160.196/23" "2001:7f8:10f::3:3850:196/64")
                 (mkIXPConfig "nl-ix" "193.239.116.145/22" "2001:7f8:13::a521:1024:1/64")
                 (mkIXPConfig "fogixp" "185.1.147.159/24" "2001:7f8:ca:1::159/64")
