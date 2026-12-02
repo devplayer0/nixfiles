@@ -200,6 +200,8 @@ for their direction. Continue any independent work you can do under the existing
 - `slop ssh <node> -- <cmd>` runs anything else. Nodes are the deploy-rs nodes on `master`;
   `--host <user>@<host>` reaches other boxes.
 - `slop deploy <node>…` builds and deploys a pushed commit; `--boot` stages it for the next boot.
+  Pass `--no-substitute` when deploying to home boxes: `nix-meister` is on the home network, so
+  copying directly from it avoids redundant fetches from upstream caches.
 - `slop build <attr>…` builds a pushed commit's flake attributes into the binary cache.
 - `slop secret keys|read|set|generate|rekey <file>` changes age secrets instead of `ragenix`.
 - `slop requests` lists your pending requests and leases.

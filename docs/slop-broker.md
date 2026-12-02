@@ -61,6 +61,17 @@ target once it's merged.
 its agents are the requester `castle` (same policy as `slop-cannon`), and Dev's approver key is
 `sshApprovers.castle`. Both log in to `palace` as `slop`.
 
+## Deploys
+
+`slop deploy` lets target boxes substitute paths from binary caches (`--substitute-on-destination`)
+by default before copying what's left from `nix-meister`.
+
+- **Home boxes:** pass `--no-substitute` when deploying to boxes on the home network. `nix-meister`
+  is on the same local network, so copying directly avoids redundant fetches from upstream caches.
+- **Remote boxes and `object`:** leave remote substitution enabled (the default) so remote boxes
+  and the cache at `colony` pull upstream paths directly instead of streaming them over the home
+  WAN uplink.
+
 ## Binary cache
 
 `slop build` pushes into Harmonia's store on `object` as `harmonia`, whose broker key is limited to
