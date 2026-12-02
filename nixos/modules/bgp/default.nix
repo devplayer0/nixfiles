@@ -2,7 +2,8 @@
 let
   inherit (lib)
     attrNames concatLists concatMap concatMapStringsSep concatStringsSep filter filterAttrs
-    genAttrs head length literalMD mapAttrsToList mkIf mkMerge mkOption optional optionalString
+    genAttrs head length literalMD mapAttrsToList mkDefault mkIf mkMerge mkOption optional
+    optionalString
     splitString;
   inherit (lib.my) mkOpt' mkBoolOpt' nullOrOpt';
 
@@ -567,6 +568,13 @@ in
     };
 
     system.checks = map checkWith [ pkgs.bird2 pkgs.bird3 ];
+
+    # With a source address from another interface, ARP requests would otherwise ask from that
+    # address, which shared LANs such as IXPs see as ARPing out of network
+    boot.kernel.sysctl = mkIf (cfg.kernel.ipv4.sourceAddress != null) {
+      "net.ipv4.conf.all.arp_announce" = mkDefault 2;
+    };
+
     my.bgp.rpsl = rpsl;
 
     systemd = mkIf (irrNetworks != { }) {

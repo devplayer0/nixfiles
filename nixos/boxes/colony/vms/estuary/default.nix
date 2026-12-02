@@ -86,7 +86,12 @@ in
 
         config = mkMerge [
           {
-            boot.kernelParams = [ "console=ttyS0,115200n8" ];
+            boot = {
+              kernelParams = [ "console=ttyS0,115200n8" ];
+              # Only answer ARP for addresses on the interface it arrived on, so the IXP LANs don't
+              # see our other addresses
+              kernel.sysctl."net.ipv4.conf.all.arp_ignore" = 1;
+            };
             fileSystems = {
               "/boot" = {
                 device = "/dev/disk/by-label/ESP";
