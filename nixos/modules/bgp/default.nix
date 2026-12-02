@@ -52,6 +52,10 @@ let
     options = {
       interface = nullOrOpt' str "Interface to route the prefix through.";
       gateway = nullOrOpt' str "Next hop to route the prefix via.";
+      unreachable = mkBoolOpt' false ''
+        Whether the route is unreachable, so traffic to addresses without a more specific route is
+        dropped.
+      '';
       install = mkBoolOpt' false "Whether to install the route into the kernel's routing table.";
     };
   };
@@ -194,7 +198,8 @@ let
     let
       statics = filterAttrs (p: _: familyOf p == family) cfg.statics;
       route = prefix: s:
-        if s.interface != null then ''route ${prefix} via "${s.interface}";''
+        if s.unreachable then "route ${prefix} unreachable;"
+        else if s.interface != null then ''route ${prefix} via "${s.interface}";''
         else "route ${prefix} via ${s.gateway};";
     in
     block "protocol static static${short family}" (
@@ -538,8 +543,8 @@ in
   config = mkIf cfg.enable {
     assertions = mapAttrsToList
       (prefix: s: {
-        assertion = (s.interface == null) != (s.gateway == null);
-        message = "my.bgp.statics.\"${prefix}\" needs exactly one of `interface` and `gateway`";
+        assertion = lib.count (x: x) [ (s.interface != null) (s.gateway != null) s.unreachable ] == 1;
+        message = "my.bgp.statics.\"${prefix}\" needs exactly one of `interface`, `gateway` and `unreachable`";
       })
       cfg.statics
     ++ mapAttrsToList

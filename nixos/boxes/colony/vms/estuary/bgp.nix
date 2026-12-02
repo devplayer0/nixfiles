@@ -1,7 +1,7 @@
 { lib, assignments, ... }:
 let
   inherit (lib.my.c.colony.prefixes) vip1 vip2 vip3;
-  inherit (lib.my.c.as211024.aggregates) v6;
+  inherit (lib.my.c.as211024.aggregates) v4 v6;
   inherit (lib.my.bgp) upstream routeServer;
 
   # TODO: Enforce IRR once the tagged routes (211024:3:1) look right
@@ -60,6 +60,8 @@ in
         ${vip2}.announceTo = coloclue4;
         ${vip3}.announceTo = coloclue4;
 
+        ${v4} = { };
+
         ${v6.internal} = { };
         ${v6.colony} = { };
         # Not announced from here: we have issues with sending ICMPv6 too big back on the wrong
@@ -67,6 +69,9 @@ in
         ${v6.home}.announce = false;
       };
       statics = lib.my.bgp.meshStatics // {
+        # Drop traffic to addresses in the block that aren't routed anywhere
+        ${v4} = { unreachable = true; install = true; };
+
         ${vip1} = { interface = "base"; install = true; };
         ${vip2} = { interface = "base"; install = true; };
         ${vip3} = { interface = "base"; install = true; };

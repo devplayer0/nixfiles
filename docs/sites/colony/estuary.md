@@ -144,6 +144,9 @@ home routers' `as211024` VIP.
   doesn't cover. Its gateway differs from every BGP next hop, so the `default-route` nftables
   counters (`nft list counters table inet default-route`) count exactly the traffic using it, to
   show whether it can go.
+- **IPv4 block:** `145.11.157.0/24` is announced and carried as an `unreachable` static
+  ([IPv4 block](../../networking.md#ipv4-block)). `estuary`'s own address in it is on the
+  `public` dummy interface (`estuary-vm.ams1.as211024.net`), to test reachability from outside.
 - **IRR:** direct peers only tag routes outside their IRR prefix list (`211024:3:1`) for now,
   so we can see what enforcing would drop.
 

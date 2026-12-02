@@ -61,6 +61,16 @@ in
         };
         ipv6.address = net.cidr.host 1 prefixes.as211024.v6;
       };
+      # Our own public address, on the `public` dummy interface
+      public = {
+        name = "estuary-vm";
+        domain = "ams1.${lib.my.c.as211024.domain}";
+        ipv4 = {
+          address = net.cidr.host 1 lib.my.c.as211024.blocks.v4.infra;
+          mask = 32;
+          gateway = null;
+        };
+      };
     };
 
     configuration = { lib, pkgs, modulesPath, config, assignments, allAssignments, ... }:
@@ -153,6 +163,12 @@ in
                 (mkVLAN "fogixp" 1147)
                 (mkVLAN "ifog-transit" 702)
 
+                {
+                  "20-public".netdevConfig = {
+                    Name = "public";
+                    Kind = "dummy";
+                  };
+                }
                 {
                   "30-kelder" = {
                     netdevConfig = {
@@ -376,6 +392,10 @@ in
                       }
                     ];
                   }
+                ];
+                "90-public" = mkMerge [
+                  (networkdAssignment "public" assignments.public)
+                  { networkConfig.LinkLocalAddressing = "no"; }
                 ];
                 "95-kelder" = {
                   matchConfig.Name = "kelder";

@@ -539,6 +539,8 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
     `label`, its `ixp` and, for single-family sessions, the family.
   - **Prefixes:** our own are never accepted from outside. Those marked to announce go out to
     external sessions exactly as listed, either to all of them or to a named subset.
+  - **Statics:** routes via an interface or gateway, or `unreachable` for an aggregate whose
+    unused addresses should be dropped rather than follow the default route.
   - **Import filters:** external sessions also reject bogon prefixes (private, reserved and
     documentation ranges, and IPv6 outside `2000::/3`), IPv4 outside /8-/24 and IPv6 outside
     /16-/48, and empty, over-long or bogon-ASN paths. `import keep filtered` keeps rejected
@@ -566,6 +568,23 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
     server network's name, IRR AS-set and max-prefix values. Refresh it with `update-bgp-peers`
     and review the diff; override a value in the session's
     options rather than editing the file.
+
+### IPv4 block
+
+`145.11.157.0/24` (`lib.my.c.as211024.aggregates.v4`) is legacy space held by us and sponsored
+by ColoClue. Bringing it into use is tracked in
+[#35](https://git.nul.ie/dev/nixfiles/issues/35).
+
+- **Sub-blocks** (`lib.my.c.as211024.blocks.v4`), aligned so each can grow into its neighbour:
+
+  | Block | Use |
+  |---|---|
+  | `145.11.157.0/26` | colony |
+  | `145.11.157.64/27` | home (the next /27 is kept free) |
+  | `145.11.157.240/28` | infrastructure: the routers' own addresses |
+
+- **Origination:** `estuary` announces the /24 and carries it as an `unreachable` static,
+  installed in the kernel, so addresses without a more specific route are dropped there.
 
 ### BGP communities
 

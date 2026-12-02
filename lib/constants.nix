@@ -448,11 +448,23 @@ rec {
   as211024 = rec {
     asn = 211024;
     # Our announced aggregates
-    aggregates.v6 = {
-      home = "2a0e:97c0:4d0::/48";
-      colony = "2a0e:97c0:4d2::/48";
-      internal = "2a0e:97c0:4df::/48";
+    aggregates = {
+      v4 = "145.11.157.0/24";
+      v6 = {
+        home = "2a0e:97c0:4d0::/48";
+        colony = "2a0e:97c0:4d2::/48";
+        internal = "2a0e:97c0:4df::/48";
+      };
     };
+    # Sub-blocks of `aggregates.v4`, aligned so each can grow into its neighbour
+    blocks.v4 = with lib.my.net.cidr; {
+      colony = subnet 2 0 aggregates.v4;
+      home = subnet 3 2 aggregates.v4;
+      # The routers' own addresses
+      infra = subnet 4 15 aggregates.v4;
+    };
+    # Names for the network itself (its routers and services), per site under `<site>.<domain>`
+    domain = "as211024.net";
     # Our AS-set, which every RPSL export announces
     asSet = "AS211024:AS-DEVPLAYER0";
     # Boxes with `my.bgp` sessions, for tools that collect them (`update-bgp-peers`, `ripe-aut-num`)
