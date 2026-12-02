@@ -111,7 +111,7 @@ BIRD 3 speaking **AS211024**, configured with [`my.bgp`](../../networking.md#bgp
 
 | Peer | ASN | Role | Where / notes |
 |---|---|---|---|
-| ColoClue | AS8283 | Upstream | `euNetworks` 2/3, v4+v6 |
+| ColoClue | AS8283 | Upstream | `dc6-1` and `dc6-2`, v4+v6 |
 | iFog | AS34927 | Upstream | IPv6 transit |
 | Hurricane Electric | AS6939 | Upstream | IPv6 over Frys-IX |
 | Clue-IX | AS218511 | IXP route server | rs1/rs2, IPv6 only; `rs_client` role and GTSM |

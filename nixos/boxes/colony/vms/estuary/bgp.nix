@@ -4,7 +4,7 @@ let
   inherit (lib.my.c.as211024.aggregates) v6;
   inherit (lib.my.bgp) upstream peer routeServer;
 
-  coloclue4 = [ "upstream4_coloclue_eun2" "upstream4_coloclue_eun3" ];
+  coloclue4 = [ "upstream4_coloclue_dc6_1" "upstream4_coloclue_dc6_2" ];
 
   ixp = name: s: s // { ixp = name; };
   clueix = ixp "Clue-IX";
@@ -59,10 +59,10 @@ in
           sourceAddress = assignments.base.ipv6.address;
         };
 
-        upstream4_coloclue_eun2 = upstream 8283 "ColoClue euNetworks 2" "94.142.240.253";
-        upstream4_coloclue_eun3 = upstream 8283 "ColoClue euNetworks 3" "94.142.240.252";
-        upstream6_coloclue_eun2 = upstream 8283 "ColoClue euNetworks 2" "2a02:898:0:20::e2";
-        upstream6_coloclue_eun3 = upstream 8283 "ColoClue euNetworks 3" "2a02:898:0:20::e1";
+        upstream4_coloclue_dc6_1 = upstream 8283 "ColoClue dc6-1" "94.142.240.252";
+        upstream4_coloclue_dc6_2 = upstream 8283 "ColoClue dc6-2" "94.142.240.253";
+        upstream6_coloclue_dc6_1 = upstream 8283 "ColoClue dc6-1" "2a02:898:0:20::e1";
+        upstream6_coloclue_dc6_2 = upstream 8283 "ColoClue dc6-2" "2a02:898:0:20::e2";
 
         upstream6_ifog = upstream 34927 "iFog transit" "2a0c:9a40:100f:370::1";
 
