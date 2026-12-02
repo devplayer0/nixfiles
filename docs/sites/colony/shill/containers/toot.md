@@ -32,7 +32,7 @@ The removed `otpSecretFile` option must be addressed before the service can retu
 
 See the consolidated [network assignments](../../../../networking.md#box-assignments) table (this box: `toot`).
 
-The firewall allows `http` (the Mastodon nginx vhost) and the PDS port `3000` besides netdata.
+The firewall allows `http` (the Mastodon nginx vhost) and the PDS port `3000`.
 
 ## Notes
 

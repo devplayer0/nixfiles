@@ -110,7 +110,6 @@ in
                 LLMNR = false;
                 MulticastDNS = false;
               };
-              netdata.enable = true;
 
               iperf3 = {
                 enable = true;

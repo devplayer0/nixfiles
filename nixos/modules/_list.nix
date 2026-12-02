@@ -22,6 +22,7 @@
     spdk = ./spdk.nix;
     librespeed = ./librespeed;
     paseo-relay = ./paseo-relay.nix;
+    monitoring = ./monitoring.nix;
     netboot = ./netboot;
   };
 }

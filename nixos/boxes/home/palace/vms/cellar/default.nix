@@ -67,7 +67,6 @@ in
 
             services = {
               fstrim.enable = true;
-              netdata.enable = true;
             };
 
             systemd.network = {
@@ -90,10 +89,6 @@ in
               secrets.key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDcklmJp8xVRddNDU1DruKV+Ipim3Jtl6nE1oCWmpmZH";
               server.enable = true;
               deploy.node.hostname = "192.168.68.80";
-
-              firewall = {
-                tcp.allowed = [ 19999 ];
-              };
             };
           }
         ];

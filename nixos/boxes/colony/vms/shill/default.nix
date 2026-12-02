@@ -107,7 +107,6 @@ in
 
             services = {
               fstrim = lib.my.c.colony.fstrimConfig;
-              netdata.enable = true;
             };
 
             systemd.network = {
@@ -169,7 +168,6 @@ in
               network.bbr = true;
 
               firewall = {
-                tcp.allowed = [ 19999 ];
                 trustedInterfaces = [ "ctrs" ];
                 nat.forwardPorts."${allAssignments.estuary.internal.ipv4.address}" = firewallForwards allAssignments;
                 extraRules = ''
@@ -219,6 +217,7 @@ in
                   waffletail = {};
                   qclk = {};
                   gam = {};
+                  heimdall = {};
                 };
               in
               mkMerge [

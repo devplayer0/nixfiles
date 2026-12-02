@@ -233,10 +233,12 @@ in
         ];
 
         # impermanence creates parent directories as 0755, but systemd refuses to start a
-        # `DynamicUser` service whose `/var/lib/private` isn't 0700
+        # `DynamicUser` service whose `/var/lib/private` or `/var/cache/private` isn't 0700
         systemd.tmpfiles.rules = [
           "z /var/lib/private 0700 root root -"
           "z ${cfg.persistence.dir}/var/lib/private 0700 root root -"
+          "z /var/cache/private 0700 root root -"
+          "z ${cfg.persistence.dir}/var/cache/private 0700 root root -"
         ];
 
         environment.persistence."${cfg.persistence.dir}" = mkAliasDefinitions options.my.tmproot.persistence.config;
@@ -290,15 +292,21 @@ in
           }
         ];
       })
-      (mkIf config.services.netdata.enable {
+      (mkIf config.services.victoriametrics.enable {
+        my.tmproot.persistence.config.directories = [
+          "/var/lib/private/${config.services.victoriametrics.stateDir}"
+        ];
+      })
+      (mkIf config.services.vmagent.enable {
+        my.tmproot.persistence.config.directories = [ "/var/cache/private/vmagent" ];
+      })
+      (mkIf config.services.grafana.enable {
         my.tmproot.persistence.config.directories = [
           {
-            directory = "/var/lib/netdata";
-            inherit (config.services.netdata) user group;
-          }
-          {
-            directory = "/var/cache/netdata";
-            inherit (config.services.netdata) user group;
+            directory = config.services.grafana.dataDir;
+            user = "grafana";
+            group = "grafana";
+            mode = "0750";
           }
         ];
       })

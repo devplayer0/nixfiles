@@ -187,6 +187,7 @@ in
             key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAaav5Se1E/AbqEXmADryVszYfNDscyP6jrWioN57R7";
           };
           server.enable = true;
+          monitoring.scraper.enable = true;
 
           netboot.client = {
             enable = true;

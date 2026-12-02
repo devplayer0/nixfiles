@@ -194,6 +194,7 @@ descriptions) see [`reference/nixos-options.md`](reference/nixos-options.md).
 | `nvme` | `my.nvme` — sets the NVMe host NQN/hostid and, optionally, NVMe-oF-over-RDMA boot in the initrd. |
 | `spdk` | `my.spdk` — SPDK target configuration (JSON RPC-driven) plus `spdk-rpc`/`spdk-setup`/`spdk-debug` helper tools. |
 | `librespeed` | `my.librespeed` — a LibreSpeed speedtest: generated frontend (from the `librespeed-go` package in `pkgs/`) plus backend settings. |
+| `monitoring` | `my.monitoring` — Prometheus `node_exporter` (auto-enabled on servers, firewalled to the site's scraper) and `vmagent` scrapers derived from `systems`, remote-writing to `heimdall`. |
 | `netboot` | `my.netboot` — iPXE netboot server (TFTP/HTTP, menu) and the client-side loader that installs boot entries. |
 
 Home-manager modules, registered in

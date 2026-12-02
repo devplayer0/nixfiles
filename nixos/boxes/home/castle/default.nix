@@ -309,6 +309,7 @@ in
             enable = false;
           };
 
+          monitoring.enable = true;
           gui.enable = true;
         };
       };

@@ -103,7 +103,6 @@ in
 
             services = {
               fstrim = lib.my.c.colony.fstrimConfig;
-              netdata.enable = true;
             };
 
             virtualisation = {
@@ -165,7 +164,6 @@ in
               network.bbr = true;
 
               firewall = {
-                tcp.allowed = [ 19999 ];
                 trustedInterfaces = [ "oci" ];
                 extraRules = ''
                   table inet filter {

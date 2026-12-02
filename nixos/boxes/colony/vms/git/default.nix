@@ -107,7 +107,6 @@ in
 
             services = {
               fstrim = lib.my.c.colony.fstrimConfig;
-              netdata.enable = true;
 
               anubis.instances.gitea = {
                 settings = {
@@ -314,7 +313,7 @@ in
               server.enable = true;
 
               firewall = {
-                tcp.allowed = [ 19999 "http" "https" ];
+                tcp.allowed = [ "http" "https" ];
                 nat.forwardPorts."${allAssignments.estuary.internal.ipv4.address}" = firewallForwards allAssignments;
                 extraRules = ''
                   table inet filter {

@@ -66,7 +66,7 @@ in
             };
 
             firewall = {
-              tcp.allowed = [ 19999 8008 8009 ];
+              tcp.allowed = [ 8008 8009 ];
             };
           };
 
@@ -91,7 +91,6 @@ in
           nixpkgs.config.permittedInsecurePackages = [ "olm-3.2.16" ];
 
           services = {
-            netdata.enable = true;
             matrix-synapse = {
               enable = true;
               withJemalloc = true;

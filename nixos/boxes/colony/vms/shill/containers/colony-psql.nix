@@ -39,7 +39,7 @@ in
             };
 
             firewall = {
-              tcp.allowed = [ 19999 5432 ];
+              tcp.allowed = [ 5432 ];
             };
           };
 
@@ -48,20 +48,6 @@ in
           };
 
           services = {
-            netdata = {
-              enable = true;
-              python = {
-                enable = true;
-                extraPackages = ps: with ps; [ psycopg2 ];
-              };
-              configDir = {
-                "python.d/postgres.conf" = pkgs.writeText "netdata-postgres.conf" ''
-                  local:
-                    user: postgres
-                '';
-              };
-            };
-
             postgresql = {
               package = pkgs.postgresql_18;
               enable = true;
@@ -76,7 +62,6 @@ in
               identMap = ''
                 local postgres postgres
                 local root     postgres
-                local netdata  postgres
                 local dev      postgres
               '';
             };

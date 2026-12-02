@@ -52,6 +52,7 @@ colony (physical VM host, ams1)
 │                                     ├── waffletail   (Tailscale subnet router / exit node)
 │                                     ├── qclk         (WireGuard management appliance)
 │                                     ├── gam          (Terraria server)
+│                                     ├── heimdall     (VictoriaMetrics, Grafana, vmagent)
 │                                     └── jam          (raw nspawn customer container)
 ├── whale2 ─── podman/OCI host for game servers
 ├── git ────── Gitea + Gitea Actions runner

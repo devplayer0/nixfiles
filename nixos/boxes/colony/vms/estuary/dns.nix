@@ -18,15 +18,6 @@ in
           owner = "pdns-recursor";
           group = "pdns-recursor";
         };
-
-        "estuary/netdata/powerdns.conf" = {
-          owner = "netdata";
-          group = "netdata";
-        };
-        "estuary/netdata/powerdns_recursor.conf" = {
-          owner = "netdata";
-          group = "netdata";
-        };
       };
 
       pdns.recursor = {
@@ -36,13 +27,6 @@ in
     };
 
     services = {
-      netdata = {
-        configDir = {
-          "go.d/powerdns.conf" = config.age.secrets."estuary/netdata/powerdns.conf".path;
-          "go.d/powerdns_recursor.conf" = config.age.secrets."estuary/netdata/powerdns_recursor.conf".path;
-        };
-      };
-
       pdns-recursor = {
         settings = {
           incoming = {
