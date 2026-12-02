@@ -41,7 +41,7 @@ defines a `vpn` WireGuard netdev to **AirVPN NL** using a key and PSK from age s
   run while the tunnel is up.
 - AirVPN forwards a peer port to Transmission (`peer-port`); the firewall accepts it and drops
   other new inbound TCP from `vpn`, while non-VPN input is limited to the service ports
-  (netdata, Transmission, Jackett, Radarr, Sonarr, Jellyfin, PhotoPrism) plus copyparty's `3923`
+  (Transmission, Jackett, Radarr, Sonarr, Jellyfin, PhotoPrism) plus copyparty's `3923`
   from the base config and Jellyseerr's `5055`.
 
 ## Storage

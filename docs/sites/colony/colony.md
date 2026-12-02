@@ -60,8 +60,8 @@ LVM metadata; both run at idle priority after the Borg job.
 
 ### Monitoring
 
-Netdata uses FreeIPMI while ignoring the VCCM sensor. The box also runs `smartd` with logs under
-`/var/log/smartd`, `rasdaemon`, and `fstrim` before the backup job.
+The box exports metrics via `my.monitoring` and runs `smartd` with logs under `/var/log/smartd`,
+`rasdaemon`, and `fstrim` before the backup job.
 
 ## Network assignments
 
@@ -93,8 +93,8 @@ The board's AMI-based BMC provides the web UI, remote console and IPMI over LAN.
 - The dedicated management port is LAN channel 1, with the static address `198.18.10.38/24`
   and gateway `198.18.10.254` in Coloclue's management network. Channel 8 holds the unused
   shared-NIC configuration.
-- The host reaches the BMC in-band through `ipmi_si` (`/dev/ipmi0`), which Netdata's FreeIPMI
-  plugin also uses. `ipmitool` is installed for this.
+- The host reaches the BMC in-band through `ipmi_si` (`/dev/ipmi0`); `ipmitool` is installed for
+  this.
 
 ### In-band recovery
 

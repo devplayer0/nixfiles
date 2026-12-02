@@ -309,6 +309,10 @@ in
             enable = false;
           };
 
+          monitoring = {
+            enable = true;
+            labels.role = "workstation";
+          };
           gui.enable = true;
         };
       };

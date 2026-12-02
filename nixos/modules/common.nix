@@ -168,15 +168,12 @@ in
       environment.etc = {
         "nixos/flake.nix".source = "/run/nixfiles/flake.nix";
       };
-      environment.systemPackages = with pkgs; mkMerge [
-        [
-          bash-completion
-          git
-          python3
-          unzip
-          tcpdump
-        ]
-        (mkIf config.services.netdata.enable [ netdata ])
+      environment.systemPackages = with pkgs; [
+        bash-completion
+        git
+        python3
+        unzip
+        tcpdump
       ];
 
       programs = {
@@ -212,37 +209,6 @@ in
             StrictModes = mkDefault true;
           };
         };
-
-        netdata = {
-          config = {
-            global = {
-              "memory mode" = "dbengine";
-              "page cache size" = 32;
-              "dbengine multihost disk space" = 256;
-            };
-            "plugin:cgroups" = {
-              "cgroups to match as systemd services" =
-                " /system.slice/system-*.slice/*.service !/system.slice/*/*.service /system.slice/*.service";
-            };
-          };
-          configDir = {
-            "go.d.conf" = mkDefault (pkgs.writeText "netdata-go.d.conf" ''
-              modules:
-                systemdunits: yes
-            '');
-
-            "go.d/systemdunits.conf" = mkDefault (pkgs.writeText "netdata-systemdunits.conf" ''
-              jobs:
-                - name: service-units
-                  include:
-                    - '*.service'
-
-                - name: socket-units
-                  include:
-                    - '*.socket'
-            '');
-          };
-        };
       };
 
       systemd = {
@@ -251,10 +217,6 @@ in
         ];
         services = {
           nix-daemon.environment.TMPDIR = "/nix/tmp";
-          netdata = mkIf config.services.netdata.enable {
-            # python.d plugin script does #!/usr/bin/env bash
-            path = with pkgs; [ bash ];
-          };
 
           nixfiles-mutable = {
             description = "Mutable nixfiles";

@@ -17,7 +17,7 @@ and connects everything else at the site to the internet.
   direct peers (see [BGP](#bgp)).
 - **VPNs** — the `as211024` L2 VXLAN mesh plus three point-to-point WireGuard
   tunnels (see [VPNs](#vpns)).
-- **Misc** — `iperf3` server, netdata.
+- **Misc** — `iperf3` server.
 
 ## Network assignments
 

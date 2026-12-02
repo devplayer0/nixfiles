@@ -27,6 +27,7 @@
             firewall.nat.enable = false;
             deploy.enable = false;
             user.enable = false;
+            monitoring.enable = false;
 
             server.enable = true;
           };

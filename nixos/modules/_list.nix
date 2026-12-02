@@ -23,6 +23,7 @@
     librespeed = ./librespeed;
     paseo-relay = ./paseo-relay.nix;
     anubis = ./anubis.nix;
+    monitoring = ./monitoring.nix;
     netboot = ./netboot;
   };
 }

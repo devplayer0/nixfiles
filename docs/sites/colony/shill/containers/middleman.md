@@ -128,9 +128,9 @@ protected by [Anubis](#anubis).
 | --- | --- | --- |
 | `nul.ie` (`_`, default) | static | landing page (`index.html`, CV PDF, SSH pubkey); serves Matrix `.well-known`s and redirects `webfinger`/`nodeinfo`/`host-meta` → `toot.nul.ie`, `atproto-did` → `pds.nul.ie`; `forceSSL` (plain HTTP redirects to HTTPS) |
 | `as211024.net` | static | the network's [geofeed](../../../../networking.md#domains) at `/geofeed.csv`, other paths 404; `as211024.net` wildcard certificate (DNS-01 through `estuary`, like `ams1.int.nul.ie`) |
-| `localhost` | — | loopback-only VTS status page at `/status` (scraped by netdata); plain HTTP |
+| `localhost` | — | loopback-only VTS status page at `/status`; plain HTTP |
 | `id.nul.ie` | `localhost:1411` | Pocket ID; `/setup` only from internal networks; `X-API-Key` stripped |
-| `netdata-colony.nul.ie` | `<host>.ams1.int.nul.ie:19999` | netdata fan-out over `vm`, `fw`, `ctr`, `oci`, `http`, `jackflix-ctr`, `chatterbox-ctr`, `colony-psql-ctr`; **SSO** |
+| `graphs.nul.ie` | `heimdall-ctr:3000` | [heimdall](heimdall.md) Grafana (websockets, Pocket ID OIDC); `= /vm/api/v1/write` proxies to `heimdall-ctr:8428/api/v1/write` for remote `vmagent` ingest |
 | `pass.nul.ie` | `vaultwarden-ctr:8080` | [vaultwarden](vaultwarden.md); `/notifications/hub` proxied with websockets |
 | `matrix.nul.ie` | `chatterbox-ctr:8008` | [chatterbox](chatterbox.md) Synapse client + federation; also listens on `:8448` as federation `default_server`; `= /` redirects to Element; serves Matrix `.well-known`s |
 | `element.nul.ie` | static `element-web` | Element configured for the `nul.ie` homeserver |

@@ -178,17 +178,6 @@ in
           };
 
           services = {
-            netdata = {
-              enable = true;
-              configDir = {
-                "go.d/nginxvts.conf" = pkgs.writeText "netdata-nginxvts.conf" ''
-                  jobs:
-                    - name: local
-                      url: http://localhost/status/format/json
-                '';
-              };
-            };
-
             nginx = {
               enable = true;
               enableReload = true;

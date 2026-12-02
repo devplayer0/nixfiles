@@ -66,8 +66,6 @@ in
 
             firewall = {
               tcp.allowed = [
-                19999
-
                 "http"
                 pdsPort
               ];
@@ -90,7 +88,6 @@ in
           };
 
           services = {
-            netdata.enable = true;
             mastodon = mkMerge [
               rec {
                 enable = false;

@@ -10,5 +10,6 @@
     ./waffletail.nix
     ./qclk
     ./gam.nix
+    ./heimdall
   ];
 }

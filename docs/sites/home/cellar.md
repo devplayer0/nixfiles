@@ -30,7 +30,7 @@ it, and `slop-cannon`'s and `nix-meister`'s disks live on it.
   consumer's disk away, so restart it by hand when they can do without.
 - `spdk-tgt` is ordered after `lan-hi` is online; the RDMA listener binds the `hi` assignment on
   port 4420. The VM itself is pinned to NUMA node 1 on `palace` and gets SR-IOV VF 0.
-- `netdata` (port 19999 allowed in the firewall) and `fstrim`.
+- `fstrim` and `my.monitoring` metrics.
 
 ## Network assignments
 
@@ -111,7 +111,7 @@ Switch `cellar` back to its previous generation
 ## Notable config files
 
 - [`nixos/boxes/home/palace/vms/cellar/default.nix`](../../../nixos/boxes/home/palace/vms/cellar/default.nix) —
-  box config (assignment, networking, netdata).
+  box config (assignment, networking).
 - [`nixos/boxes/home/palace/vms/cellar/spdk.nix`](../../../nixos/boxes/home/palace/vms/cellar/spdk.nix) —
   SPDK target: RAID-0, NVMe-oF/RDMA subsystems.
 - [`nixos/boxes/home/palace/vms/default.nix`](../../../nixos/boxes/home/palace/vms/default.nix) —

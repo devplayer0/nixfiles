@@ -11,9 +11,8 @@ database, the containers (and the `git` VM) connect here over the `ctrs` network
 
 - **PostgreSQL 18** with TCP/IP enabled, reachable from the whole colony address space using `md5`
   authentication. The firewall allows `5432`.
-- Local `peer` auth maps `postgres`, `root`, `netdata` and `dev` to the `postgres` superuser via
-  the ident map.
-- **netdata** with the Python PostgreSQL collector.
+- Local `peer` auth maps `postgres`, `root` and `dev` to the `postgres` superuser via the ident
+  map.
 - Consumers wait for the database to accept connections with the `lib.my.systemdAwaitPostgres`
   helper (e.g. `mastodon-init-db` and `middleman`'s nginx as a DNS
   bootstrap hack).

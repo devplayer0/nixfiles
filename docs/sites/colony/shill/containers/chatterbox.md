@@ -22,7 +22,7 @@ previews are enabled, with preview fetching restricted to [middleman](middleman.
 The box runs heisenbridge for IRC, `mautrix-whatsapp`, and two `mautrix-meta` instances for
 Messenger and Instagram. The mautrix bridges use [colony-psql](colony-psql.md), default to
 end-to-end encryption, and share the secret `doublepuppet.yaml` registration for double puppeting
-onto `nul.ie`. The firewall admits ports 8008 and 8009 in addition to netdata.
+onto `nul.ie`. The firewall admits ports 8008 and 8009.
 
 ## Network assignments
 

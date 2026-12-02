@@ -161,38 +161,21 @@ in
         };
       };
 
-      "netdata-colony.${pubDomain}" =
-      let
-        hosts = [
-          "vm"
-          "fw" "ctr" "oci"
-          "http" "jackflix-ctr" "chatterbox-ctr" "colony-psql-ctr"
-        ];
-        matchHosts = concatStringsSep "|" hosts;
-      in
-      mkMerge [
-        {
-          locations = {
-            "= /".return = "301 https://$host/vm/";
-            "~ /(?<behost>${matchHosts})$".return = "301 https://$host/$behost/";
-            "~ /(?<behost>${matchHosts})/(?<ndpath>.*)" = {
-              proxyPass = "http://$behost.${domain}:19999/$ndpath$is_args$args";
-              extraConfig = ''
-                proxy_pass_request_headers on;
-                ${proxyHeaders}
-                proxy_set_header Connection "keep-alive";
-                proxy_store off;
-
-                gzip on;
-                gzip_proxied any;
-                gzip_types *;
-              '';
-            };
+      "graphs.${pubDomain}" = {
+        locations = {
+          "/" = {
+            proxyPass = "http://heimdall-ctr.${domain}:3000";
+            proxyWebsockets = true;
+            extraConfig = proxyHeaders;
           };
-          useACMEHost = pubDomain;
-        }
-        (ssoServer [ "admins" ])
-      ];
+          # Authenticated VictoriaMetrics remote-write ingest for remote boxes without `as211024`
+          "= /vm/api/v1/write" = {
+            proxyPass = "http://heimdall-ctr.${domain}:8428/api/v1/write";
+            extraConfig = proxyHeaders;
+          };
+        };
+        useACMEHost = pubDomain;
+      };
 
       "pass.${pubDomain}" =
       let

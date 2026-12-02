@@ -31,8 +31,7 @@ DNAT for `estuary`'s public IP; a connection-mark-based SNAT rule keeps replies 
 
 ### Host tuning
 
-The box has a larger conntrack table and ephemeral-port range for high connection counts. Netdata
-listens on port 19999.
+The box has a larger conntrack table and ephemeral-port range for high connection counts.
 
 ## Network assignments
 
@@ -58,6 +57,7 @@ their current addresses. Each container has its own page:
 | [`waffletail`](containers/waffletail.md) | Tailscale subnet router / exit node |
 | [`qclk`](containers/qclk.md) | WireGuard management appliance |
 | [`gam`](containers/gam.md) | Terraria server |
+| [`heimdall`](containers/heimdall.md) | VictoriaMetrics, Grafana (`graphs.nul.ie`), `colony` `vmagent` |
 
 ### `jam`
 
