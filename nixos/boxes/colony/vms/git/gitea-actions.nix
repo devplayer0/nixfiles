@@ -72,6 +72,9 @@ in
           # The runner exits if Gitea isn't serving yet when it starts
           after = [ "gitea.service" ];
 
+          # The runner uses Git on the host to fetch workflow actions.
+          path = [ pkgs.git ];
+
           serviceConfig = {
             # Needs to be able to read its secrets
             CacheDirectory = "gitea-runner";
