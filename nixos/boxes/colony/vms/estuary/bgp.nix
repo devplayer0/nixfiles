@@ -72,12 +72,6 @@ in
         upstream4_fogixp_efero = fogixp (upstream 208431 "efero transit" "185.1.147.107") // { enable = false; };
         upstream6_fogixp_efero = fogixp (upstream 208431 "efero transit" "2001:7f8:ca:1::107") // { enable = false; };
 
-        peer6_luje_labs = peer 202413 "LUJE.net labs" "2a07:cd40:1::9" // {
-          multihop = 3;
-          # Keep the Frys-IX address the session has been using
-          sourceAddress = "2001:7f8:10f::3:3850:196";
-        };
-
         ixp6_clueix_rs1 = clueix (routeServer 218511 "Route server 1" "2001:7f8:154::21:8511:1") // {
           localRole = "rs_client";
           ttlSecurity = true;

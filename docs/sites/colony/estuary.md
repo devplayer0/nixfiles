@@ -118,7 +118,7 @@ BIRD 3 speaking **AS211024**, configured with [`my.bgp`](../../networking.md#bgp
 | Frys-IX | AS56393 | IXP route server | |
 | NL-ix | AS34307 | IXP route server | lower preference |
 | FogIXP | AS47498 | IXP route server | |
-| LUJE.net | AS212855 | Direct peer | Clue-IX (IPv6), Frys-IX/FogIXP/NL-ix (v4+v6); NL-ix lower preference; multihop labs |
+| LUJE.net | AS212855 | Direct peer | Clue-IX (IPv6), Frys-IX/FogIXP/NL-ix (v4+v6); NL-ix lower preference |
 | jurrian | AS212635 | Direct peer | |
 | Meta | AS32934 | Direct peer | Frys-IX/NL-ix |
 | Cloudflare | AS13335 | Direct peer | Frys-IX |
