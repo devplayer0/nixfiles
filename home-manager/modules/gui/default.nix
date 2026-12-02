@@ -196,6 +196,7 @@ in
           ublock = "uBlock0@raymondhill.net";
           bitwarden = "{446900e4-71c2-419f-a6a7-df9c091e268b}";
           sidebery = "{3c078156-979c-498b-8990-85f7987dd929}";
+          ctrlNumberTabs = "{84601290-bec9-494a-b11c-1baa897a9683}";
         in
         {
           programs.firefox = {
@@ -221,7 +222,7 @@ in
             };
 
             policies = {
-              ExtensionSettings = genAttrs [ ublock bitwarden sidebery ] (id: {
+              ExtensionSettings = genAttrs [ ublock bitwarden sidebery ctrlNumberTabs ] (id: {
                 installation_mode = "normal_installed";
                 install_url = "https://addons.mozilla.org/firefox/downloads/latest/${escapeURL id}/latest.xpi";
               } // optionalAttrs (id == bitwarden) {
