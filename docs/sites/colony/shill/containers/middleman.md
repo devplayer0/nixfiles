@@ -135,7 +135,7 @@ protected by [Anubis](#anubis).
 | `jackett.nul.ie` | `jackflix-ctr:9117` | **SSO** |
 | `radarr.nul.ie` | `jackflix-ctr:7878` | **SSO**; websockets |
 | `sonarr.nul.ie` | `jackflix-ctr:8989` | **SSO**; websockets |
-| `rpki.nul.ie` | `10.100.0.1:8323` | [`estuary`](../../estuary.md#rpki-validator)'s Routinator UI and API |
+| `rpki.nul.ie` | `10.100.0.1:8323` | [`estuary`](../../estuary.md#rpki-validator)'s Routinator UI and the API it uses; **Anubis**; other paths (bulk exports, `/metrics`, `/log`) 404 |
 | `gib.nul.ie` | `jackflix-ctr:5055` | Jellyseerr requests |
 | `jackflix.nul.ie` | `jackflix-ctr:8096` | Jellyfin; `/socket` websockets; `/` redirects to `/web/` |
 | `toot.nul.ie` | `toot-ctr:80` | Mastodon — **upstream currently disabled**, see [toot](toot.md) |

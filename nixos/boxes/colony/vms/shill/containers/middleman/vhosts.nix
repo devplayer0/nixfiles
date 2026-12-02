@@ -296,14 +296,28 @@ in
         }
         (ssoServer [ "admins" ])
       ];
-      # estuary's Routinator
-      "rpki.${pubDomain}" = {
-        locations."/" = {
-          proxyPass = "http://${allAssignments.estuary.base.ipv4.address}:8323";
-          extraConfig = proxyHeaders;
+      # estuary's Routinator: only its web UI and the API the UI uses. The bulk exports,
+      # metrics and logs are heavy for the router or not meant for the public.
+      "rpki.${pubDomain}" =
+        let
+          routinator = {
+            proxyPass = "http://${allAssignments.estuary.base.ipv4.address}:8323";
+            extraConfig = proxyHeaders;
+          };
+        in
+        {
+          anubis.enable = true;
+          locations = {
+            "= /" = routinator;
+            "/ui/" = routinator;
+            "/api/v1/" = routinator;
+            "/" = {
+              return = "404";
+              anubis.bypass = true;
+            };
+          };
+          useACMEHost = pubDomain;
         };
-        useACMEHost = pubDomain;
-      };
       "gib.${pubDomain}" = {
         locations."/".proxyPass = "http://jackflix-ctr.${domain}:5055";
         useACMEHost = pubDomain;
