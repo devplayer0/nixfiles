@@ -82,6 +82,13 @@ let
     "/.well-known/host-meta".return = "301 https://toot.nul.ie$request_uri";
     "/.well-known/atproto-did".return = "301 https://pds.nul.ie$request_uri";
   };
+
+  # Social link-preview crawlers (matches copyparty's `og-ua`; Discordbot sends `Mozilla/5.0`)
+  allowEmbedBots = {
+    name = "allow-embed-bots";
+    user_agent_regex = "(Discord|Twitter|Slack)bot";
+    action = "ALLOW";
+  };
 in
 {
   services.nginx.virtualHosts =
@@ -346,6 +353,19 @@ in
       };
 
       "stuff.${pubDomain}" = {
+        anubis = {
+          enable = true;
+          extraBots = [
+            allowEmbedBots
+            # On-the-fly directory archives can be expensive even from non-browser UAs.
+            {
+              name = "weigh-copyparty-archives";
+              expression = ''"zip" in query || "tar" in query'';
+              action = "WEIGH";
+              weight.adjust = 10;
+            }
+          ];
+        };
         locations."/" = {
           proxyPass = "http://jackflix-ctr.${domain}:3923";
         };
@@ -355,6 +375,11 @@ in
         onlySSL = false;
         addSSL = true;
         serverAliases = [ "p.${pubDomain}" ];
+        anubis = {
+          enable = true;
+          # Plain HTTP is kept enabled (`addSSL`), so browsers need a non-Secure cookie.
+          settings.COOKIE_SECURE = false;
+        };
         locations."/" = {
           root = "/mnt/media/public";
           extraConfig = ''
@@ -366,15 +391,18 @@ in
       };
 
       "mc-map.${pubDomain}" = {
+        anubis.enable = true;
         locations."/".proxyPass = "http://simpcraft-oci.${domain}:8100";
         useACMEHost = pubDomain;
       };
       "mc-rail.${pubDomain}" = {
+        anubis.enable = true;
         locations."/".proxyPass = "http://simpcraft-oci.${domain}:3876";
         useACMEHost = pubDomain;
       };
 
       "mc-map-kink.${pubDomain}" = {
+        anubis.enable = true;
         locations."/".proxyPass = "http://kinkcraft-oci.${domain}:8100";
         useACMEHost = pubDomain;
       };
@@ -383,6 +411,18 @@ in
         locations."/".proxyPass = "http://localhost:8989";
       };
       "speed.${pubDomain}" = {
+        anubis = {
+          enable = true;
+          extraBots = [
+            # Prevent bots from draining bandwidth via `/backend/garbage` without a browser UA.
+            {
+              name = "weigh-librespeed-backend";
+              path_regex = "^/backend/";
+              action = "WEIGH";
+              weight.adjust = 10;
+            }
+          ];
+        };
         locations."/".proxyPass = "http://localhost:8989";
         useACMEHost = pubDomain;
       };
@@ -457,6 +497,18 @@ in
       };
 
       "md.${pubDomain}" = {
+        anubis = {
+          enable = true;
+          extraBots = [
+            allowEmbedBots
+            {
+              name = "weigh-hedgedoc-exports";
+              path_regex = "^/[^/]+/(download|pdf|slide)$";
+              action = "WEIGH";
+              weight.adjust = 10;
+            }
+          ];
+        };
         locations."/" = {
           proxyPass = "http://object-ctr.${domain}:3000";
           proxyWebsockets = true;
@@ -465,6 +517,7 @@ in
         useACMEHost = pubDomain;
       };
       "pb.${pubDomain}" = {
+        anubis.enable = true;
         locations."/".proxyPass = "http://object-ctr.${domain}:8088";
         useACMEHost = pubDomain;
       };

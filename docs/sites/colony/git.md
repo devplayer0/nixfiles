@@ -46,9 +46,10 @@ One Docker-mode instance (`main-docker`) on podman (privileged, `podman` network
 
 ### nginx and Anubis
 
-Terminates TLS for `git.nul.ie` (and a default vhost) and proxies browser traffic through
-Anubis (`anubis-gitea` over its Unix socket) to Gitea on `:3000`. ACME (Let's Encrypt, production)
-issues `nul.ie` + `*.nul.ie` via the Cloudflare DNS-01 challenge.
+Terminates TLS for `git.nul.ie` (and a default vhost), gates browser traffic with the shared
+`my.anubis` module (`anubis-gitea` via nginx `auth_request` over its Unix socket), and proxies
+verified requests directly to Gitea on `:3000`. ACME (Let's Encrypt, production) issues `nul.ie` +
+`*.nul.ie` via the Cloudflare DNS-01 challenge.
 
 - **Bot mitigation:** Anubis denies known AI and pathological scrapers first, then weighs browser
   User-Agents, source archive downloads (`/archive/`, including the API archive endpoint) and
@@ -56,10 +57,10 @@ issues `nul.ie` + `*.nul.ie` via the Cloudflare DNS-01 challenge.
   `graph`, `compare`) into a single proof-of-work challenge threshold so one browser cookie covers
   every route without invalidating open tabs. `nginx` also applies global and per-IP `limit_conn`
   caps on those heavy routes.
-- **Direct programmatic routes:** `nginx` proxies `/api/` (other than archive downloads), `/v2/`
-  (OCI registry), `/attachments/`, `/user/oauth2/` (Pocket ID callback), Git smart HTTP / LFS, and
-  `/releases/download/` straight to Gitea so `git`, `tea`, `gitea-runner`, `netboot` and OCI pulls
-  never hit Anubis.
+- **Direct programmatic routes:** `/api/` (other than archive downloads), `/v2/` (OCI registry),
+  `/attachments/`, `/user/oauth2/` (Pocket ID callback), Git smart HTTP / LFS, and
+  `/releases/download/` set `anubis.bypass = true` so `git`, `tea`, `gitea-runner`, `netboot` and
+  OCI pulls never hit Anubis.
 
 ### podman
 

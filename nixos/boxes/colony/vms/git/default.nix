@@ -79,10 +79,7 @@ in
 
             users = {
               users = {
-                nginx.extraGroups = [
-                  "acme"
-                  config.users.groups.anubis.name
-                ];
+                nginx.extraGroups = [ "acme" ];
               };
             };
 
@@ -108,77 +105,6 @@ in
             services = {
               fstrim = lib.my.c.colony.fstrimConfig;
               netdata.enable = true;
-
-              anubis.instances.gitea = {
-                settings = {
-                  TARGET = "http://127.0.0.1:3000";
-                  REDIRECT_DOMAINS = "git.${pubDomain}";
-                  SERVE_ROBOTS_TXT = true;
-                  WEBMASTER_EMAIL = "dev@${pubDomain}";
-                };
-                policy = {
-                  # Put DENY rules first so known AI/cloud scrapers are rejected even on
-                  # heavy routes, then funnel all challenged routes through ONE single
-                  # challenge threshold: Anubis binds its cookie to the matching rule's
-                  # hash and clears the cookie on a mismatch, so multiple CHALLENGE rules
-                  # on the same host cause open tabs (e.g. PRs + CI log polling) to
-                  # wipe each other's cookies.
-                  useDefaultBotRules = false;
-                  extraBots = [
-                    { import = "(data)/bots/_deny-pathological.yaml"; }
-                    { import = "(data)/bots/aggressive-brazilian-scrapers.yaml"; }
-                    { import = "(data)/common/domain-fronting.yaml"; }
-                    { import = "(data)/meta/ai-block-aggressive.yaml"; }
-                    { import = "(data)/crawlers/xai.yaml"; }
-                    { import = "(data)/common/keep-internet-working.yaml"; }
-                    {
-                      name = "weigh-gitea-archives";
-                      path_regex = "^/(?:api/v1/repos/)?[^/]+/[^/]+/archive/";
-                      action = "WEIGH";
-                      weight.adjust = 10;
-                    }
-                    {
-                      name = "weigh-gitea-heavy-routes";
-                      path_regex = "^/[^/]+/[^/]+/(blame|commits|commit|src/commit|actions|search|graph|compare)(/|$)";
-                      action = "WEIGH";
-                      weight.adjust = 10;
-                    }
-                    {
-                      name = "generic-browser";
-                      user_agent_regex = "Mozilla|Opera";
-                      action = "WEIGH";
-                      weight.adjust = 10;
-                    }
-                  ];
-                  settings = {
-                    dnsbl = false;
-                    status_codes = {
-                      CHALLENGE = 200;
-                      DENY = 200;
-                    };
-                    store = {
-                      backend = "memory";
-                      parameters = { };
-                    };
-                    thresholds = [
-                      {
-                        name = "minimal-suspicion";
-                        expression = "weight <= 0";
-                        action = "ALLOW";
-                      }
-                      {
-                        name = "challenge";
-                        expression = "weight > 0";
-                        action = "CHALLENGE";
-                        challenge = {
-                          algorithm = "fast";
-                          difficulty = 4;
-                        };
-                      }
-                    ];
-                  };
-                };
-              };
 
               nginx = {
                 enable = true;
@@ -206,7 +132,6 @@ in
                 virtualHosts =
                 let
                   giteaTarget = "http://127.0.0.1:3000";
-                  anubisTarget = "http://unix:${config.services.anubis.instances.gitea.settings.BIND}";
                   heavyLimit = ''
                     limit_conn git_heavy_global 12;
                     limit_conn git_heavy_ip 4;
@@ -223,21 +148,53 @@ in
                     };
 
                     "git.${pubDomain}" = {
+                      anubis = {
+                        enable = true;
+                        instanceName = "gitea";
+                        extraBots = [
+                          {
+                            name = "weigh-gitea-archives";
+                            path_regex = "^/(?:api/v1/repos/)?[^/]+/[^/]+/archive/";
+                            action = "WEIGH";
+                            weight.adjust = 10;
+                          }
+                          {
+                            name = "weigh-gitea-heavy-routes";
+                            path_regex = "^/[^/]+/[^/]+/(blame|commits|commit|src/commit|actions|search|graph|compare)(/|$)";
+                            action = "WEIGH";
+                            weight.adjust = 10;
+                          }
+                        ];
+                      };
+
                       locations = {
                         # API archive downloads still go through Anubis and the heavy-route cap.
                         "~ ^/api/v1/repos/[^/]+/[^/]+/archive/" = {
-                          proxyPass = anubisTarget;
+                          proxyPass = giteaTarget;
                           extraConfig = heavyLimit;
                         };
 
                         # Programmatic endpoints bypass Anubis: REST/Actions/Packages APIs,
                         # OCI registry, release attachments, OIDC callback, Git smart HTTP & LFS.
-                        "/api/".proxyPass = giteaTarget;
-                        "^~ /v2/".proxyPass = giteaTarget;
-                        "^~ /attachments/".proxyPass = giteaTarget;
-                        "^~ /user/oauth2/".proxyPass = giteaTarget;
+                        "/api/" = {
+                          proxyPass = giteaTarget;
+                          anubis.bypass = true;
+                        };
+                        "^~ /v2/" = {
+                          proxyPass = giteaTarget;
+                          anubis.bypass = true;
+                        };
+                        "^~ /attachments/" = {
+                          proxyPass = giteaTarget;
+                          anubis.bypass = true;
+                        };
+                        "^~ /user/oauth2/" = {
+                          proxyPass = giteaTarget;
+                          anubis.bypass = true;
+                        };
                         "~ ^/(?!api/|v2/|user/|attachments/)[^/]+/[^/]+/(info/refs|git-upload-pack|git-receive-pack|info/lfs(/.*)?|releases/download/.*)$" = {
                           proxyPass = giteaTarget;
+                          anubis.bypass = true;
                           extraConfig = ''
                             # Large clones and pushes (e.g. nixpkgs) can exceed the global 60s timeout while packing.
                             proxy_read_timeout 10m;
@@ -248,11 +205,11 @@ in
                         # Expensive web endpoints (archives, blame, commit trees, Actions UI, search)
                         # go through Anubis with global + per-IP concurrency caps.
                         "~ ^/(?!api/|v2/|user/|attachments/)[^/]+/[^/]+/(archive|blame|commits|commit|src/commit|actions|search|graph|compare)(/|$)" = {
-                          proxyPass = anubisTarget;
+                          proxyPass = giteaTarget;
                           extraConfig = heavyLimit;
                         };
 
-                        "/".proxyPass = anubisTarget;
+                        "/".proxyPass = giteaTarget;
                       };
                     };
                   };
@@ -280,8 +237,6 @@ in
               };
               containers.containersConf.settings.network.default_subnet = podmanSubnet;
             };
-
-            systemd.services.nginx.after = [ "anubis-gitea.service" ];
 
             systemd.network = {
               links = {

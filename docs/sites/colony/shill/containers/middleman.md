@@ -77,6 +77,18 @@ switch.
 - `id.nul.ie` resolves to the container itself, so oauth2-proxy reaches Pocket ID through the
   local nginx.
 
+### Anubis
+
+Public browser-facing vhosts that are expensive to crawl or serve browsable file trees opt into
+Anubis via the shared `my.anubis` module (`services.nginx.virtualHosts.<name>.anubis`).
+
+- Each protected vhost runs its own `anubis-<vhost>` instance over a Unix socket in nginx
+  `auth_request` mode (`TARGET = " "`), keeping verified traffic off an extra proxy hop and
+  working uniformly across static files, websockets and dynamically resolved upstreams.
+- Every instance denies known AI and pathological scrapers first (`403`), then weighs browser
+  User-Agents (and any per-app heavy routes) into a single proof-of-work challenge threshold.
+- Cannot be combined with [SSO](#sso) on the same vhost because both use nginx `auth_request`.
+
 ### librespeed
 
 The frontend and backend are published as `speed.nul.ie` and `librespeed.ams1.int.nul.ie`, both
@@ -107,7 +119,8 @@ rewrites outbound IPv6 to the container's own address on `host0`.
 ## Published vhosts
 
 Everything is under `*.nul.ie` with the public wildcard cert unless noted; defaults applied to
-all vhosts are `onlySSL`, kTLS and HTTP/2. "SSO" = gated behind [oauth2-proxy](#sso).
+all vhosts are `onlySSL`, kTLS and HTTP/2. "SSO" = gated behind [oauth2-proxy](#sso); "Anubis" =
+protected by [Anubis](#anubis).
 
 | Host | Upstream | Notes |
 | --- | --- | --- |
@@ -127,18 +140,18 @@ all vhosts are `onlySSL`, kTLS and HTTP/2. "SSO" = gated behind [oauth2-proxy](#
 | `jackflix.nul.ie` | `jackflix-ctr:8096` | Jellyfin; `/socket` websockets; `/` redirects to `/web/` |
 | `toot.nul.ie` | `toot-ctr:80` | Mastodon — **upstream currently disabled**, see [toot](toot.md) |
 | `pds.nul.ie` | `toot-ctr:3000` | Bluesky PDS ([toot](toot.md)); websockets |
-| `stuff.nul.ie` | `jackflix-ctr:3923` | copyparty |
-| `public.nul.ie` (+ alias `p.nul.ie`) | static `/mnt/media/public` | fancyindex file listing; `addSSL` so plain HTTP also works |
-| `mc-map.nul.ie` | `simpcraft-oci:8100` | Minecraft map (OCI container on [`whale2`](../../whale2.md#game-servers)) |
-| `mc-rail.nul.ie` | `simpcraft-oci:3876` | Minecraft railway map ([`whale2`](../../whale2.md#game-servers)) |
-| `mc-map-kink.nul.ie` | `kinkcraft-oci:8100` | Minecraft map ([`whale2`](../../whale2.md#game-servers)) |
-| `speed.nul.ie` | `localhost:8989` | librespeed |
+| `stuff.nul.ie` | `jackflix-ctr:3923` | copyparty; **Anubis** (allows embed bots, weighs `?zip`/`?tar` archive queries) |
+| `public.nul.ie` (+ alias `p.nul.ie`) | static `/mnt/media/public` | fancyindex file listing; `addSSL` so plain HTTP also works; **Anubis** (`COOKIE_SECURE = false` for plain HTTP) |
+| `mc-map.nul.ie` | `simpcraft-oci:8100` | Minecraft map (OCI container on [`whale2`](../../whale2.md#game-servers)); **Anubis** |
+| `mc-rail.nul.ie` | `simpcraft-oci:3876` | Minecraft railway map ([`whale2`](../../whale2.md#game-servers)); **Anubis** |
+| `mc-map-kink.nul.ie` | `kinkcraft-oci:8100` | Minecraft map ([`whale2`](../../whale2.md#game-servers)); **Anubis** |
+| `speed.nul.ie` | `localhost:8989` | librespeed; **Anubis** (weighs `/backend/` regardless of UA) |
 | `librespeed.ams1.int.nul.ie` | `localhost:8989` | librespeed on the internal domain (internal wildcard cert) |
 | `paseo-relay.nul.ie` | `localhost:4000` | Paseo relay; websockets with long timeouts; `/metrics` blocked |
 | `slop.nul.ie` | static Paseo web app | falls back to `index.html`; precompressed files served as-is |
 | `approve.slop.nul.ie` | `palace.h.nul.ie:8095` | [`slop-broker`](../../../../slop-broker.md#approvals-web-app)'s approvals web app, which handles sign-in itself (Pocket ID) |
-| `md.nul.ie` | `object-ctr:3000` | HedgeDoc; websockets |
-| `pb.nul.ie` | `object-ctr:8088` | wastebin |
+| `md.nul.ie` | `object-ctr:3000` | HedgeDoc; websockets; **Anubis** (allows embed bots, weighs `/download`, `/pdf`, `/slide`) |
+| `pb.nul.ie` | `object-ctr:8088` | wastebin; **Anubis** |
 | `photos.nul.ie` | `jackflix-ctr:2342` | PhotoPrism; websockets |
 | `pront.nul.ie` | `stream-hi.h.nul.ie:5000` | OctoPrint on the home network ([`stream`](../../../home/stream.md)); `/webcam/` → `:5050`; **SSO** |
 | `hass.nul.ie` | `hass-ctr.h.nul.ie:8123` | [Home Assistant](../../../home/sfh/containers/hass.md) (home network); websockets |
