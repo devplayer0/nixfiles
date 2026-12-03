@@ -86,7 +86,7 @@ in
         };
         ipv6 = {
           installBgp = true;
-          sourceAddress = assignments.base.ipv6.address;
+          sourceAddress = assignments.public.ipv6.address;
         };
       };
 

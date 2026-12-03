@@ -255,10 +255,11 @@ The public domain is `nul.ie` (`lib.my.c.pubDomain`). Each site has its own inte
 The network itself uses `as211024.net` (`lib.my.c.as211024.domain`), served by `estuary` with
 Hurricane Electric as secondary:
 
-- **Routers:** each router's public address is a `public` assignment with the box's host name,
-  in `<site>.as211024.net` (e.g. `estuary-vm.ams1.as211024.net`). The zone gets a subdomain for
-  every site with such an assignment, and the reverse zone of the [IPv4 block](#ipv4-block)
-  points back at the names.
+- **Routers:** each router's own addresses are a `public` assignment with the box's host name,
+  in `<site>.as211024.net` (e.g. `estuary-vm.ams1.as211024.net`): IPv4 from the
+  [IPv4 block](#ipv4-block)'s infrastructure /28 and IPv6 from `2a0e:97c0:4df:1::/64`
+  (`lib.my.c.as211024.blocks.v6.infra`). The zone gets a subdomain for every site with such an
+  assignment, and the reverse zones of both point back at the names.
 - **Mesh:** each router's `as211024` assignment is named for the interface, as
   `as211024.<host>.<site>.as211024.net` (the home mesh VIP is `as211024.dub1.as211024.net`),
   with AAAA records only. `estuary` also serves the reverse zone of `2a0e:97c0:4df::/48` from

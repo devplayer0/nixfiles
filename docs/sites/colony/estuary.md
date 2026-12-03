@@ -147,10 +147,13 @@ home routers' `as211024` VIP.
   counters (`nft list counters table inet default-route`) count exactly the traffic using it, to
   show whether it can go.
 - **IPv4 block:** `145.11.157.0/24` is announced and carried as an `unreachable` static
-  ([IPv4 block](../../networking.md#ipv4-block)). `estuary`'s own address in it is on the
-  `public` dummy interface (`estuary-vm.ams1.as211024.net`), and is the preferred source of the
-  IPv4 routes BIRD installs, so its own traffic and ICMP (such as traceroute hops) come from it.
-  Colony's NAT and the mesh tunnels set their addresses explicitly and still use `wan`'s.
+  ([IPv4 block](../../networking.md#ipv4-block)).
+- **Own addresses:** `estuary`'s addresses in the block and in `2a0e:97c0:4df:1::/64` are on the
+  `public` dummy interface (`estuary-vm.ams1.as211024.net`).
+  - They're the preferred source of the routes BIRD installs, so its own traffic and ICMP (such
+    as traceroute hops) come from them.
+  - Colony's NAT, the mesh tunnels, the resolver's outgoing queries and the bgp.tools session
+    set their addresses explicitly and don't use them.
 - **IRR:** direct peers only tag routes outside their IRR prefix list (`211024:3:1`) for now,
   so we can see what enforcing would drop.
 

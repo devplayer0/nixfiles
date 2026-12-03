@@ -72,6 +72,11 @@ in
           mask = 32;
           gateway = null;
         };
+        ipv6 = {
+          address = net.cidr.host 1 lib.my.c.as211024.blocks.v6.infra;
+          mask = 128;
+          gateway = null;
+        };
       };
     };
 
@@ -476,9 +481,9 @@ in
                 extraRules =
                 let
                   aa = allAssignments;
-                  matchInet = rule: sys: ''
-                    ip daddr ${aa."${sys}".internal.ipv4.address} ${rule}
-                    ip6 daddr ${aa."${sys}".internal.ipv6.address} ${rule}
+                  matchInet = rule: a: ''
+                    ip daddr ${a.ipv4.address} ${rule}
+                    ip6 daddr ${a.ipv6.address} ${rule}
                   '';
                 in
                 ''
@@ -497,7 +502,7 @@ in
                       ip daddr ${aa.shill.internal.ipv4.address} tcp dport 60022 accept
 
                       ip6 daddr ${aa.middleman.internal.ipv6.address} tcp dport { http, https, 8448 } accept
-                      ${matchInet "tcp dport { http, https } accept" "git"}
+                      ${matchInet "tcp dport { http, https } accept" aa.git.internal}
                       ip6 daddr ${aa.simpcraft-oci.internal.ipv6.address} tcp dport 25565 accept
                       ip6 daddr ${aa.simpcraft-staging-oci.internal.ipv6.address} tcp dport 25565 accept
                       ip6 daddr ${aa.kevcraft-oci.internal.ipv6.address} tcp dport 25567 accept
@@ -544,8 +549,8 @@ in
                   }
                   table inet nat {
                     chain prerouting {
-                      ${matchInet "meta l4proto { udp, tcp } th dport domain redirect to :5353" "estuary"}
-                      ip daddr ${assignments.public.ipv4.address} meta l4proto { udp, tcp } th dport domain redirect to :5353
+                      ${matchInet "meta l4proto { udp, tcp } th dport domain redirect to :5353" assignments.internal}
+                      ${matchInet "meta l4proto { udp, tcp } th dport domain redirect to :5353" assignments.public}
                     }
                     chain postrouting {
                       oifname hillcrest snat ip to ${net.cidr.host 1 prefixes.hillcrest.v4}

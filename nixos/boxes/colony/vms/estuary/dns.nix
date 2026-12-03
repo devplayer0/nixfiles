@@ -315,7 +315,7 @@ in
 
             ${lib.my.dns.ptr6Records {
               inherit allAssignments;
-              names = [ "as211024" ];
+              names = [ "as211024" "public" ];
               ndots = 20;
               select = a: a.ipv6.address != null && net.cidr.contains a.ipv6.address lib.my.c.as211024.aggregates.v6.internal;
             }}
