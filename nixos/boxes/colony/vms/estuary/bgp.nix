@@ -81,7 +81,8 @@ in
       kernel = {
         ipv4 = {
           installBgp = true;
-          sourceAddress = assignments.internal.ipv4.address;
+          # Our own address, so traceroutes show a name in our network
+          sourceAddress = assignments.public.ipv4.address;
         };
         ipv6 = {
           installBgp = true;

@@ -146,7 +146,9 @@ home routers' `as211024` VIP.
   show whether it can go.
 - **IPv4 block:** `145.11.157.0/24` is announced and carried as an `unreachable` static
   ([IPv4 block](../../networking.md#ipv4-block)). `estuary`'s own address in it is on the
-  `public` dummy interface (`estuary-vm.ams1.as211024.net`), to test reachability from outside.
+  `public` dummy interface (`estuary-vm.ams1.as211024.net`), and is the preferred source of the
+  IPv4 routes BIRD installs, so its own traffic and ICMP (such as traceroute hops) come from it.
+  Colony's NAT and the mesh tunnels set their addresses explicitly and still use `wan`'s.
 - **IRR:** direct peers only tag routes outside their IRR prefix list (`211024:3:1`) for now,
   so we can see what enforcing would drop.
 
