@@ -1,11 +1,13 @@
 { lib, pkgs, config, assignments, allAssignments, ... }:
 let
   inherit (builtins) attrNames attrValues concatMap filter;
-  inherit (lib) concatMapStringsSep hasSuffix unique;
+  inherit (lib) concatMapStringsSep hasSuffix range unique;
   inherit (lib.my) net;
   inherit (lib.my.c.colony) prefixes custRouting;
 
   authZones = attrNames config.my.pdns.auth.bind.zones;
+  # Hurricane Electric serves our public zones as a secondary from all of these
+  heNameservers = concatMapStringsSep "\n" (i: "@ IN NS ns${toString i}.he.net.") (range 1 5);
 
   # Sites with public or mesh addresses, each a subdomain of the network's own domain
   netDomain = lib.my.c.as211024.domain;
@@ -243,7 +245,7 @@ in
               )
 
             @ IN NS ns.${config.networking.domain}.
-            @ IN NS ns1.he.net.
+            ${heNameservers}
 
             ${lib.my.dns.ptrRecords {
               inherit allAssignments;
@@ -266,7 +268,7 @@ in
               )
 
             @ IN NS ns.${config.networking.domain}.
-            @ IN NS ns1.he.net.
+            ${heNameservers}
 
             @ IN MX 10 mail.nul.ie.
             @ IN TXT "v=spf1 mx a:mail.nul.ie -all"
@@ -309,7 +311,7 @@ in
               )
 
             @ IN NS ns.${config.networking.domain}.
-            @ IN NS ns1.he.net.
+            ${heNameservers}
 
             ${lib.my.dns.ptr6Records {
               inherit allAssignments;
@@ -332,7 +334,7 @@ in
               )
 
             @ IN NS ns.${config.networking.domain}.
-            @ IN NS ns1.he.net.
+            ${heNameservers}
 
             1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.2 IN PTR mail.nul.ie.
 
