@@ -7,6 +7,9 @@ let
 
   name = elemAt routers index;
   otherIndex = 1 - index;
+
+  # The home site under the network's own domain
+  netDomain = "dub1.${lib.my.c.as211024.domain}";
 in
 {
   nixos.systems."${name}" = {
@@ -54,6 +57,8 @@ in
         ipv6.address = net.cidr.host (index + 1) prefixes.untrusted.v6;
       };
       as211024 = {
+        name = "as211024.${name}";
+        domain = netDomain;
         ipv4 = {
           address = net.cidr.host (index + 2) prefixes.as211024.v4;
           gateway = null;
@@ -89,6 +94,12 @@ in
         inherit domain;
         ipv4.address = vips.untrusted.v4;
         ipv6.address = vips.untrusted.v6;
+      };
+      router-as211024.as211024 = {
+        name = "as211024";
+        domain = netDomain;
+        ipv4.address = vips.as211024.v4;
+        ipv6.address = vips.as211024.v6;
       };
     };
 

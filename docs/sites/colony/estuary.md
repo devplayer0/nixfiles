@@ -82,8 +82,10 @@ forward and reverse records are listed in the generated [DNS reference](../../re
 ### Authoritative
 
 `my.pdns.auth`, listening on `0.0.0.0:5353` / `[::]:5353`. Primary for
-`ams1.int.nul.ie`, `100.10.in-addr.arpa` and the `2a0e:97c0:4d2::/48` reverse
-zone.
+`ams1.int.nul.ie`, `100.10.in-addr.arpa`, the `2a0e:97c0:4d2::/48` and
+`2a0e:97c0:4df::/48` reverse zones, `as211024.net` and `157.11.145.in-addr.arpa` (see
+[Domains](../../networking.md#domains) and [IPv4 block](../../networking.md#ipv4-block)).
+HE is secondary for all but the private `100.10.in-addr.arpa`.
 
 - Zone contents are largely generated from `allAssignments`
   (`lib.my.dns.fwdRecords` / `ptrRecords` / `ptr6Records`); `ALIAS` records

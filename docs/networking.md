@@ -252,6 +252,18 @@ The public domain is `nul.ie` (`lib.my.c.pubDomain`). Each site has its own inte
 | britnet | `bhx1.int.nul.ie` |
 | kelder | `hentai.engineer` |
 
+The network itself uses `as211024.net` (`lib.my.c.as211024.domain`), served by `estuary` with
+Hurricane Electric as secondary:
+
+- **Routers:** each router's public address is a `public` assignment with the box's host name,
+  in `<site>.as211024.net` (e.g. `estuary-vm.ams1.as211024.net`). The zone gets a subdomain for
+  every site with such an assignment, and the reverse zone of the [IPv4 block](#ipv4-block)
+  points back at the names.
+- **Mesh:** each router's `as211024` assignment is named for the interface, as
+  `as211024.<host>.<site>.as211024.net` (the home mesh VIP is `as211024.dub1.as211024.net`),
+  with AAAA records only. `estuary` also serves the reverse zone of `2a0e:97c0:4df::/48` from
+  them. The older `<site>.int.as211024.net` names are CNAMEs to these.
+
 ## colony
 
 The colony box is a hosted server in Amsterdam (`ams1`); its public edge is the `estuary` VM
@@ -585,6 +597,8 @@ by ColoClue. Bringing it into use is tracked in
 
 - **Origination:** `estuary` announces the /24 and carries it as an `unreachable` static,
   installed in the kernel, so addresses without a more specific route are dropped there.
+- **Reverse DNS:** `estuary` serves `157.11.145.in-addr.arpa` (Hurricane Electric as
+  secondary), with PTRs for every `public` assignment in the block.
 
 ### BGP communities
 

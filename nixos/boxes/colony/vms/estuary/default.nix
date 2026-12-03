@@ -55,6 +55,8 @@ in
         ipv6.address = net.cidr.host 1 prefixes.base.v6;
       };
       as211024 = {
+        name = "as211024.estuary-vm";
+        domain = "ams1.${lib.my.c.as211024.domain}";
         ipv4 = {
           address = net.cidr.host 1 prefixes.as211024.v4;
           gateway = null;

@@ -5,12 +5,14 @@ let
     concatStringsSep concatMapStringsSep mapAttrsToList filterAttrs flatten optionalString;
 in
 rec {
+  # Records for the `names` assignments of every system, by default those in `domain`
   genRecords =
     {
       allAssignments,
-      domain,
+      domain ? null,
       names,
       f,
+      select ? a: a.domain == domain,
     }:
     concatStringsSep
       "\n"
@@ -21,7 +23,7 @@ rec {
             (name: (mapAttrsToList
               (_: as: f as."${name}")
               (filterAttrs
-                (_: as: as ? "${name}" && as."${name}".domain == domain && as."${name}".visible)
+                (_: as: as ? "${name}" && as."${name}".visible && select as."${name}")
                 allAssignments)))
             names)));
 
@@ -39,33 +41,36 @@ rec {
         ${concatMapStringsSep "\n" (alt: "${alt} IN CNAME ${a.name}") a.altNames}
       '';
     };
+  # PTRs point at each assignment's own domain, so `select` can take in other domains
   ptrRecords =
     {
       allAssignments,
-      domain,
+      domain ? null,
       names,
       ndots,
+      select ? a: a.domain == domain,
     }:
     genRecords {
-      inherit allAssignments domain names;
+      inherit allAssignments names select;
       f = a:
         optionalString
           a.ipv4.genPTR
-          ''@@PTR:${a.ipv4.address}:${toString ndots}@@ IN PTR ${a.name}.${domain}.'';
+          ''@@PTR:${a.ipv4.address}:${toString ndots}@@ IN PTR ${a.name}.${a.domain}.'';
     };
   ptr6Records =
     {
       allAssignments,
-      domain,
+      domain ? null,
       names,
       ndots,
+      select ? a: a.domain == domain,
     }:
     genRecords {
-      inherit allAssignments domain names;
+      inherit allAssignments names select;
       f = a:
         optionalString
           (a.ipv6.address != null && a.ipv6.genPTR)
-          ''@@PTR:${a.ipv6.address}:${toString ndots}@@ IN PTR ${a.name}.${domain}.'';
+          ''@@PTR:${a.ipv6.address}:${toString ndots}@@ IN PTR ${a.name}.${a.domain}.'';
     };
 
   ifaceA = { pkgs, iface, skipBroadcasts ? [] }:

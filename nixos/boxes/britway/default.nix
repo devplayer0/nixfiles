@@ -23,6 +23,8 @@ in
         };
       };
       as211024 = {
+        name = "as211024.britway";
+        domain = "lon1.${lib.my.c.as211024.domain}";
         ipv4 = {
           address = net.cidr.host 5 prefixes.as211024.v4;
           gateway = null;

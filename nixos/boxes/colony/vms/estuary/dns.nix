@@ -1,10 +1,17 @@
 { lib, pkgs, config, assignments, allAssignments, ... }:
 let
-  inherit (builtins) attrNames;
+  inherit (builtins) attrNames attrValues concatMap filter;
+  inherit (lib) concatMapStringsSep hasSuffix unique;
   inherit (lib.my) net;
   inherit (lib.my.c.colony) prefixes custRouting;
 
   authZones = attrNames config.my.pdns.auth.bind.zones;
+
+  # Sites with public or mesh addresses, each a subdomain of the network's own domain
+  netDomain = lib.my.c.as211024.domain;
+  netSites = unique (filter (hasSuffix ".${netDomain}")
+    (concatMap (as: [ (as.public.domain or "") (as.as211024.domain or "") ]) (attrValues allAssignments)));
+  meshName = system: with allAssignments.${system}.as211024; "${name}.${domain}.";
 in
 {
   config = {
@@ -220,6 +227,95 @@ in
               inherit allAssignments names;
               domain = config.networking.domain;
               ndots = 2;
+            }}
+          '';
+        };
+        "157.11.145.in-addr.arpa" = {
+          type = "master";
+          text = ''
+            $TTL 60
+            @ IN SOA ns.${config.networking.domain}. dev.nul.ie. (
+                @@SERIAL@@ ; serial
+                3h ; refresh
+                1h ; retry
+                1w ; expire
+                1h ; minimum
+              )
+
+            @ IN NS ns.${config.networking.domain}.
+            @ IN NS ns1.he.net.
+
+            ${lib.my.dns.ptrRecords {
+              inherit allAssignments;
+              names = [ "public" ];
+              ndots = 1;
+              select = a: net.cidr.contains a.ipv4.address lib.my.c.as211024.aggregates.v4;
+            }}
+          '';
+        };
+        "${netDomain}" = {
+          type = "master";
+          text = ''
+            $TTL 60
+            @ IN SOA ns.${config.networking.domain}. dev.nul.ie. (
+                @@SERIAL@@ ; serial
+                3h ; refresh
+                1h ; retry
+                1w ; expire
+                1h ; minimum
+              )
+
+            @ IN NS ns.${config.networking.domain}.
+            @ IN NS ns1.he.net.
+
+            @ IN MX 10 mail.nul.ie.
+            @ IN TXT "v=spf1 mx a:mail.nul.ie -all"
+            _dmarc IN TXT "v=DMARC1; p=reject; rua=mailto:admin@nul.ie; ruf=mailto:admin@nul.ie; adkim=s; aspf=s"
+            dkim._domainkey IN TXT ( "v=DKIM1;k=rsa;t=s;s=email;p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyWGlmkATLWM7ALC5I0/wPth5K9WdW+Gy7AJNj56my8mkdHYYhT34hSKGxb2SkZe8WMG5BBynGpyNX7frc90mts2wj0HDA7/C6R7cORHRA/iwoTZG1viwt74BJbrn9uBsfd09KBWGdE5vkqxq/gpYC9wRFbVqvY9XBem4RKiLTD5Ug68Z8svpZ7f"
+              "aAADoSq9xXfrlZjll2O7IRdAGQ9gnJPzljgcVTkwUKoBMO7pG4KXANyqDzhDufjU4bF9XOxnu3938NM+Tt+fs8Bwoc7HMGPQLK+Ay2Wi1azuAOOKyOpd/ckxhXq2xGPnTW11gCsiXguLopg1b7/4kQXWNux6kFwIDAQAB" )
+
+            ; Older names for the mesh addresses
+            ams1.int IN CNAME ${meshName "estuary"}
+            lon1.int IN CNAME ${meshName "britway"}
+            dub1.int IN CNAME ${meshName "router-as211024"}
+
+            ${concatMapStringsSep "\n" (site: ''
+              $ORIGIN ${site}.
+              ${lib.my.dns.fwdRecords {
+                inherit allAssignments;
+                domain = site;
+                names = [ "public" ];
+              }}
+              ; Mesh addresses are IPv6 only outside the mesh
+              ${lib.my.dns.genRecords {
+                inherit allAssignments;
+                domain = site;
+                names = [ "as211024" ];
+                f = a: "${a.name} IN AAAA ${a.ipv6.address}";
+              }}
+            '') netSites}
+          '';
+        };
+        "f.d.4.0.0.c.7.9.e.0.a.2.ip6.arpa" = {
+          type = "master";
+          text = ''
+            $TTL 60
+            @ IN SOA ns.${config.networking.domain}. dev.nul.ie. (
+                @@SERIAL@@ ; serial
+                3h ; refresh
+                1h ; retry
+                1w ; expire
+                1h ; minimum
+              )
+
+            @ IN NS ns.${config.networking.domain}.
+            @ IN NS ns1.he.net.
+
+            ${lib.my.dns.ptr6Records {
+              inherit allAssignments;
+              names = [ "as211024" ];
+              ndots = 20;
+              select = a: a.ipv6.address != null && net.cidr.contains a.ipv6.address lib.my.c.as211024.aggregates.v6.internal;
             }}
           '';
         };
