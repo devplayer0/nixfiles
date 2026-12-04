@@ -567,7 +567,9 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
   - **BIRD versions:** the build parses the generated config with both BIRD 2 and BIRD 3.
   - **Shared pieces:** our aggregates are in `lib.my.c.as211024.aggregates`, and
     [`lib/bgp.nix`](../lib/bgp.nix) (`lib.my.bgp`) has session helpers, the bgp.tools collector
-    session and the mesh statics both edges carry.
+    session and the mesh statics both edges carry. `routerStatics` adds a route over the mesh to
+    each other router's own (`public`) addresses: they sit in aggregates more than one router
+    announces, so without it a router would send them back out to its upstream.
   - **Import limits:** upstreams warn above a full table with room to grow. Peers and route
     servers restart when they exceed their limit: by default the network's PeeringDB value plus
     a fifth, since several send close to it.
