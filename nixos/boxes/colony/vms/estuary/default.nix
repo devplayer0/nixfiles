@@ -63,18 +63,14 @@ in
         };
         ipv6.address = net.cidr.host 1 prefixes.as211024.v6;
       };
-      # Our own public address, on the `public` dummy interface
+      # Our own public IPv4 address, on the mesh interface next to its private address until the
+      # mesh is numbered from the infrastructure block. Over IPv6 the mesh address is already public.
       public = {
-        name = "estuary-vm";
+        name = "as211024.estuary-vm";
         domain = "ams1.${lib.my.c.as211024.domain}";
         ipv4 = {
           address = net.cidr.host 1 lib.my.c.as211024.blocks.v4.infra;
           mask = 32;
-          gateway = null;
-        };
-        ipv6 = {
-          address = net.cidr.host 1 lib.my.c.as211024.blocks.v6.infra;
-          mask = 128;
           gateway = null;
         };
       };
@@ -82,7 +78,7 @@ in
 
     configuration = { lib, pkgs, modulesPath, config, assignments, allAssignments, ... }:
       let
-        inherit (lib) flatten mkIf mkMerge mkForce optional;
+        inherit (lib) flatten mkIf mkMerge mkForce mkBefore optional;
         inherit (lib.my) networkdAssignment;
         inherit (lib.my.c) networkd;
 
@@ -97,7 +93,12 @@ in
               kernelParams = [ "console=ttyS0,115200n8" ];
               # Only answer ARP for addresses on the interface it arrived on, so the IXP LANs don't
               # see our other addresses
-              kernel.sysctl."net.ipv4.conf.all.arp_ignore" = 1;
+              kernel.sysctl = {
+                "net.ipv4.conf.all.arp_ignore" = 1;
+                # Send ICMP errors (such as traceroute hops) from the address of the interface the
+                # packet arrived on, as carriers do. IPv6 has no equivalent.
+                "net.ipv4.icmp_errors_use_inbound_ifaddr" = 1;
+              };
             };
             fileSystems = {
               "/boot" = {
@@ -175,12 +176,6 @@ in
                 (mkVLAN "fogixp" 1147)
                 (mkVLAN "ifog-transit" 702)
 
-                {
-                  "20-public".netdevConfig = {
-                    Name = "public";
-                    Kind = "dummy";
-                  };
-                }
                 {
                   "30-kelder" = {
                     netdevConfig = {
@@ -396,6 +391,8 @@ in
                   (networkdAssignment "as211024" assignments.as211024)
                   {
                     matchConfig.Name = "as211024";
+                    # First, so ICMP errors for senders outside the mesh subnet come from it
+                    address = mkBefore [ "${assignments.public.ipv4.address}/32" ];
                     networkConfig.IPv6AcceptRA = mkForce false;
                     routes = [
                       {
@@ -404,10 +401,6 @@ in
                       }
                     ];
                   }
-                ];
-                "90-public" = mkMerge [
-                  (networkdAssignment "public" assignments.public)
-                  { networkConfig.LinkLocalAddressing = "no"; }
                 ];
                 "95-kelder" = {
                   matchConfig.Name = "kelder";
@@ -550,7 +543,10 @@ in
                   table inet nat {
                     chain prerouting {
                       ${matchInet "meta l4proto { udp, tcp } th dport domain redirect to :5353" assignments.internal}
-                      ${matchInet "meta l4proto { udp, tcp } th dport domain redirect to :5353" assignments.public}
+                      ${matchInet "meta l4proto { udp, tcp } th dport domain redirect to :5353" {
+                        inherit (assignments.public) ipv4;
+                        inherit (assignments.as211024) ipv6;
+                      }}
                     }
                     chain postrouting {
                       oifname hillcrest snat ip to ${net.cidr.host 1 prefixes.hillcrest.v4}

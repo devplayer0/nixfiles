@@ -255,15 +255,16 @@ The public domain is `nul.ie` (`lib.my.c.pubDomain`). Each site has its own inte
 The network itself uses `as211024.net` (`lib.my.c.as211024.domain`), served by `estuary` with
 Hurricane Electric as secondary:
 
-- **Routers:** each router's own addresses are a `public` assignment with the box's host name,
-  in `<site>.as211024.net` (e.g. `estuary-vm.ams1.as211024.net`): IPv4 from the
-  [IPv4 block](#ipv4-block)'s infrastructure /28 and IPv6 from `2a0e:97c0:4df:1::/64`
-  (`lib.my.c.as211024.blocks.v6.infra`). The zone gets a subdomain for every site with such an
-  assignment, and the reverse zones of both point back at the names.
-- **Upstream and IXP interfaces:** addresses in an upstream's or an IXP's space are named the
-  same way, as `<iface>.<host>.<site>.as211024.net` (e.g. `wan.estuary-vm.ams1.as211024.net` for
-  `estuary`'s ColoClue addresses and `ifog-transit.…` for iFog's). Their reverse DNS is set with
-  whoever owns the addresses, where they allow it; some IXPs use their own names instead.
+- **Routers:** a router's own address is its mesh address. Until the mesh is numbered from the
+  [IPv4 block](#ipv4-block)'s infrastructure /28, a router's public IPv4 is a separate `public`
+  assignment on the mesh interface, named like the mesh address (e.g.
+  `as211024.estuary-vm.ams1.as211024.net`). The zone gets a subdomain for every site with such
+  an assignment, and the IPv4 reverse zone points back at the names.
+- **Upstream and IXP interfaces:** addresses in an upstream's or an IXP's space are also named
+  after the interface, as `<iface>.<host>.<site>.as211024.net` (e.g.
+  `wan.estuary-vm.ams1.as211024.net` for `estuary`'s ColoClue addresses and `ifog-transit.…` for
+  iFog's). Their reverse DNS is set with whoever owns the addresses, where they allow it; some
+  IXPs use their own names instead.
 - **Mesh:** each router's `as211024` assignment is named for the interface, as
   `as211024.<host>.<site>.as211024.net` (the home mesh VIP is `as211024.dub1.as211024.net`),
   with AAAA records only. `estuary` also serves the reverse zone of `2a0e:97c0:4df::/48` from

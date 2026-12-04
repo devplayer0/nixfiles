@@ -154,12 +154,14 @@ home routers' `as211024` VIP.
   show whether it can go.
 - **IPv4 block:** `145.11.157.0/24` is announced and carried as an `unreachable` static
   ([IPv4 block](../../networking.md#ipv4-block)).
-- **Own addresses:** `estuary`'s addresses in the block and in `2a0e:97c0:4df:1::/64` are on the
-  `public` dummy interface (`estuary-vm.ams1.as211024.net`).
-  - They're the preferred source of the routes BIRD installs, so its own traffic and ICMP (such
-    as traceroute hops) come from them.
-  - Colony's NAT, the mesh tunnels, the resolver's outgoing queries and the bgp.tools session
-    set their addresses explicitly and don't use them.
+- **Own address:** `estuary`'s address in the block is on the mesh interface, next to its
+  private mesh address (`as211024.estuary-vm.ams1.as211024.net`).
+  - It's the preferred IPv4 source of the routes BIRD installs, so traffic `estuary` starts
+    itself comes from it. Colony's NAT, the mesh tunnels, the resolver's outgoing queries and
+    the bgp.tools session set their addresses explicitly and don't use it.
+  - ICMP errors (traceroute hops) come from the interface the packet arrived on
+    (`icmp_errors_use_inbound_ifaddr`), as carriers do: ColoClue's network, an IXP LAN or the
+    mesh. IPv6 has no such setting, so they come from the address chosen for the reply.
 - **IRR:** direct peers only tag routes outside their IRR prefix list (`211024:3:1`) for now,
   so we can see what enforcing would drop.
 

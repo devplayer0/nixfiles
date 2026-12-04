@@ -463,10 +463,6 @@ rec {
       # The routers' own addresses
       infra = subnet 4 15 aggregates.v4;
     };
-    blocks.v6 = with lib.my.net.cidr; {
-      # The routers' own addresses, next to the mesh in the internal /48
-      infra = subnet 16 1 aggregates.v6.internal;
-    };
     # Names for the network itself (its routers and services), per site under `<site>.<domain>`
     domain = "as211024.net";
     # Nameservers for our public zones: `estuary` on its own and its upstream's addresses (RIPE
