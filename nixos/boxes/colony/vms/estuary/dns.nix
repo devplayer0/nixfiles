@@ -6,8 +6,12 @@ let
   inherit (lib.my.c.colony) prefixes custRouting;
 
   authZones = attrNames config.my.pdns.auth.bind.zones;
-  # Hurricane Electric serves our public zones as a secondary from all of these
-  heNameservers = concatMapStringsSep "\n" (i: "@ IN NS ns${toString i}.he.net.") (range 1 5);
+  # Our own names (on our own and our upstream's addresses, as RIPE needs at least two for a
+  # reverse delegation), then Hurricane Electric, which serves our public zones as a secondary
+  publicNameservers = concatMapStringsSep "\n" (ns: "@ IN NS ${ns}.") (
+    [ "ns.${config.networking.domain}" "ns2.${config.networking.domain}" ]
+    ++ map (i: "ns${toString i}.he.net") (range 1 5)
+  );
 
   # Sites with public or mesh addresses, each a subdomain of the network's own domain
   netDomain = lib.my.c.as211024.domain;
@@ -162,7 +166,9 @@ in
               )
 
             @ IN NS ns
-            ns IN ALIAS ${config.networking.fqdn}.
+            ns IN A ${assignments.public.ipv4.address}
+            ns IN AAAA ${assignments.public.ipv6.address}
+            ns2 IN ALIAS ${config.networking.fqdn}.
 
             @ IN ALIAS ${config.networking.fqdn}.
 
@@ -244,8 +250,7 @@ in
                 1h ; minimum
               )
 
-            @ IN NS ns.${config.networking.domain}.
-            ${heNameservers}
+            ${publicNameservers}
 
             ${lib.my.dns.ptrRecords {
               inherit allAssignments;
@@ -267,8 +272,7 @@ in
                 1h ; minimum
               )
 
-            @ IN NS ns.${config.networking.domain}.
-            ${heNameservers}
+            ${publicNameservers}
 
             @ IN MX 10 mail.nul.ie.
             @ IN TXT "v=spf1 mx a:mail.nul.ie -all"
@@ -310,8 +314,7 @@ in
                 1h ; minimum
               )
 
-            @ IN NS ns.${config.networking.domain}.
-            ${heNameservers}
+            ${publicNameservers}
 
             ${lib.my.dns.ptr6Records {
               inherit allAssignments;
@@ -333,8 +336,7 @@ in
                 1h ; minimum
               )
 
-            @ IN NS ns.${config.networking.domain}.
-            ${heNameservers}
+            ${publicNameservers}
 
             1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.2 IN PTR mail.nul.ie.
 
