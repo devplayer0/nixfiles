@@ -1,7 +1,7 @@
 { lib, pkgs, config, allAssignments, ... }:
 let
-  inherit (builtins) mapAttrs toJSON;
-  inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep;
+  inherit (builtins) attrValues concatMap filter head mapAttrs toJSON;
+  inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep concatMapStrings hasSuffix optional splitString;
   inherit (lib.my.c) pubDomain home;
   inherit (lib.my.c.nginx) proxyHeaders;
   inherit (config.networking) domain;
@@ -82,6 +82,24 @@ let
     "/.well-known/host-meta".return = "301 https://toot.nul.ie$request_uri";
     "/.well-known/atproto-did".return = "301 https://pds.nul.ie$request_uri";
   };
+
+  geofeed =
+  let
+    inherit (lib.my.c.as211024) sites;
+    netDomain = lib.my.c.as211024.domain;
+
+    # Each router's own addresses, at the site its `public` name is in
+    routers = concatMap (a:
+      let site = head (splitString "." a.public.domain); in
+      optional (a.public.ipv4.address != null) { prefix = "${a.public.ipv4.address}/32"; inherit site; }
+      ++ optional (a.public.ipv6.address != null) { prefix = "${a.public.ipv6.address}/128"; inherit site; }
+    ) (filter (a: a ? public && hasSuffix ".${netDomain}" a.public.domain) (attrValues allAssignments));
+
+    line = e: with sites.${e.site}; "${e.prefix},${country},${region},${city},\n";
+  in
+  pkgs.writeText "geofeed.csv" (''
+    # prefix,country,region,city,postal
+  '' + concatMapStrings line (lib.my.c.as211024.geofeed ++ routers));
 
   # Social link-preview crawlers (matches copyparty's `og-ua`; Discordbot sends `Mozilla/5.0`)
   allowEmbedBots = {
@@ -630,6 +648,20 @@ in
           };
         };
         useACMEHost = pubDomain;
+      };
+
+      # The network's own site, with its geofeed
+      "${lib.my.c.as211024.domain}" = {
+        useACMEHost = lib.my.c.as211024.domain;
+        locations = {
+          "/".return = "404";
+          "= /geofeed.csv" = {
+            alias = geofeed;
+            extraConfig = ''
+              default_type text/csv;
+            '';
+          };
+        };
       };
 
       "nix-cache.${pubDomain}" = {

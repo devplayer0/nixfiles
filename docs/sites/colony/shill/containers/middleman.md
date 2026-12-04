@@ -25,8 +25,9 @@ also waits for `colony-psql` through `systemdAwaitPostgres`, avoiding an early-b
 
 `middleman` issues certificates for its own vhosts; it is not a shared CA for other boxes.
 
-- `ams1.int.nul.ie` and its wildcard use a lego `exec` challenge that SSHes to
-  `pdns-file-records@estuary-vm`. This is the default `useACMEHost` certificate internally.
+- `ams1.int.nul.ie` and `as211024.net`, each with its wildcard, use a lego `exec` challenge that
+  SSHes to `pdns-file-records@estuary-vm`, which serves both zones. `ams1.int.nul.ie` is the
+  default `useACMEHost` certificate internally.
 - `nul.ie`, `*.nul.ie`, `*.s3.nul.ie` and `*.slop.nul.ie` (for `slop-broker` previews) use
   Cloudflare DNS. A `postRun` hook copies renewed material to the `mail` VM and runs
   `mailcow-ssl-reload` there.
@@ -125,6 +126,7 @@ protected by [Anubis](#anubis).
 | Host | Upstream | Notes |
 | --- | --- | --- |
 | `nul.ie` (`_`, default) | static | landing page (`index.html`, CV PDF, SSH pubkey); serves Matrix `.well-known`s and redirects `webfinger`/`nodeinfo`/`host-meta` → `toot.nul.ie`, `atproto-did` → `pds.nul.ie`; `forceSSL` (plain HTTP redirects to HTTPS) |
+| `as211024.net` | static | the network's [geofeed](../../../../networking.md#domains) at `/geofeed.csv`, other paths 404; `as211024.net` wildcard certificate (DNS-01 through `estuary`, like `ams1.int.nul.ie`) |
 | `localhost` | — | loopback-only VTS status page at `/status` (scraped by netdata); plain HTTP |
 | `id.nul.ie` | `localhost:1411` | Pocket ID; `/setup` only from internal networks; `X-API-Key` stripped |
 | `netdata-colony.nul.ie` | `<host>.ams1.int.nul.ie:19999` | netdata fan-out over `vm`, `fw`, `ctr`, `oci`, `http`, `jackflix-ctr`, `chatterbox-ctr`, `colony-psql-ctr`; **SSO** |

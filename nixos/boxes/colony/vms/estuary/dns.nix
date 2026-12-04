@@ -280,6 +280,9 @@ in
             dkim._domainkey IN TXT ( "v=DKIM1;k=rsa;t=s;s=email;p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyWGlmkATLWM7ALC5I0/wPth5K9WdW+Gy7AJNj56my8mkdHYYhT34hSKGxb2SkZe8WMG5BBynGpyNX7frc90mts2wj0HDA7/C6R7cORHRA/iwoTZG1viwt74BJbrn9uBsfd09KBWGdE5vkqxq/gpYC9wRFbVqvY9XBem4RKiLTD5Ug68Z8svpZ7f"
               "aAADoSq9xXfrlZjll2O7IRdAGQ9gnJPzljgcVTkwUKoBMO7pG4KXANyqDzhDufjU4bF9XOxnu3938NM+Tt+fs8Bwoc7HMGPQLK+Ay2Wi1azuAOOKyOpd/ckxhXq2xGPnTW11gCsiXguLopg1b7/4kQXWNux6kFwIDAQAB" )
 
+            @ IN ALIAS http.${config.networking.domain}.
+            _acme-challenge IN LUA TXT @@FILE@@
+
             ; Older names for the mesh addresses
             ams1.int IN CNAME ${meshName "estuary"}
             lon1.int IN CNAME ${meshName "britway"}
