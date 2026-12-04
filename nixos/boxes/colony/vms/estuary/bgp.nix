@@ -81,13 +81,10 @@ in
       kernel = {
         ipv4 = {
           installBgp = true;
-          # Our own address, so traceroutes show a name in our network
+          # Our own address, for traffic `estuary` starts itself
           sourceAddress = assignments.public.ipv4.address;
         };
-        ipv6 = {
-          installBgp = true;
-          sourceAddress = assignments.public.ipv6.address;
-        };
+        ipv6.installBgp = true;
       };
 
       sessions = {

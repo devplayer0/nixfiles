@@ -167,7 +167,7 @@ in
 
             @ IN NS ns
             ns IN A ${assignments.public.ipv4.address}
-            ns IN AAAA ${assignments.public.ipv6.address}
+            ns IN AAAA ${assignments.as211024.ipv6.address}
             ns2 IN ALIAS ${config.networking.fqdn}.
 
             @ IN ALIAS ${config.networking.fqdn}.
@@ -318,7 +318,7 @@ in
 
             ${lib.my.dns.ptr6Records {
               inherit allAssignments;
-              names = [ "as211024" "public" ];
+              names = [ "as211024" ];
               ndots = 20;
               select = a: a.ipv6.address != null && net.cidr.contains a.ipv6.address lib.my.c.as211024.aggregates.v6.internal;
             }}
