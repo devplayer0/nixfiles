@@ -5,6 +5,9 @@ let
     concatStringsSep concatMapStringsSep mapAttrsToList filterAttrs flatten optionalString;
 in
 rec {
+  # Apex NS records for each of `nameservers` (fully qualified, without the trailing dot)
+  nsRecords = nameservers: concatMapStringsSep "\n" (ns: "@ IN NS ${ns}.") nameservers;
+
   # Records for the `names` assignments of every system, by default those in `domain`
   genRecords =
     {

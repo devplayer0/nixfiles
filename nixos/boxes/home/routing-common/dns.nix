@@ -294,8 +294,10 @@ in
             }}
           '';
         };
+        # Public, through `estuary` as a secondary, which serves it to HE
         "0.d.4.0.0.c.7.9.e.0.a.2.ip6.arpa" = {
           type = "master";
+          also-notify = [ "[${allAssignments.estuary.as211024.ipv6.address}]:5353" ];
           text = ''
             $TTL 60
             @ IN SOA ns${i}.${config.networking.domain}. dev.nul.ie. (
@@ -306,8 +308,7 @@ in
               1h ; minimum
             )
 
-            @ IN NS ns1.${config.networking.domain}.
-            @ IN NS ns2.${config.networking.domain}.
+            ${lib.my.dns.nsRecords lib.my.c.as211024.nameservers}
 
             ${lib.my.dns.ptr6Records {
               inherit allAssignments names;

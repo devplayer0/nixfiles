@@ -1,7 +1,7 @@
 { lib, pkgs, config, ... }:
 let
   inherit (builtins) isList;
-  inherit (lib) mkMerge mkIf mkDefault mapAttrsToList concatMapStringsSep concatStringsSep getExe;
+  inherit (lib) mkMerge mkIf mkDefault mapAttrsToList concatMapStringsSep concatStringsSep getExe filterAttrs;
   inherit (lib.my) mkBoolOpt' mkOpt';
 
   # Yoinked from nixos/modules/services/networking/pdns-recursor.nix
@@ -29,7 +29,7 @@ let
 
       template = mkBoolOpt' true "Whether to run the zone contents through a template for post-processing.";
       text = mkOpt' (nullOr lines) null "Inline content of the zone file.";
-      path = mkOpt' path null "Path to zone file.";
+      path = mkOpt' (nullOr path) null "Path to zone file (none for a slave zone, which is transferred).";
     };
 
     config.path = mkIf (config.text != null) (pkgs.writeText "${name}.zone" config.text);
@@ -216,7 +216,7 @@ let
   zones = pkgs.linkFarm "pdns-bind-zones" (mapAttrsToList (n: o: rec {
     name = "${n}.zone";
     path = if o.template then templateZone n o.path else o.path;
-  }) cfg.auth.bind.zones);
+  }) (filterAttrs (_: o: o.path != null) cfg.auth.bind.zones));
 
   enableFileRecSSH = cfg.auth.bind.file-records.sshKey != null;
 in

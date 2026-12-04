@@ -1,6 +1,6 @@
 { lib }:
 let
-  inherit (lib) concatStringsSep;
+  inherit (lib) concatStringsSep range;
 in
 rec {
   # See https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/misc/ids.nix
@@ -469,6 +469,10 @@ rec {
     };
     # Names for the network itself (its routers and services), per site under `<site>.<domain>`
     domain = "as211024.net";
+    # Nameservers for our public zones: `estuary` on its own and its upstream's addresses (RIPE
+    # needs at least two for a reverse delegation), then Hurricane Electric as a secondary
+    nameservers = [ "ns.${colony.domain}" "ns2.${colony.domain}" ]
+      ++ map (i: "ns${toString i}.he.net") (range 1 5);
     # Our AS-set, which every RPSL export announces
     asSet = "AS211024:AS-DEVPLAYER0";
     # Boxes with `my.bgp` sessions, for tools that collect them (`update-bgp-peers`, `ripe-aut-num`)

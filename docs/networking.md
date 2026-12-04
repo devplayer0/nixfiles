@@ -406,6 +406,10 @@ the site's zones to authoritative PowerDNS on `127.0.0.1:5353`. The generated
 [DNS reference](reference/dns.md) lists the live forward and reverse records; the authoritative
 servers allow its AXFRs from the shared internal prefixes and the colony site's egress address.
 
+The routers are also the primaries for the public home IPv6 reverse zone
+(`0.d.4.0.0.c.7.9.e.0.a.2.ip6.arpa`): [`estuary`](sites/colony/estuary.md#authoritative)
+transfers it over the mesh and HE takes it from there.
+
 #### `wan-online.target`
 
 This shared, initially inert systemd target means "the public IPv4 WAN route is up".

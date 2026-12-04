@@ -1,17 +1,12 @@
 { lib, pkgs, config, assignments, allAssignments, ... }:
 let
   inherit (builtins) attrNames attrValues concatMap filter;
-  inherit (lib) concatMapStringsSep hasSuffix range unique;
+  inherit (lib) concatMapStringsSep hasSuffix unique;
   inherit (lib.my) net;
   inherit (lib.my.c.colony) prefixes custRouting;
 
   authZones = attrNames config.my.pdns.auth.bind.zones;
-  # Our own names (on our own and our upstream's addresses, as RIPE needs at least two for a
-  # reverse delegation), then Hurricane Electric, which serves our public zones as a secondary
-  publicNameservers = concatMapStringsSep "\n" (ns: "@ IN NS ${ns}.") (
-    [ "ns.${config.networking.domain}" "ns2.${config.networking.domain}" ]
-    ++ map (i: "ns${toString i}.he.net") (range 1 5)
-  );
+  publicNameservers = lib.my.dns.nsRecords lib.my.c.as211024.nameservers;
 
   # Sites with public or mesh addresses, each a subdomain of the network's own domain
   netDomain = lib.my.c.as211024.domain;
@@ -120,6 +115,9 @@ in
       extraSettingsFile = config.age.secrets."estuary/pdns/auth.conf".path;
       settings = {
         primary = true;
+        secondary = true;
+        # Pass changes to secondary zones on to HE straight away
+        secondary-do-renotify = true;
         resolver = "127.0.0.1";
         expand-alias = true;
         local-address = [
@@ -323,6 +321,11 @@ in
               select = a: a.ipv6.address != null && net.cidr.contains a.ipv6.address lib.my.c.as211024.aggregates.v6.internal;
             }}
           '';
+        };
+        # The home routers are the primaries, so HE can pull it from here like the other public zones
+        "0.d.4.0.0.c.7.9.e.0.a.2.ip6.arpa" = {
+          type = "slave";
+          masters = map (r: allAssignments.${r}.as211024.ipv6.address) lib.my.c.home.routers;
         };
         "2.d.4.0.0.c.7.9.e.0.a.2.ip6.arpa" = {
           type = "master";

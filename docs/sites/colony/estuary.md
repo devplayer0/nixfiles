@@ -87,6 +87,12 @@ forward and reverse records are listed in the generated [DNS reference](../../re
 [Domains](../../networking.md#domains) and [IPv4 block](../../networking.md#ipv4-block)).
 HE is secondary for all but the private `100.10.in-addr.arpa`.
 
+- **Home reverse zone:** `estuary` is a secondary for `2a0e:97c0:4d0::/48`, transferred over the
+  mesh from the home routers (which NOTIFY it), and passes it on to HE.
+- **NS sets:** the public zones list `lib.my.c.as211024.nameservers`: `ns.ams1.int.nul.ie`
+  (`estuary`'s own `public` addresses), `ns2.ams1.int.nul.ie` (its ColoClue addresses) and HE's
+  `ns1`–`ns5.he.net`.
+
 - Zone contents are largely generated from `allAssignments`
   (`lib.my.dns.fwdRecords` / `ptrRecords` / `ptr6Records`); `ALIAS` records
   (with `expand-alias`) point the zone apex at estuary itself.
