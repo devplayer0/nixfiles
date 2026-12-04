@@ -17,7 +17,6 @@ let
   netDomain = lib.my.c.as211024.domain;
   netSites = unique (filter (hasSuffix ".${netDomain}")
     (concatMap (as: [ (as.public.domain or "") (as.as211024.domain or "") ]) (attrValues allAssignments)));
-  meshName = system: with allAssignments.${system}.as211024; "${name}.${domain}.";
 in
 {
   config = {
@@ -282,11 +281,6 @@ in
 
             @ IN ALIAS http.${config.networking.domain}.
             _acme-challenge IN LUA TXT @@FILE@@
-
-            ; Older names for the mesh addresses
-            ams1.int IN CNAME ${meshName "estuary"}
-            lon1.int IN CNAME ${meshName "britway"}
-            dub1.int IN CNAME ${meshName "router-as211024"}
 
             ${concatMapStringsSep "\n" (site: ''
               $ORIGIN ${site}.
