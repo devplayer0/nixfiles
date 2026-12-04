@@ -264,6 +264,11 @@ Hurricane Electric as secondary:
   `as211024.<host>.<site>.as211024.net` (the home mesh VIP is `as211024.dub1.as211024.net`),
   with AAAA records only. `estuary` also serves the reverse zone of `2a0e:97c0:4df::/48` from
   them. The older `<site>.int.as211024.net` names are CNAMEs to these.
+- **Website:** the apex points at `middleman`, which serves the network's geofeed (RFC 8805) at
+  `https://as211024.net/geofeed.csv`. It's generated from the prefixes in
+  `lib.my.c.as211024.geofeed` and each router's `public` addresses, located by site
+  (`lib.my.c.as211024.sites`). The RIPE `inetnum` and `inet6num` objects link to it with
+  `geofeed:` (RFC 9632).
 
 ## colony
 

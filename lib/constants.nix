@@ -473,6 +473,22 @@ rec {
     # needs at least two for a reverse delegation), then Hurricane Electric as a secondary
     nameservers = [ "ns.${colony.domain}" "ns2.${colony.domain}" ]
       ++ map (i: "ns${toString i}.he.net") (range 1 5);
+    # Where each site is, for the geofeed (RFC 8805) at `https://<domain>/geofeed.csv`, which the RIPE
+    # `inetnum` / `inet6num` objects point at (RFC 9632)
+    sites = {
+      ams1 = { country = "NL"; region = "NL-NH"; city = "Haarlem"; };
+      dub1 = { country = "IE"; region = "IE-D"; city = "Dalkey"; };
+      lon1 = { country = "GB"; region = "GB-ENG"; city = "London"; };
+    };
+    # Geofeed entries by site, besides the routers' own addresses (from their `public` assignments).
+    # More specific entries override the aggregates.
+    geofeed = [
+      { prefix = aggregates.v4; site = "dub1"; }
+      { prefix = blocks.v4.colony; site = "ams1"; }
+      { prefix = aggregates.v6.home; site = "dub1"; }
+      { prefix = aggregates.v6.colony; site = "ams1"; }
+      { prefix = aggregates.v6.internal; site = "ams1"; }
+    ];
     # Our AS-set, which every RPSL export announces
     asSet = "AS211024:AS-DEVPLAYER0";
     # Boxes with `my.bgp` sessions, for tools that collect them (`update-bgp-peers`, `ripe-aut-num`)

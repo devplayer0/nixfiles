@@ -114,15 +114,16 @@ in
                 dnsResolver = "8.8.8.8";
               };
 
-              certs = {
-                "${config.networking.domain}" = {
-                  extraDomainNames = [
-                    "*.${config.networking.domain}"
-                  ];
+              certs =
+              let
+                # A certificate for a zone `estuary` serves, and its wildcard, by DNS-01 through its
+                # file records
+                estuaryDNS01 = zone: {
+                  extraDomainNames = [ "*.${zone}" ];
                   dnsProvider = "exec";
                   environmentFile =
                   let
-                    script = pkgs.writeShellScript "lego-update-int.sh" ''
+                    script = pkgs.writeShellScript "lego-update-${zone}.sh" ''
                       case "$1" in
                       present)
                         cmd=add;;
@@ -136,7 +137,7 @@ in
                       exec ${pkgs.openssh}/bin/ssh \
                         -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no \
                         -i ${config.age.secrets."pdns-file-records.key".path} \
-                        pdns-file-records@estuary-vm "${config.networking.domain}" "$cmd" "$2" "$3"
+                        pdns-file-records@estuary-vm "${zone}" "$cmd" "$2" "$3"
                     '';
                   in
                   pkgs.writeText "lego-exec-vars.conf" ''
@@ -145,6 +146,10 @@ in
                     EXEC_PATH=${script}
                   '';
                 };
+              in
+              {
+                "${config.networking.domain}" = estuaryDNS01 config.networking.domain;
+                "${lib.my.c.as211024.domain}" = estuaryDNS01 lib.my.c.as211024.domain;
                 "${pubDomain}" = {
                   extraDomainNames = [
                     "*.${pubDomain}"
