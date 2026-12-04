@@ -260,6 +260,10 @@ Hurricane Electric as secondary:
   [IPv4 block](#ipv4-block)'s infrastructure /28 and IPv6 from `2a0e:97c0:4df:1::/64`
   (`lib.my.c.as211024.blocks.v6.infra`). The zone gets a subdomain for every site with such an
   assignment, and the reverse zones of both point back at the names.
+- **Upstream and IXP interfaces:** addresses in an upstream's or an IXP's space are named the
+  same way, as `<iface>.<host>.<site>.as211024.net` (e.g. `wan.estuary-vm.ams1.as211024.net` for
+  `estuary`'s ColoClue addresses and `ifog-transit.…` for iFog's). Their reverse DNS is set with
+  whoever owns the addresses, where they allow it; some IXPs use their own names instead.
 - **Mesh:** each router's `as211024` assignment is named for the interface, as
   `as211024.<host>.<site>.as211024.net` (the home mesh VIP is `as211024.dub1.as211024.net`),
   with AAAA records only. `estuary` also serves the reverse zone of `2a0e:97c0:4df::/48` from

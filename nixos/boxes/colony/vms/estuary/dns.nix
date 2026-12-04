@@ -1,7 +1,7 @@
 { lib, pkgs, config, assignments, allAssignments, ... }:
 let
   inherit (builtins) attrNames attrValues concatMap filter;
-  inherit (lib) concatMapStringsSep hasSuffix unique;
+  inherit (lib) concatMapStringsSep concatStringsSep hasInfix hasSuffix head splitString unique;
   inherit (lib.my) net;
   inherit (lib.my.c.colony) prefixes custRouting;
 
@@ -12,6 +12,17 @@ let
   netDomain = lib.my.c.as211024.domain;
   netSites = unique (filter (hasSuffix ".${netDomain}")
     (concatMap (as: [ (as.public.domain or "") (as.as211024.domain or "") ]) (attrValues allAssignments)));
+  # Interfaces in other networks' space (our upstreams' and the IXPs'), named in our own domain;
+  # their reverse DNS is set with whoever owns the addresses
+  ifaceName = iface: "${iface}.${assignments.internal.name}.${assignments.public.domain}.";
+  addrRecord = name: addr: "${name} IN ${if hasInfix ":" addr then "AAAA" else "A"} ${addr}";
+  ifaceRecords = iface:
+    map (a: addrRecord (ifaceName iface) (head (splitString "/" a)))
+      config.systemd.network.networks."85-${iface}".address;
+  foreignRecords = concatStringsSep "\n" (
+    map (addrRecord (ifaceName "wan")) [ assignments.internal.ipv4.address assignments.internal.ipv6.address ]
+    ++ concatMap ifaceRecords [ "ifog-transit" "clue-ix" "frys-ix" "nl-ix" "fogixp" ]
+  );
 in
 {
   config = {
@@ -279,6 +290,8 @@ in
 
             @ IN ALIAS http.${config.networking.domain}.
             _acme-challenge IN LUA TXT @@FILE@@
+
+            ${foreignRecords}
 
             ${concatMapStringsSep "\n" (site: ''
               $ORIGIN ${site}.
