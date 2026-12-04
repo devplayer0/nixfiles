@@ -1,7 +1,7 @@
 { lib, pkgs, config, assignments, allAssignments, ... }:
 let
   inherit (builtins) attrNames attrValues concatMap filter;
-  inherit (lib) concatMapStringsSep hasSuffix range unique;
+  inherit (lib) concatMapStringsSep concatStringsSep hasInfix hasSuffix head range splitString unique;
   inherit (lib.my) net;
   inherit (lib.my.c.colony) prefixes custRouting;
 
@@ -18,6 +18,18 @@ let
   netSites = unique (filter (hasSuffix ".${netDomain}")
     (concatMap (as: [ (as.public.domain or "") (as.as211024.domain or "") ]) (attrValues allAssignments)));
   meshName = system: with allAssignments.${system}.as211024; "${name}.${domain}.";
+
+  # Interfaces in other networks' space (our upstreams' and the IXPs'), named in our own domain;
+  # their reverse DNS is set with whoever owns the addresses
+  ifaceName = iface: "${iface}.${assignments.internal.name}.${assignments.public.domain}.";
+  addrRecord = name: addr: "${name} IN ${if hasInfix ":" addr then "AAAA" else "A"} ${addr}";
+  ifaceRecords = iface:
+    map (a: addrRecord (ifaceName iface) (head (splitString "/" a)))
+      config.systemd.network.networks."85-${iface}".address;
+  foreignRecords = concatStringsSep "\n" (
+    map (addrRecord (ifaceName "wan")) [ assignments.internal.ipv4.address assignments.internal.ipv6.address ]
+    ++ concatMap ifaceRecords [ "ifog-transit" "clue-ix" "frys-ix" "nl-ix" "fogixp" ]
+  );
 in
 {
   config = {
@@ -279,6 +291,8 @@ in
             _dmarc IN TXT "v=DMARC1; p=reject; rua=mailto:admin@nul.ie; ruf=mailto:admin@nul.ie; adkim=s; aspf=s"
             dkim._domainkey IN TXT ( "v=DKIM1;k=rsa;t=s;s=email;p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyWGlmkATLWM7ALC5I0/wPth5K9WdW+Gy7AJNj56my8mkdHYYhT34hSKGxb2SkZe8WMG5BBynGpyNX7frc90mts2wj0HDA7/C6R7cORHRA/iwoTZG1viwt74BJbrn9uBsfd09KBWGdE5vkqxq/gpYC9wRFbVqvY9XBem4RKiLTD5Ug68Z8svpZ7f"
               "aAADoSq9xXfrlZjll2O7IRdAGQ9gnJPzljgcVTkwUKoBMO7pG4KXANyqDzhDufjU4bF9XOxnu3938NM+Tt+fs8Bwoc7HMGPQLK+Ay2Wi1azuAOOKyOpd/ckxhXq2xGPnTW11gCsiXguLopg1b7/4kQXWNux6kFwIDAQAB" )
+
+            ${foreignRecords}
 
             ; Older names for the mesh addresses
             ams1.int IN CNAME ${meshName "estuary"}
