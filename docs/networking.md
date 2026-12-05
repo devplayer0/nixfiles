@@ -591,9 +591,10 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
   - **IRR prefix lists:** peer sessions check routes against the prefix list built from the
     neighbor's AS-set (with more-specifics up to the length limits). `bird-irr` fetches them
     with `bgpq4` at boot and then every 6 hours into `/var/lib/bird-irr`, and reloads BIRD only
-    when a list changes and still parses. A failed fetch keeps the last list; until the first
-    one, the network's routes match nothing. A session's `irr` either rejects routes outside its list or
-    only tags them.
+    when a list changes and still parses. A failed fetch keeps the last list, as does one that
+    shrinks to less than half (likely a partial answer; delete the file to accept it). Until the
+    first fetch, the network's routes match nothing. A session's `irr` either rejects routes
+    outside its list or only tags them.
   - **PeeringDB data:** [`lib/peeringdb.toml`](../lib/peeringdb.toml) holds each peer and route
     server network's name, IRR AS-set and max-prefix values. Refresh it with `update-bgp-peers`
     and review the diff; override a value in the session's

@@ -5,8 +5,10 @@ Usage: bird-irr <networks.json> <state dir> <bird.conf>
 
 `networks.json` maps each ASN to its AS-set (or several objects separated by spaces). Each
 network's lists go to `<state dir>/AS<asn>.conf` as `IRR_AS<asn>_4` and `IRR_AS<asn>_6`. A
-network whose objects resolve to nothing keeps its last list. If BIRD won't parse the config with
-the new lists, the old ones are put back; otherwise BIRD is reloaded if it's running.
+network whose objects resolve to nothing keeps its last list, as does one whose list shrinks to
+less than half its size, which is more likely a partial answer than a real change (delete the
+file to accept it). If BIRD won't parse the config with the new lists, the old ones are put back;
+otherwise BIRD is reloaded if it's running.
 """
 
 import json
@@ -57,6 +59,11 @@ def render(asn: str, sets: str, lists: dict[str, str]) -> str | None:
     return "\n".join(lines) + "\n"
 
 
+def count(text: str) -> int:
+    """The number of prefixes in a network's include file."""
+    return text.count("/")
+
+
 def write(path: Path, text: str):
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text)
@@ -79,6 +86,12 @@ def main() -> int:
 
         path = state / f"AS{asn}.conf"
         old = path.read_text() if path.exists() else None
+        if old is not None and count(text) < count(old) / 2:
+            print(
+                f"AS{asn}: list shrank from {count(old)} to {count(text)} prefixes; keeping the last list",
+                file=sys.stderr,
+            )
+            continue
         if text != old:
             changed[path] = (text, old)
 
