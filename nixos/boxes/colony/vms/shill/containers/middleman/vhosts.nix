@@ -1,7 +1,7 @@
 { lib, pkgs, config, allAssignments, ... }:
 let
-  inherit (builtins) any attrValues concatMap filter head mapAttrs toJSON;
-  inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep concatMapStrings hasInfix hasSuffix optional splitString unique;
+  inherit (builtins) attrValues concatMap filter head mapAttrs toJSON;
+  inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep concatMapStrings hasSuffix optional splitString unique;
   inherit (lib.my) net;
   inherit (lib.my.c) pubDomain home;
   inherit (lib.my.c.nginx) proxyHeaders;
@@ -89,13 +89,13 @@ let
     inherit (lib.my.c.as211024) sites aggregates;
     netDomain = lib.my.c.as211024.domain;
 
-    # Each router's own addresses (`public` and mesh assignments) that are in our own space, at the
-    # site its name is in; the mesh /48 is listed at one site, but its routers are everywhere
-    ours = addr: any (net.cidr.contains addr) ([ aggregates.v4 ] ++ attrValues aggregates.v6);
+    # Each router's own IPv4 addresses (`public` and mesh assignments) in our own space, at the site
+    # its name is in. IPv6 is located by /64 at most, and the mesh /64 spans every site.
     routers = unique (concatMap (a:
-      let site = head (splitString "." a.domain); in
-      map (addr: { prefix = "${addr}/${if hasInfix ":" addr then "128" else "32"}"; inherit site; })
-        (filter (addr: addr != null && ours addr) [ a.ipv4.address a.ipv6.address ])
+      optional (a.ipv4.address != null && net.cidr.contains a.ipv4.address aggregates.v4) {
+        prefix = "${a.ipv4.address}/32";
+        site = head (splitString "." a.domain);
+      }
     ) (filter (a: hasSuffix ".${netDomain}" a.domain)
       (concatMap (as: optional (as ? public) as.public ++ optional (as ? as211024) as.as211024)
         (attrValues allAssignments))));

@@ -271,8 +271,9 @@ Hurricane Electric as secondary:
   them.
 - **Website:** the apex points at `middleman`, which serves the network's geofeed (RFC 8805) at
   `https://as211024.net/geofeed.csv`. It's generated from the prefixes in
-  `lib.my.c.as211024.geofeed` and each router's own addresses in our space (`public` and mesh),
-  located by site (`lib.my.c.as211024.sites`). The RIPE `inetnum` and `inet6num` objects link to it with
+  `lib.my.c.as211024.geofeed` and each router's own IPv4 addresses in our space (`public` and
+  mesh), located by site (`lib.my.c.as211024.sites`). IPv6 is only located by /64 at most, so the
+  mesh's routers all fall under the mesh /64's site. The RIPE `inetnum` and `inet6num` objects link to it with
   `geofeed:` (RFC 9632).
 
 ## colony
