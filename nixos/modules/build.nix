@@ -46,7 +46,11 @@ let
   asNetboot = extendModules {
     modules = flatten [
       allHardware
-      ({ pkgs, config, ... }: {
+      ({ pkgs, config, ... }:
+      let
+        inherit (config.system.boot.loader) kernelFile;
+      in
+      {
         boot = {
           loader.grub.enable = false;
           initrd = {
@@ -151,15 +155,15 @@ let
           };
           netbootScript = pkgs.writeText "boot.ipxe" ''
             #!ipxe
-            kernel ${pkgs.stdenv.hostPlatform.linux-kernel.target} init=${config.system.build.toplevel}/init initrd=initrd ifname=et-boot:''${mac} nbd_server=''${next-server} ${toString config.boot.kernelParams} ''${cmdline}
+            kernel ${kernelFile} init=${config.system.build.toplevel}/init initrd=initrd ifname=et-boot:''${mac} nbd_server=''${next-server} ${toString config.boot.kernelParams} ''${cmdline}
             initrd initrd
             boot
           '';
 
           netbootTree = pkgs.linkFarm "netboot-${config.system.name}" [
             {
-              name = config.system.boot.loader.kernelFile;
-              path = "${config.system.build.kernel}/${config.system.boot.loader.kernelFile}";
+              name = kernelFile;
+              path = "${config.system.build.kernel}/${kernelFile}";
             }
             {
               name = "initrd";
