@@ -415,6 +415,7 @@ in
                   "colony-persist"
                   "vm-shill-persist"
                   "minio"
+                  "garage"
                   "oci"
                   "vm-estuary-persist"
                   "vm-whale2-persist"

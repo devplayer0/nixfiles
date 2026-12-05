@@ -2,7 +2,7 @@
 let
   inherit (lib.my) net;
   inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.colony) domain prefixes;
+  inherit (lib.my.c.colony) domain prefixes s3Keys;
 in
 {
   nixos.systems.object = { config, ... }: {
@@ -27,6 +27,42 @@ in
       inherit (lib) mkMerge mkIf mkForce;
       inherit (config.my.user.homeConfig.lib.file) mkOutOfStoreSymlink;
       inherit (lib.my) networkdAssignment;
+      inherit (lib.my.c.ids) uids gids;
+
+      garageSetup = pkgs.writers.writePython3 "garage-setup" { }
+        (builtins.readFile ./garage-setup.py);
+
+      garageSpec = pkgs.writeText "garage-setup.json" (builtins.toJSON {
+        layout = {
+          zone = "colony";
+          capacity = 512 * 1000 * 1000 * 1000;
+        };
+        buckets = [
+          { name = "gitea"; }
+          { name = "mastodon"; website = true; }
+          { name = "pds"; }
+        ];
+        keys = [
+          {
+            name = "gitea";
+            id = s3Keys.gitea;
+            secretKey = null;
+            buckets = [ "gitea" ];
+          }
+          {
+            name = "mastodon";
+            id = s3Keys.mastodon;
+            secretKey = null;
+            buckets = [ "mastodon" ];
+          }
+          {
+            name = "pds";
+            id = s3Keys.pds;
+            secretKey = "PDS_BLOBSTORE_S3_SECRET_ACCESS_KEY";
+            buckets = [ "pds" ];
+          }
+        ];
+      });
 
       # TODO: Migrate the object store and remove this MinIO compatibility pin (and `nixpkgs-26-05`).
       minioPkgs = import inputs.nixpkgs-26-05 {
@@ -81,6 +117,11 @@ in
                   owner = config.my.user.config.name;
                   group = config.my.user.config.group;
                 };
+                "object/garage.env" = {};
+                # Shared with `git` and `toot` for Garage access keys
+                "gitea/s3.txt" = {};
+                "toot/s3-secret-key.txt" = {};
+                "toot/pds-s3.env" = {};
                 "nix-cache.key" = {};
                 "object/hedgedoc.env" = {};
                 "object/wastebin.env" = {};
@@ -90,6 +131,7 @@ in
             firewall = {
               tcp.allowed = [
                 9000 9001
+                3900 3902
                 5000
                 config.services.hedgedoc.settings.port
                 8088
@@ -103,6 +145,11 @@ in
 
           users = {
             users = {
+              garage = {
+                uid = uids.garage;
+                isSystemUser = true;
+                group = "garage";
+              };
               harmonia = {
                 isSystemUser = true;
                 group = "harmonia";
@@ -114,14 +161,55 @@ in
               };
             };
             groups = {
+              garage = {
+                gid = gids.garage;
+              };
               harmonia = { };
             };
           };
 
           systemd = {
+            tmpfiles.rules = [
+              "d /mnt/garage/meta 0750 garage garage -"
+              "d /mnt/garage/data 0750 garage garage -"
+            ];
+
             network.networks."80-container-host0" = networkdAssignment "host0" assignments.internal;
 
             services = {
+              garage.serviceConfig = {
+                User = "garage";
+                Group = "garage";
+                DynamicUser = mkForce false;
+              };
+
+              garage-setup = {
+                description = "Provision Garage layout, buckets and access keys";
+                requires = [ "garage.service" ];
+                after = [ "garage.service" ];
+                wantedBy = [ "multi-user.target" ];
+                serviceConfig = {
+                  Type = "oneshot";
+                  RemainAfterExit = true;
+                  ExecStart = "${garageSetup} ${garageSpec} http://${config.services.garage.settings.admin.api_bind_addr}";
+                  DynamicUser = true;
+                  LoadCredential = [
+                    "garage-env:${config.age.secrets."object/garage.env".path}"
+                    "key-gitea:${config.age.secrets."gitea/s3.txt".path}"
+                    "key-mastodon:${config.age.secrets."toot/s3-secret-key.txt".path}"
+                    "key-pds:${config.age.secrets."toot/pds-s3.env".path}"
+                  ];
+
+                  CapabilityBoundingSet = "";
+                  NoNewPrivileges = true;
+                  PrivateDevices = true;
+                  PrivateTmp = true;
+                  ProtectHome = true;
+                  ProtectSystem = "strict";
+                  RestrictAddressFamilies = [ "AF_INET" "AF_INET6" ];
+                };
+              };
+
               minio = {
                 environment = {
                   MINIO_ROOT_USER = "minioadmin";
@@ -156,6 +244,38 @@ in
           environment.systemPackages = [ minioPkgs.minio-client ];
 
           services = {
+            garage = {
+              enable = true;
+              package = pkgs.garage_2;
+              environmentFile = config.age.secrets."object/garage.env".path;
+              settings = {
+                metadata_dir = "/mnt/garage/meta";
+                data_dir = "/mnt/garage/data";
+                db_engine = "lmdb";
+                metadata_fsync = true;
+                metadata_auto_snapshot_interval = "6h";
+                replication_factor = 1;
+
+                rpc_bind_addr = "127.0.0.1:3901";
+                rpc_public_addr = "127.0.0.1:3901";
+
+                s3_api = {
+                  s3_region = "eu-central-1";
+                  api_bind_addr = "[::]:3900";
+                  root_domain = ".s3.${pubDomain}";
+                };
+
+                s3_web = {
+                  bind_addr = "[::]:3902";
+                  root_domain = ".s3.${pubDomain}";
+                };
+
+                admin = {
+                  api_bind_addr = "127.0.0.1:3903";
+                };
+              };
+            };
+
             # `slop build` on `palace` pushes into Harmonia's store
             slop-broker-cache = {
               enable = true;

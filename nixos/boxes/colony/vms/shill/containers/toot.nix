@@ -56,6 +56,11 @@ in
                     owner = "pds";
                     group = "pds";
                   };
+                  # Shared with `object`, which imports it into Garage
+                  "toot/pds-s3.env" = {
+                    owner = "pds";
+                    group = "pds";
+                  };
                 };
             };
 

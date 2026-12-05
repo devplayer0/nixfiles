@@ -5,7 +5,7 @@
     ./colony-psql.nix
     ./chatterbox.nix
     ./jackflix
-    ./object.nix
+    ./object
     ./toot.nix
     ./waffletail.nix
     ./qclk

@@ -13,6 +13,7 @@ rec {
       keepalived_script = 405;
       photoprism = 406;
       copyparty = 408;
+      garage = 409;
       slop-cannon = 1001;
     };
     gids = {
@@ -24,6 +25,7 @@ rec {
       photoprism = 406;
       adbusers = 407;
       copyparty = 408;
+      garage = 409;
       slop-cannon = 1001;
     };
   };
@@ -199,6 +201,13 @@ rec {
 
     qclk = {
       wgPort = 51821;
+    };
+
+    # Garage S3 access key IDs (public; secrets live in age files shared with `object`)
+    s3Keys = {
+      gitea = "GKcc388921cd7293ccb1e28ca2";
+      mastodon = "GKf25f29387a505e0f8224b0a6";
+      pds = "GK9b5396e7c9c1a57c52b4a974";
     };
 
     firewallForwards = aa: [

@@ -183,6 +183,8 @@ in
           "gitea/db.txt" = ownedByGit;
           "gitea/mail.txt" = ownedByGit;
           "gitea/minio.txt" = ownedByGit;
+          # Shared with `object`, which imports it into Garage
+          "gitea/s3.txt" = ownedByGit;
           # Shared with `middleman`, which registers it with Pocket ID
           "gitea/oidc-secret.txt" = ownedByGit;
         };
