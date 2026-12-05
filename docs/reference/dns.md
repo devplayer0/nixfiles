@@ -19,7 +19,8 @@ These zones are served by [`estuary`](../sites/colony/estuary.md); their source 
 <!-- dns-start -->
 | Name | Type | Value |
 |---|---|---|
-| `@` | `ALIAS` | `estuary-vm.ams1.int.nul.ie.` |
+| `@` | `A` | `94.142.240.44` |
+| `@` | `AAAA` | `2a02:898:0:20::329:1` |
 | `@` | `NS` | `ns.ams1.int.nul.ie.` |
 | `_acme-challenge` | `TXT (LUA)` | `generated at query time` |
 | `andrey-cust` | `A` | `94.142.242.254` |
@@ -75,7 +76,10 @@ These zones are served by [`estuary`](../sites/colony/estuary.md); their source 
 | `mail-vm` | `AAAA` | `2a0e:97c0:4d2:2000::1` |
 | `middleman-ctr` | `A` | `10.100.2.2` |
 | `middleman-ctr` | `AAAA` | `2a0e:97c0:4d2:12::2` |
-| `ns` | `ALIAS` | `estuary-vm.ams1.int.nul.ie.` |
+| `ns` | `A` | `145.11.157.241` |
+| `ns` | `AAAA` | `2a0e:97c0:4df::1` |
+| `ns2` | `A` | `94.142.240.44` |
+| `ns2` | `AAAA` | `2a02:898:0:20::329:1` |
 | `object-ctr` | `A` | `10.100.2.7` |
 | `object-ctr` | `AAAA` | `2a0e:97c0:4d2:12::7` |
 | `oci` | `CNAME` | `whale-vm.ams1.int.nul.ie.` |
@@ -215,6 +219,8 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `jim-core` | `A` | `192.168.64.10` |
 | `jim-lo` | `A` | `192.168.72.10` |
 | `jim-lo` | `AAAA` | `2a0e:97c0:4d0:2::1:1` |
+| `nix-meister` | `A` | `192.168.80.6` |
+| `nix-meister` | `AAAA` | `2a0e:97c0:4d0:3::6` |
 | `nixlight` | `A` | `192.168.72.46` |
 | `ns1` | `ALIAS` | `river.h.nul.ie.` |
 | `ns1.dyn` | `ALIAS` | `river.h.nul.ie.` |
@@ -297,6 +303,7 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `192.168.80.1` | `river-ut.h.nul.ie.` |
 | `192.168.80.2` | `stream-ut.h.nul.ie.` |
 | `192.168.80.5` | `slop-cannon.h.nul.ie.` |
+| `192.168.80.6` | `nix-meister.h.nul.ie.` |
 | `192.168.80.254` | `router-ut.h.nul.ie.` |
 <!-- dns-end -->
 
@@ -323,5 +330,6 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `2a0e:97c0:4d0:3::1` | `river-ut.h.nul.ie.` |
 | `2a0e:97c0:4d0:3::2` | `stream-ut.h.nul.ie.` |
 | `2a0e:97c0:4d0:3::5` | `slop-cannon.h.nul.ie.` |
+| `2a0e:97c0:4d0:3::6` | `nix-meister.h.nul.ie.` |
 | `2a0e:97c0:4d0:3::ffff` | `router-ut.h.nul.ie.` |
 <!-- dns-end -->

@@ -5,6 +5,70 @@
 > `nixos/modules/` — edit those, not this file. For what each module is *for*, see the
 > [shared-modules overview](../architecture.md#shared-modules).
 
+## `anubis` — [`nixos/modules/anubis.nix`](../../nixos/modules/anubis.nix)
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `my.anubis.baseBots` | list of (JSON value) | `[ { import = "(data)/bots/_deny-pathological.yaml"; } { import = "(data)/bots/aggressive-brazilian-scrapers.yaml"; } { import = "(data)/common/domain-fronting.yaml"; } { import = "(data)/meta/ai-block-aggressive.yaml"; } { import = "(data)/crawlers/xai.yaml"; } { import = "(data)/common/keep-internet-working.yaml"; } ]` | Bot rules prepended to every Anubis policy before per-vhost `extraBots` and the browser rule. Defaults to denying known pathological, AI and aggressive cloud scrapers, then allowing `keep-internet-working.yaml`. |
+| `my.anubis.difficulty` | signed integer | `4` | Default proof-of-work difficulty for Anubis-protected nginx virtual hosts. |
+| `my.anubis.extraBots` | list of (JSON value) | `[ ]` | Additional bot rules applied to every Anubis-protected nginx virtual host on this box. |
+| `my.anubis.extraSettings` | attribute set of (null or string or signed integer or boolean) | `{ }` | Extra `services.anubis.instances.<name>.settings` applied to every managed instance. |
+| `my.anubis.webmasterEmail` | null or string | `"dev@nul.ie"` | Contact email shown on Anubis error and rejection pages. |
+
+## `bgp` — [`nixos/modules/bgp`](../../nixos/modules/bgp)
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `my.bgp.allowLocalAs` | boolean | `false` | Whether to accept routes with our own AS in the path from external sessions (they're still rejected for our own prefixes). |
+| `my.bgp.asn` | unsigned integer, meaning >=0 | `211024` | Our AS number. |
+| `my.bgp.directInterfaces` | list of string | `[ ]` | Interfaces to import connected routes from. |
+| `my.bgp.enable` | boolean | `false` | Whether to run BIRD as a BGP router. |
+| `my.bgp.extraConfig` | strings concatenated with "\n" | `""` | Extra BIRD config. |
+| `my.bgp.kernel.ipv4.installBgp` | boolean | `false` | Whether to install BGP-learned routes into the kernel's routing table. |
+| `my.bgp.kernel.ipv4.sourceAddress` | null or string | `null` | Source address (`krt_prefsrc`) for BGP-learned routes. |
+| `my.bgp.kernel.ipv6.installBgp` | boolean | `false` | Whether to install BGP-learned routes into the kernel's routing table. |
+| `my.bgp.kernel.ipv6.sourceAddress` | null or string | `null` | Source address (`krt_prefsrc`) for BGP-learned routes. |
+| `my.bgp.package` | package | `<derivation bird-3.4.0>` | BIRD package to run. |
+| `my.bgp.peeringdb` | attribute set of (attribute set) | `{ "13335" = { as_set = "ARIN::AS13335:AS-CLOUDFLARE"; max_prefix = { ipv4 = 80000; ipv6 = 30000; }; name = "Cloudflare"; }; "212635" = { as_set = "RIPE::AS212635:AS-212635"; max_prefix = { ipv4 = 150; ipv6 = 750; }; name = "AS212635 Network"; }; "212855" = { as_set = "RIPE::AS212855:AS-LUJE"; max_prefix = { ipv4 = 10; ipv6 = 20; }; name = "LUJE.net"; }; "218511" = { as_set = "RIPE::AS218511:AS-CLUE-IX"; max_prefix = { ipv4 = 30000; ipv6 = 30000; }; name = "Clue-IX Route Server"; }; "32934" = { as_set = "RADB::AS-FACEBOOK"; max_prefix = { ipv4 = 100; ipv6 = 100; }; name = "Meta"; }; "34307" = { as_set = "AS-NL-IX-RS"; max_prefix = { ipv4 = 250000; ipv6 = 70000; }; name = "NL-ix Route Servers"; }; "47498" = { as_set = "AS-FOGIXP"; max_prefix = { ipv4 = 80000; ipv6 = 80000; }; name = "FogIXP Route Servers"; }; "56393" = { as_set = "AS-FRYS-IX-CONNECTED"; max_prefix = { ipv4 = 320000; ipv6 = 110000; }; name = "Frys-IX Route Servers"; }; "6939" = { as_set = "RADB::AS-HURRICANE RADB::AS-HURRICANEV6"; max_prefix = { ipv4 = 210000; ipv6 = 180000; }; name = "Hurricane Electric"; }; "714" = { as_set = "AS-APPLE"; max_prefix = { ipv4 = 10000; ipv6 = 1000; }; name = "Apple Inc."; }; }` | Network details from PeeringDB, by ASN, with `as_set` and `max_prefix.{ipv4,ipv6}` used as session defaults. |
+| `my.bgp.prefixes` | attribute set of (submodule) | `{ }` | Our own prefixes, by CIDR. They're never accepted from outside; ones with `announce` go out to external sessions, exactly as listed, when there's a route for them. |
+| `my.bgp.prefixes.<name>.announce` | boolean | `true` | Whether to announce this prefix to external sessions. |
+| `my.bgp.prefixes.<name>.announceTo` | null or (list of string) | `null` | Sessions to announce this prefix to, rather than every external session. |
+| `my.bgp.routerIdFrom` | string | `null` | Interface whose address is used as the router ID. |
+| `my.bgp.rpki.validators` | attribute set of (submodule) | `{ }` | RTR servers for route origin validation. When any are set, routes that fail validation are rejected on import. |
+| `my.bgp.rpki.validators.<name>.address` | string | `null` | Validator's RTR address. |
+| `my.bgp.rpki.validators.<name>.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `3323` | Validator's RTR port. |
+| `my.bgp.sessions` | attribute set of (submodule) | `{ }` | BGP sessions, by BIRD protocol name. |
+| `my.bgp.sessions.<name>.asSet` | null or string | `the network's value in `my.bgp.peeringdb`, for peers and route servers` | The neighbor's IRR AS-set, possibly prefixed with its registry (e.g. `RIPE::AS-FOO`). For peers and route servers, defaults to the network's PeeringDB value. |
+| `my.bgp.sessions.<name>.asn` | unsigned integer, meaning >=0 | `null` | Neighbor's AS number. |
+| `my.bgp.sessions.<name>.enable` | boolean | `true` | Whether to enable this session. |
+| `my.bgp.sessions.<name>.extraConfig` | strings concatenated with "\n" | `""` | Extra BIRD config for the protocol. |
+| `my.bgp.sessions.<name>.families` | list of (one of "ipv4", "ipv6") | `the neighbor address's family` | Address families the session carries. |
+| `my.bgp.sessions.<name>.irr` | one of "enforce", "tag", "off" | ``enforce` for peers with an `asSet`, otherwise `off`` | How to use the prefix list built from the neighbor's `asSet`: reject routes outside it, tag them with `(asn, 3, 1)` and accept them, or ignore it. |
+| `my.bgp.sessions.<name>.ixp` | null or string | `null` | IXP the session runs over, if any. |
+| `my.bgp.sessions.<name>.label` | string | `"‹name›"` | Who the session is with, e.g. `LUJE.net`. The BIRD description adds the IXP and, for a single-family session, the address family. |
+| `my.bgp.sessions.<name>.limitAction` | null or one of "warn", "block", "restart", "disable" | `null` | What to do when the session goes over `maxPrefix`, overriding the role's default. |
+| `my.bgp.sessions.<name>.localAddress` | null or string | `null` | Local address for the session. |
+| `my.bgp.sessions.<name>.localRole` | null or one of "provider", "rs_server", "rs_client", "customer", "peer" | `null` | BGP role (RFC 9234) we take on this session. |
+| `my.bgp.sessions.<name>.maxPrefix.ipv4` | null or (positive integer, meaning >0) | `the network's value in `my.bgp.peeringdb`, for peers and route servers` | Maximum number of ipv4 routes to accept. For peers and route servers, defaults to the network's PeeringDB value plus a fifth; upstreams get the role's full-table limit. |
+| `my.bgp.sessions.<name>.maxPrefix.ipv6` | null or (positive integer, meaning >0) | `the network's value in `my.bgp.peeringdb`, for peers and route servers` | Maximum number of ipv6 routes to accept. For peers and route servers, defaults to the network's PeeringDB value plus a fifth; upstreams get the role's full-table limit. |
+| `my.bgp.sessions.<name>.multihop` | null or boolean or (positive integer, meaning >0) | `null` | `true` for a multihop session with the default TTL, a number to set the TTL, or `null` for a directly connected neighbor. |
+| `my.bgp.sessions.<name>.neighbor` | string | `null` | Neighbor's address. |
+| `my.bgp.sessions.<name>.neighborSpace` | list of string | `[ ]` | The neighbor's own address space (CIDRs). Routes within it are accepted at any prefix length and with private ASNs in the path, for a network's internal routes to its members. Bogon, own-prefix and RPKI checks still apply. |
+| `my.bgp.sessions.<name>.network` | string | `the `label` without a trailing number, or `<ixp> route servers`` | Name of the neighbor's network, for our routing policy in the RIPE Database. |
+| `my.bgp.sessions.<name>.passwordFile` | null or absolute path | `null` | File holding the MD5 password as a quoted BIRD string (e.g. `"secret"`). |
+| `my.bgp.sessions.<name>.preference` | null or (unsigned integer, meaning >=0) | `null` | Local preference, overriding the role's default. |
+| `my.bgp.sessions.<name>.publicAsn` | null or (unsigned integer, meaning >=0) | `null` | The neighbor's public ASN, for registry objects, when the session uses a private one. |
+| `my.bgp.sessions.<name>.role` | one of "collector", "peer", "routeServer", "upstream" | `"peer"` | What the session is for. Sets the default import and export policy and local preference. |
+| `my.bgp.sessions.<name>.sourceAddress` | null or string | `null` | Source address for the session's TCP connection. |
+| `my.bgp.sessions.<name>.stripAsns` | list of (unsigned integer, meaning >=0) | `[ ]` | ASNs to remove from paths learned on this session before they're checked, for a neighbor that puts private ASNs of its own into every path. |
+| `my.bgp.sessions.<name>.ttlSecurity` | boolean | `false` | Whether to use GTSM (RFC 5082). |
+| `my.bgp.site` | null or (unsigned integer, meaning >=0) | `null` | Site number (from `lib.my.c.as211024.bgpSites`) for the `(asn, 2, site)` community marking prefixes originated here. When set, only prefixes carrying an origin community are announced externally. |
+| `my.bgp.statics` | attribute set of (submodule) | `{ }` | Static routes, by CIDR. |
+| `my.bgp.statics.<name>.gateway` | null or string | `null` | Next hop to route the prefix via. |
+| `my.bgp.statics.<name>.install` | boolean | `false` | Whether to install the route into the kernel's routing table. |
+| `my.bgp.statics.<name>.interface` | null or string | `null` | Interface to route the prefix through. |
+| `my.bgp.statics.<name>.unreachable` | boolean | `false` | Whether the route is unreachable, so traffic to addresses without a more specific route is dropped. |
+
 ## `borgthin` — [`nixos/modules/borgthin.nix`](../../nixos/modules/borgthin.nix)
 
 | Option | Type | Default | Description |
@@ -95,7 +159,7 @@
 | `my.deploy.node.sudo` | null or string | `null` | Command to elevate privileges with (used if the deployment user != profile user). |
 | `my.deploy.node.tempPath` | null or string | `null` | Path that deploy-rs will use for temporary files. |
 | `my.deploy.node.user` | null or string | `null` | Username deploy-rs will deploy with. |
-| `my.deploy.sshHostnames` | list of string | `[ ]` | Addresses for ssh-machine in order of preference. Defaults to the deploy-rs hostname. |
+| `my.deploy.sshHostnames` | list of string | `[ ]` | Addresses for ssh-machine and slop-broker in order of preference, also on the deploy-rs node as `sshHostnames`. Defaults to the deploy-rs hostname. |
 
 ## `dynamic-motd` — [`nixos/modules/dynamic-motd.nix`](../../nixos/modules/dynamic-motd.nix)
 
@@ -154,21 +218,11 @@
 | `my.netboot.server.instances` | list of string | `[ ]` | Systems to hold boot files for. |
 | `my.netboot.server.ip` | string | `null` | IP clients should connect to via TFTP. |
 
-## `nginx-sso` — [`nixos/modules/nginx-sso.nix`](../../nixos/modules/nginx-sso.nix)
+## `network` — [`nixos/modules/network.nix`](../../nixos/modules/network.nix)
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `my.nginx-sso.configuration` | attribute set of unspecified value | `{ }` | nginx-sso configuration. |
-| `my.nginx-sso.enable` | boolean | `false` | Whether to enable custom nginx-sso. |
-| `my.nginx-sso.extraConfigFile` | null or string | `null` | Path to configuration (e.g. for secrets). |
-| `my.nginx-sso.includes.baseURL` | string | `null` | Base URL for redirects. |
-| `my.nginx-sso.includes.endpoint` | string | `"http://localhost:8082"` | Upstream for proxied auth requests. |
-| `my.nginx-sso.includes.instances` | attribute set of (submodule) | `{ }` | nginx includes instances. |
-| `my.nginx-sso.includes.instances.<name>.auth.path` | string | `"/sso-auth"` | HTTP path for SSO auth. |
-| `my.nginx-sso.includes.instances.<name>.auth.redirect` | string | `"$scheme://$http_host$request_uri"` | URL to redirect to upon successful login. |
-| `my.nginx-sso.includes.instances.<name>.logout.path` | string | `"/sso-logout"` | HTTP path for SSO logout. |
-| `my.nginx-sso.includes.instances.<name>.logout.redirect` | string | `"$scheme://$http_host/"` | URL to redirect to upon successful logout. |
-| `my.nginx-sso.package` | package | `<derivation nginx-sso-0.27.9>` | nginx-sso package to use. |
+| `my.network.bbr` | boolean | `false` | Whether to use BBR congestion control for TCP connections this box sends. Unlike the default (CUBIC), BBR doesn't treat packet loss as congestion, so it keeps throughput up on lossy paths. It has no effect on traffic the box forwards. |
 
 ## `nvme` — [`nixos/modules/nvme`](../../nixos/modules/nvme)
 
@@ -197,7 +251,7 @@
 | `my.pdns.auth.bind.zones` | attribute set of (submodule) | `{ }` | BIND-style zones definitions. |
 | `my.pdns.auth.bind.zones.<name>.also-notify` | list of string | `[ ]` | List of additional address to send DNS NOTIFY messages to. |
 | `my.pdns.auth.bind.zones.<name>.masters` | list of string | `[ ]` | List of masters to retrieve data from (as slave). |
-| `my.pdns.auth.bind.zones.<name>.path` | absolute path | `null` | Path to zone file. |
+| `my.pdns.auth.bind.zones.<name>.path` | null or absolute path | `null` | Path to zone file (none for a slave zone, which is transferred). |
 | `my.pdns.auth.bind.zones.<name>.template` | boolean | `true` | Whether to run the zone contents through a template for post-processing. |
 | `my.pdns.auth.bind.zones.<name>.text` | null or strings concatenated with "\n" | `null` | Inline content of the zone file. |
 | `my.pdns.auth.bind.zones.<name>.type` | one of "master", "slave", "native" | `"native"` | Zone type. |
@@ -206,6 +260,26 @@
 | `my.pdns.auth.settings` | attribute set of (null or signed integer or string or boolean or absolute path or list of (signed integer or string or boolean or absolute path)) | `{ }` | Authoritative server settings. |
 | `my.pdns.recursor.enable` | boolean | `false` | Whether to enable PowerDNS recursive nameserver. |
 | `my.pdns.recursor.extraSettingsFile` | null or string | `null` | Path to extra settings (e.g. for secrets). |
+
+## `pocket-id` — [`nixos/modules/pocket-id`](../../nixos/modules/pocket-id)
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `my.pocket-id.apiKeyFile` | absolute path | `null` | File holding Pocket ID's static API key (at least 16 characters). |
+| `my.pocket-id.clients` | attribute set of (submodule) | `{ }` | OIDC clients, by client ID. |
+| `my.pocket-id.clients.<name>.allowedGroups` | list of string | `[ ]` | Pocket ID groups (by name) whose members may sign in; any user may when empty. |
+| `my.pocket-id.clients.<name>.callbackURLs` | list of string | `[ ]` | Allowed redirect URLs after sign-in. |
+| `my.pocket-id.clients.<name>.extraSettings` | attribute set of unspecified value | `{ }` | Extra fields of Pocket ID's client API object (e.g. `skipConsent`). |
+| `my.pocket-id.clients.<name>.launchURL` | null or string | `null` | URL that Pocket ID's app list links to. |
+| `my.pocket-id.clients.<name>.logoutCallbackURLs` | list of string | `[ ]` | Allowed redirect URLs after sign-out. |
+| `my.pocket-id.clients.<name>.name` | string | `"‹name›"` | Name shown to users when they sign in. |
+| `my.pocket-id.clients.<name>.pkce` | boolean | `false` | Whether to require PKCE. |
+| `my.pocket-id.clients.<name>.public` | boolean | `false` | Whether this is a public client (no secret). |
+| `my.pocket-id.clients.<name>.secret.file` | null or absolute path | `null` | File holding the client secret. |
+| `my.pocket-id.clients.<name>.secret.key` | null or string | `null` | Read the secret from this key of an env file instead of the whole file. |
+| `my.pocket-id.enable` | boolean | `false` | Whether to manage Pocket ID groups and OIDC clients declaratively. |
+| `my.pocket-id.groups` | attribute set of (submodule) | `{ }` | User groups to create; membership is managed in Pocket ID. |
+| `my.pocket-id.groups.<name>.friendlyName` | string | `"‹name›"` | Name shown in Pocket ID's UI. |
 
 ## `secrets` — [`nixos/modules/secrets.nix`](../../nixos/modules/secrets.nix)
 
@@ -287,11 +361,11 @@
 | `my.vms.instances.<name>.networks.<name>.model` | string | `"virtio-net"` | Device type for network interface. |
 | `my.vms.instances.<name>.networks.<name>.tapFD` | null or (unsigned integer, meaning >=0) | `null` | FD to use to pass existing TAP device. |
 | `my.vms.instances.<name>.networks.<name>.waitOnline` | boolean or string | `true` | Whether to wait for networkd to consider the bridge / existing TAP device online. Pass a string to set the OPERSTATE will wait for. |
-| `my.vms.instances.<name>.qemuBin` | absolute path | `"/nix/store/ziacjpynpg4536dll8ja4qs1la0fvn7l-qemu-host-cpu-only-11.1.2/bin/qemu-kvm"` | Path to QEMU executable. |
+| `my.vms.instances.<name>.qemuBin` | absolute path | `"/nix/store/ngz8f1f05cirvcpxyk3ygv5mk84c5csi-qemu-host-cpu-only-11.1.2/bin/qemu-kvm"` | Path to QEMU executable. |
 | `my.vms.instances.<name>.qemuFlags` | list of string | `[ ]` | Additional flags to pass to QEMU. |
 | `my.vms.instances.<name>.smp.cpus` | unsigned integer, meaning >=0 | `1` | Number of CPU cores. |
 | `my.vms.instances.<name>.smp.threads` | unsigned integer, meaning >=0 | `1` | Number of threads per core. |
 | `my.vms.instances.<name>.spice.enable` | boolean | `true` | Whether to enable SPICE. |
 | `my.vms.instances.<name>.uuid` | string | `null` | QEMU machine UUID. |
 | `my.vms.instances.<name>.vga` | string | `"virtio"` | VGA card type. |
-| `my.vms.ovmfPackage` | package | `<derivation OVMF-202608>` | OVMF package. |
+| `my.vms.ovmfPackage` | package | `<derivation OVMF-202611>` | OVMF package. |

@@ -83,7 +83,7 @@ edit prose there, never the other generated cells.
 
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
-| [`estuary`](sites/colony/estuary.md) | `10.100.50.1/24` | `2a0e:97c0:4df::1/64` | — |  |
+| [`estuary`](sites/colony/estuary.md) | `10.100.50.1/24` | `2a0e:97c0:4df::1/64` | ams1.as211024.net |  |
 
 #### `base`
 
@@ -102,6 +102,12 @@ edit prose there, never the other generated cells.
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
 | [`whale2`](sites/colony/whale2.md) | `10.100.3.1/24` | `2a0e:97c0:4d2:13::1/64` | ams1.int.nul.ie |  |
+
+#### `public`
+
+| Box | IPv4 | IPv6 | Domain | Notes |
+|---|---|---|---|---|
+| [`estuary`](sites/colony/estuary.md) | `145.11.157.241/32` | — | ams1.as211024.net |  |
 
 #### `qclk`
 
@@ -135,20 +141,11 @@ edit prose there, never the other generated cells.
 
 <!-- assignments: home -->
 <!-- assignments-start -->
-#### `as211024`
-
-| Box | IPv4 | IPv6 | Domain | Notes |
-|---|---|---|---|---|
-| [`river`](sites/home/river.md) | `10.100.50.2/24` | `2a0e:97c0:4df:0:1::1/64 gw 2a0e:97c0:4df:0:2::1` | — |  |
-| [`stream`](sites/home/stream.md) | `10.100.50.3/24` | `2a0e:97c0:4df:0:1::2/64 gw 2a0e:97c0:4df:0:2::1` | — |  |
-
 #### `core`
 
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
 | [`palace`](sites/home/palace.md) | `192.168.64.20/24` | — | h.nul.ie |  |
-| [`river`](sites/home/river.md) | `192.168.64.1/24` | — | h.nul.ie |  |
-| [`stream`](sites/home/stream.md) | `192.168.64.2/24` | — | h.nul.ie |  |
 | [`unifi`](sites/home/sfh/containers/unifi.md) | `192.168.64.21/24` | — | h.nul.ie |  |
 
 #### `hi`
@@ -160,10 +157,8 @@ edit prose there, never the other generated cells.
 | [`hass`](sites/home/sfh/containers/hass.md) | `192.168.68.103/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::5:3/64` | h.nul.ie |  |
 | [`palace`](sites/home/palace.md) | `192.168.68.22/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::2:1/64` | h.nul.ie |  |
 | [`portcullis`](sites/colony/portcullis.md) | `192.168.68.41/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::6:1/64` | h.nul.ie |  |
-| [`river`](sites/home/river.md) | `192.168.68.1/22` | `2a0e:97c0:4d0:1::1/64` | h.nul.ie |  |
 | `router-hi` | `192.168.71.254/22 gw 192.168.68.1` | `2a0e:97c0:4d0:1::ffff/64` | h.nul.ie | Floating VIP shared by [`river`](sites/home/river.md) and [`stream`](sites/home/stream.md) |
 | [`sfh`](sites/home/sfh/README.md) | `192.168.68.81/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::4:2/64` | h.nul.ie |  |
-| [`stream`](sites/home/stream.md) | `192.168.68.2/22` | `2a0e:97c0:4d0:1::2/64` | h.nul.ie |  |
 | [`unifi`](sites/home/sfh/containers/unifi.md) | `192.168.68.100/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::5:1/64` | h.nul.ie |  |
 
 #### `lo`
@@ -171,72 +166,32 @@ edit prose there, never the other generated cells.
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
 | [`hass`](sites/home/sfh/containers/hass.md) | `192.168.72.103/21` | `2a0e:97c0:4d0:2::5:3/64` | h.nul.ie |  |
-| [`river`](sites/home/river.md) | `192.168.72.1/21` | `2a0e:97c0:4d0:2::1/64` | h.nul.ie |  |
 | `router-lo` | `192.168.79.254/21 gw 192.168.72.1` | `2a0e:97c0:4d0:2::ffff/64` | h.nul.ie | Floating VIP shared by [`river`](sites/home/river.md) and [`stream`](sites/home/stream.md) |
-| [`stream`](sites/home/stream.md) | `192.168.72.2/21` | `2a0e:97c0:4d0:2::2/64` | h.nul.ie |  |
-
-#### `rdma`
-
-| Box | IPv4 | IPv6 | Domain | Notes |
-|---|---|---|---|---|
-| [`river`](sites/home/river.md) | `192.168.68.3/32` | — | h.nul.ie |  |
 
 #### `untrusted`
 
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
-| [`river`](sites/home/river.md) | `192.168.80.1/24` | `2a0e:97c0:4d0:3::1/64` | h.nul.ie |  |
+| [`nix-meister`](sites/home/nix-meister.md) | `192.168.80.6/24 gw 192.168.80.254` | `2a0e:97c0:4d0:3::6/64` | h.nul.ie |  |
 | `router-ut` | `192.168.80.254/24 gw 192.168.80.1` | `2a0e:97c0:4d0:3::ffff/64` | h.nul.ie | Floating VIP shared by [`river`](sites/home/river.md) and [`stream`](sites/home/stream.md) |
 | [`slop-cannon`](sites/home/slop-cannon.md) | `192.168.80.5/24 gw 192.168.80.254` | `2a0e:97c0:4d0:3::5/64` | h.nul.ie |  |
-| [`stream`](sites/home/stream.md) | `192.168.80.2/24` | `2a0e:97c0:4d0:3::2/64` | h.nul.ie |  |
 <!-- assignments-end -->
 
 ### remote
 
 <!-- assignments: remote -->
 <!-- assignments-start -->
-#### `internal`
-
-| Box | IPv4 | IPv6 | Domain | Notes |
-|---|---|---|---|---|
-| [`kelder-acquisition`](remote/kelder/containers/kelder-acquisition.md) | `172.16.64.2/24 gw 172.16.64.1` | — | hentai.engineer |  |
-| [`kelder-spoder`](remote/kelder/containers/kelder-spoder.md) | `172.16.64.3/24 gw 172.16.64.1` | — | hentai.engineer |  |
-
 #### `allhost`
 
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
 | [`britnet`](remote/britnet.md) | `77.74.199.67/24 gw 77.74.199.1` | `2a12:ab46:5344:99::a/64 gw 2a12:ab46:5344::1` | bhx1.int.nul.ie |  |
 
-#### `as211024`
-
-| Box | IPv4 | IPv6 | Domain | Notes |
-|---|---|---|---|---|
-| [`britway`](remote/britway.md) | `10.100.50.5/24` | `2a0e:97c0:4df:0:2::1/64` | — |  |
-
-#### `ctrs`
-
-| Box | IPv4 | IPv6 | Domain | Notes |
-|---|---|---|---|---|
-| [`kelder`](remote/kelder/README.md) | `172.16.64.1/24` | — | hentai.engineer |  |
-
-#### `estuary`
-
-| Box | IPv4 | IPv6 | Domain | Notes |
-|---|---|---|---|---|
-| [`kelder`](remote/kelder/README.md) | `94.142.242.254/32` | — | — |  |
-
 #### `vpn`
 
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
 | [`britnet`](remote/britnet.md) | `10.200.0.1/24` | `fdfb:5ebf:6e84::1/64` | — |  |
-
-#### `vultr`
-
-| Box | IPv4 | IPv6 | Domain | Notes |
-|---|---|---|---|---|
-| [`britway`](remote/britway.md) | `45.76.141.188/23 gw 45.76.140.1` | `2001:19f0:7402:128b::1/64` | lon1.int.nul.ie |  |
 <!-- assignments-end -->
 
 ## Domains
