@@ -130,6 +130,8 @@ in
         secondary-do-renotify = true;
         resolver = "127.0.0.1";
         expand-alias = true;
+        # Secondaries (HE) don't know `ALIAS`, so transfer the addresses it resolves to instead
+        outgoing-axfr-expand-alias = true;
         local-address = [
           "0.0.0.0:5353" "[::]:5353"
         ];
@@ -268,6 +270,24 @@ in
             }}
           '';
         };
+        "_acme-challenge.${netDomain}" = {
+          type = "master";
+          text = ''
+            $TTL 60
+            @ IN SOA ns.${config.networking.domain}. dev.nul.ie. (
+                @@SERIAL@@ ; serial
+                3h ; refresh
+                1h ; retry
+                1w ; expire
+                1h ; minimum
+              )
+
+            @ IN NS ns.${config.networking.domain}.
+            @ IN NS ns2.${config.networking.domain}.
+
+            @ IN LUA TXT @@FILE@@
+          '';
+        };
         "${netDomain}" = {
           type = "master";
           text = ''
@@ -289,7 +309,9 @@ in
               "aAADoSq9xXfrlZjll2O7IRdAGQ9gnJPzljgcVTkwUKoBMO7pG4KXANyqDzhDufjU4bF9XOxnu3938NM+Tt+fs8Bwoc7HMGPQLK+Ay2Wi1azuAOOKyOpd/ckxhXq2xGPnTW11gCsiXguLopg1b7/4kQXWNux6kFwIDAQAB" )
 
             @ IN ALIAS http.${config.networking.domain}.
-            _acme-challenge IN LUA TXT @@FILE@@
+            ; Only `estuary` can serve the `LUA` record for DNS-01, so it gets a zone of its own
+            _acme-challenge IN NS ns.${config.networking.domain}.
+            _acme-challenge IN NS ns2.${config.networking.domain}.
 
             ${foreignRecords}
 

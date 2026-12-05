@@ -95,10 +95,13 @@ HE is secondary for all but the private `100.10.in-addr.arpa`.
 
 - Zone contents are largely generated from `allAssignments`
   (`lib.my.dns.fwdRecords` / `ptrRecords` / `ptr6Records`); `ALIAS` records
-  (with `expand-alias`) point the zone apex at estuary itself.
+  (with `expand-alias`) point the zone apex at estuary itself. Zone transfers carry the
+  addresses they resolve to (`outgoing-axfr-expand-alias`), as HE doesn't know `ALIAS`.
 - AXFR is allowed to HE.net's secondary and the trusted internal/site-egress sources used by the
   generated DNS reference.
-- `_acme-challenge` is a LUA `TXT` record answered from a file (DNS-01 issuance).
+- `_acme-challenge` is a LUA `TXT` record answered from a file (DNS-01 issuance). HE can't
+  serve `LUA`, so zones it also serves delegate `_acme-challenge` to a child zone only `estuary`
+  serves (`_acme-challenge.as211024.net`).
 - Reached publicly via the NAT redirect of port 53 → 5353; the `base` side also
   accepts DNS directly.
 

@@ -26,8 +26,9 @@ also waits for `colony-psql` through `systemdAwaitPostgres`, avoiding an early-b
 `middleman` issues certificates for its own vhosts; it is not a shared CA for other boxes.
 
 - `ams1.int.nul.ie` and `as211024.net`, each with its wildcard, use a lego `exec` challenge that
-  SSHes to `pdns-file-records@estuary-vm`, which serves both zones. `ams1.int.nul.ie` is the
-  default `useACMEHost` certificate internally.
+  SSHes to `pdns-file-records@estuary-vm`, which serves both zones (`as211024.net`'s challenge
+  record is in its own child zone). `ams1.int.nul.ie` is the default `useACMEHost` certificate
+  internally.
 - `nul.ie`, `*.nul.ie`, `*.s3.nul.ie` and `*.slop.nul.ie` (for `slop-broker` previews) use
   Cloudflare DNS. A `postRun` hook copies renewed material to the `mail` VM and runs
   `mailcow-ssl-reload` there.

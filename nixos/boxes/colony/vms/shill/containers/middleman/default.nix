@@ -117,8 +117,8 @@ in
               certs =
               let
                 # A certificate for a zone `estuary` serves, and its wildcard, by DNS-01 through its
-                # file records
-                estuaryDNS01 = zone: {
+                # file records in `recordZone` (the zone itself, or a child zone for the challenge)
+                estuaryDNS01 = zone: { recordZone ? zone }: {
                   extraDomainNames = [ "*.${zone}" ];
                   dnsProvider = "exec";
                   environmentFile =
@@ -137,7 +137,7 @@ in
                       exec ${pkgs.openssh}/bin/ssh \
                         -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no \
                         -i ${config.age.secrets."pdns-file-records.key".path} \
-                        pdns-file-records@estuary-vm "${zone}" "$cmd" "$2" "$3"
+                        pdns-file-records@estuary-vm "${recordZone}" "$cmd" "$2" "$3"
                     '';
                   in
                   pkgs.writeText "lego-exec-vars.conf" ''
@@ -148,8 +148,10 @@ in
                 };
               in
               {
-                "${config.networking.domain}" = estuaryDNS01 config.networking.domain;
-                "${lib.my.c.as211024.domain}" = estuaryDNS01 lib.my.c.as211024.domain;
+                "${config.networking.domain}" = estuaryDNS01 config.networking.domain { };
+                "${lib.my.c.as211024.domain}" = estuaryDNS01 lib.my.c.as211024.domain {
+                  recordZone = "_acme-challenge.${lib.my.c.as211024.domain}";
+                };
                 "${pubDomain}" = {
                   extraDomainNames = [
                     "*.${pubDomain}"
