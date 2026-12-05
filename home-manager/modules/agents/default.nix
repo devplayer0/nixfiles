@@ -32,6 +32,7 @@ in
         enable = true;
         package = agentPkgs.codex;
         mutableSettings = true;
+        settings.approvals_reviewer = "auto_review";
         settings.sandbox_workspace_write.network_access = true;
         settings.tui = {
           status_line = [

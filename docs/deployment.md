@@ -98,9 +98,10 @@ both agents can be downloaded prebuilt. Keep the input's tested nixpkgs pin to p
 They also include the [nix-community cache](https://nix-community.org/cache/), which builds
 unfree packages that `cache.nixos.org` doesn't, such as the MongoDB used by UniFi.
 
-`programs.codex.mutableSettings` merges the declared status-line settings into the writable
-`~/.codex/config.toml` during activation. Declared values take precedence on each switch;
-other settings, including model selection, providers and project trust, remain imperative.
+`programs.codex.mutableSettings` merges the declared Codex settings into the writable
+`~/.codex/config.toml` during activation. `approvals_reviewer = "auto_review"` selects
+**Approve for me** for eligible approval requests. Declared values take precedence on each switch.
+Model selection, providers and project trust are managed in `config.toml`.
 
 ## Devshell commands
 
