@@ -313,8 +313,10 @@ GitHub/Gitea Actions workflows live in [`.gitea/workflows/`](../.gitea/workflows
 
 On pushes to `master`, this installs Determinate Nix on the runner (via
 `DeterminateSystems/determinate-nix-action`, configured with the same performance settings and
-Harmonia substituter as the boxes). A newer push cancels a run still in progress. CI normally
-runs `nix flake check --no-build` first and keeps import from derivation disabled. It then runs
+binary caches as the boxes). The runner needs its own cache settings because the bulk build
+passes derivation paths to Nix, which bypasses the flake's `nixConfig`. A newer push cancels a run
+still in progress. CI normally runs `nix flake check --no-build` first and keeps import from
+derivation disabled. It then runs
 [`ci/build-and-cache.py`](../ci/build-and-cache.py), which builds every attribute of
 `.#ci.x86_64-linux`: systems as `system-<name>`, homes as `home-<name>` (with `@` changed to
 `-at-`), packages as `package-<name>`, and the development `shell`.
