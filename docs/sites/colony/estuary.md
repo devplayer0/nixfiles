@@ -165,8 +165,8 @@ home routers' `as211024` VIP.
   - ICMP errors (traceroute hops) come from the interface the packet arrived on
     (`icmp_errors_use_inbound_ifaddr`), as carriers do: ColoClue's network, an IXP LAN or the
     mesh. IPv6 has no such setting, so they come from the address chosen for the reply.
-- **IRR:** direct peers only tag routes outside their IRR prefix list (`211024:3:1`) for now,
-  so we can see what enforcing would drop.
+- **IRR:** routes from direct peers outside their IRR prefix list are rejected. Those were
+  under 1% of HE's and Cloudflare's routes, all also learned from ColoClue.
 
 Currently disabled (`enable = false`): efero transit over FogIXP ("not working so
 well lately") and the NL-ix Cloudflare sessions.

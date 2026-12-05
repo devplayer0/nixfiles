@@ -2,10 +2,7 @@
 let
   inherit (lib.my.c.colony.prefixes) vip1 vip2 vip3;
   inherit (lib.my.c.as211024.aggregates) v4 v6;
-  inherit (lib.my.bgp) upstream routeServer;
-
-  # TODO: Enforce IRR once the tagged routes (211024:3:1) look right
-  peer = asn: label: neighbor: lib.my.bgp.peer asn label neighbor // { irr = "tag"; };
+  inherit (lib.my.bgp) upstream routeServer peer;
 
   coloclue4 = [ "upstream4_coloclue_dc6_1" "upstream4_coloclue_dc6_2" ];
   # ColoClue's routes to its members (long prefixes, members' private ASNs), within its registered
