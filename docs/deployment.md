@@ -353,7 +353,13 @@ use `https://nix-cache.nul.ie` through `lib.my.c.nix.cache`.
 ### `installer.yaml`
 
 Pushing the `installer` tag (refreshed by `update-installer`) builds `my.buildAs.iso` and
-`my.buildAs.netbootArchive`, then attaches both to a release.
+`my.buildAs.netbootArchive`, then attaches both to the `installer` release with a `.sha256`
+checksum file. Asset names carry the 7-character commit, which `netboot-update` uses to find the
+newest netboot archive.
+
+- Once the new assets are on the release, the workflow deletes every other asset, so the release
+  only holds the newest build.
+- A newer tag push cancels a build still in progress.
 
 ### llm-agents updates
 

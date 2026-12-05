@@ -4,6 +4,12 @@ on:
   push:
     tags: [installer]
 
+# A newer tag push supersedes a build in progress; this also keeps the asset
+# cleanup from racing another run's upload
+concurrency:
+  group: installer
+  cancel-in-progress: true
+
 jobs:
   installer:
     name: Build installer
@@ -29,7 +35,8 @@ jobs:
       - name: Set up vars
         id: setup
         run: |
-          echo "short_rev=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          # `netboot-update` looks assets up by the tag's commit cut to 7 characters
+          echo "short_rev=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
       - name: Build installer ISO
         run: |
           nix build .#nixfiles.config.nixos.systems.installer.configuration.config.my.buildAs.iso
@@ -40,12 +47,52 @@ jobs:
           nix build .#nixfiles.config.nixos.systems.installer.configuration.config.my.buildAs.netbootArchive
           ln -s "$(readlink result)" \
             jackos-installer-netboot-${{ steps.setup.outputs.short_rev }}.tar.zst
+      - name: Write checksums
+        run: |
+          sha256sum --tag \
+            jackos-installer-${{ steps.setup.outputs.short_rev }}.iso \
+            jackos-installer-netboot-${{ steps.setup.outputs.short_rev }}.tar.zst \
+            > jackos-installer-${{ steps.setup.outputs.short_rev }}.sha256
 
       - name: Create release
-        uses: https://gitea.com/actions/gitea-release-action@main
+        # v1.3.7; the step gets the release token, so pin a reviewed commit
+        uses: https://gitea.com/actions/gitea-release-action@5a83c90484ef4355121df5eb60558c8ce66e81ac
         with:
           name: Latest installer
+          body: 'Built from ${{ github.sha }}.'
           token: '${{ secrets.RELEASE_TOKEN }}'
           files: |
             jackos-installer-${{ steps.setup.outputs.short_rev }}.iso
             jackos-installer-netboot-${{ steps.setup.outputs.short_rev }}.tar.zst
+            jackos-installer-${{ steps.setup.outputs.short_rev }}.sha256
+
+      # The release action only replaces assets with the same names, so earlier
+      # builds would otherwise accumulate
+      - name: Remove older assets
+        env:
+          API: '${{ github.server_url }}/api/v1/repos/${{ github.repository }}'
+          TOKEN: '${{ secrets.RELEASE_TOKEN }}'
+          SHORT_REV: '${{ steps.setup.outputs.short_rev }}'
+        run: |
+          set -o pipefail
+          release="$(curl -fsS -H "Authorization: token $TOKEN" "$API/releases/tags/installer")"
+          release_id="$(jq -r .id <<< "$release")"
+
+          keep="$(jq -n --arg r "$SHORT_REV" '[
+            "jackos-installer-\($r).iso",
+            "jackos-installer-netboot-\($r).tar.zst",
+            "jackos-installer-\($r).sha256"
+          ]')"
+          missing="$(jq -r --argjson keep "$keep" '$keep - [.assets[].name] | .[]' <<< "$release")"
+          if [ -n "$missing" ]; then
+            echo "::error::Release is missing new assets: $missing"
+            exit 1
+          fi
+
+          jq -r --argjson keep "$keep" \
+            '.assets[] | select(.name | IN($keep[]) | not) | "\(.id) \(.name)"' \
+            <<< "$release" \
+          | while read -r id name; do
+            echo "Deleting $name"
+            curl -fsS -X DELETE -H "Authorization: token $TOKEN" "$API/releases/$release_id/assets/$id"
+          done
