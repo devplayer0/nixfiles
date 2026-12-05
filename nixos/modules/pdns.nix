@@ -1,7 +1,7 @@
 { lib, pkgs, config, ... }:
 let
   inherit (builtins) isList;
-  inherit (lib) mkMerge mkIf mkDefault mapAttrsToList concatMapStringsSep concatStringsSep getExe filterAttrs;
+  inherit (lib) mkMerge mkIf mkDefault mapAttrsToList concatMapStrings concatMapStringsSep concatStringsSep getExe filterAttrs;
   inherit (lib.my) mkBoolOpt' mkOpt';
 
   # Yoinked from nixos/modules/services/networking/pdns-recursor.nix
@@ -19,7 +19,8 @@ let
     else "";
   settingsToLines = s: (concatStringsSep "\n" (mapAttrsToList (k: v: "${k}=${serialize v}") s)) + "\n";
 
-  bindList = l: "{ ${concatStringsSep "; " l} }";
+  # Each entry needs its own terminating `;`, as in `{ a; b; }`
+  bindList = l: "{ ${concatMapStrings (e: "${e}; ") l}}";
   bindAlsoNotify = with lib.types; mkOpt' (listOf str) [ ] "List of additional address to send DNS NOTIFY messages to.";
   bindZoneOpts = with lib.types; { name, config, ... }: {
     options = {
