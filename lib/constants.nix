@@ -483,7 +483,7 @@ rec {
       { prefix = blocks.v4.colony; site = "ams1"; }
       { prefix = aggregates.v6.home; site = "dub1"; }
       { prefix = aggregates.v6.colony; site = "ams1"; }
-      { prefix = aggregates.v6.internal; site = "ams1"; }
+      { prefix = aggregates.v6.internal; site = "dub1"; }
     ];
     # Our AS-set, which every RPSL export announces
     asSet = "AS211024:AS-DEVPLAYER0";
