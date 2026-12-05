@@ -13,12 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: cachix/install-nix-action@v31
+      - uses: DeterminateSystems/determinate-nix-action@v3
         with:
-          github_access_token: ${{ secrets.GH_PULL_TOKEN }}
-          extra_nix_config: |
-            extra-substituters = https://nix-cache.nul.ie
-            extra-trusted-public-keys = nix-cache.nul.ie-1:BzH5yMfF4HbzY1C977XzOxoPhEc9Zbu39ftPkUbH+m4=
+          extra-conf: |
+            sandbox-fallback = false
+            lazy-trees = true
+            eval-cores = 0
+            accept-flake-config = true
 
       - name: Update assignment tables
         run: nix run .#update-docs-assignments
