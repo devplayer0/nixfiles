@@ -68,7 +68,10 @@ in
         };
       };
     } // optionalAttrs cfg.antigravity.enable {
-      antigravity-cli.enable = true;
+      antigravity-cli = {
+        enable = true;
+        package = agentPkgs.antigravity-cli;
+      };
     };
   };
 }

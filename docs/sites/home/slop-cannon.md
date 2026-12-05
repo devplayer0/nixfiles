@@ -135,6 +135,10 @@ The agent home is backed by `/persist/home/slop-cannon`. It holds the provider l
 sessions, repos, and `~/.paseo`, which contains the daemon keypair, agent records, projects,
 workspaces and Paseo-managed Git worktrees. Paired clients trust that daemon keypair. Claude
 sessions live under `~/.claude/projects/` and Codex sessions under `~/.codex/sessions/`.
+Antigravity stores its transcripts in `~/.gemini/antigravity-cli/conversations/`. The shared agents
+module takes `agy` from the `llm-agents` input. Versions before 1.5.15 pruned saved conversations
+beyond the 500 most recent on startup. When Paseo first opens a chat from before its SQLite
+timeline was created, it needs the provider's transcript to populate that timeline.
 
 ## Repos, worktrees and jj
 
