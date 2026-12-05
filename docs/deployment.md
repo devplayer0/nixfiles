@@ -118,6 +118,7 @@ command with no arguments for its help. From
 | `deploy [args]` | `deploy-rs --skip-checks` (wrapper package in `devshell/default.nix`). |
 | `deploy --targets .#<node1> .#<node2>` | Deploys several nodes in one invocation. |
 | `ssh-machine <name> [cmd]` | Connect to a box, home-manager config or NixOS container using deploy-rs SSH settings. |
+| `flush-recursor-cache <host> [<host> ...]` | Flush the PowerDNS Recursor cache over `ssh-machine` on each named box. For the home routers, pass `river stream` to flush both caches. |
 | `run-vm <host>` | Boots a system as a dev VM: installs `.keys/dev.key` into a temp `xchg/`, then `nix run`s `config.my.buildAs.devVM`. |
 | `build-iso <host>` | Builds `config.my.buildAs.iso`. |
 | `build-kexec <host>` | Builds `config.my.buildAs.kexecTree`. |

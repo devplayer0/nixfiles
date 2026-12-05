@@ -81,6 +81,29 @@ in
       command = ''exec ${sshMachine}/bin/ssh-machine "$@"'';
     }
     {
+      name = "flush-recursor-cache";
+      category = "utilities";
+      help = "Flush the PowerDNS Recursor cache on one or more boxes by deploy node name";
+      command = ''
+        if [ "$#" -eq 0 ] || [ "$1" = --help ]; then
+          echo "Usage: flush-recursor-cache <host> [<host> ...]"
+          exit 0
+        fi
+
+        status=0
+        for host in "$@"; do
+          printf '%s\n' "Flushing the recursor cache on $host"
+          if ! ${sshMachine}/bin/ssh-machine "$host" \
+            "doas -n rec_control --config-dir=/run/pdns-recursor wipe-cache '.\$'" </dev/null; then
+            printf 'Cache flush failed on %s\n' "$host" >&2
+            status=1
+          fi
+        done
+
+        exit "$status"
+      '';
+    }
+    {
       name = "docs";
       category = "utilities";
       help = "Preview Markdown docs in the browser (default: `docs/README.md`)";
