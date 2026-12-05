@@ -1,7 +1,8 @@
 { lib, pkgs, config, allAssignments, ... }:
 let
-  inherit (builtins) attrValues concatMap filter head mapAttrs toJSON;
-  inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep concatMapStrings hasSuffix optional splitString;
+  inherit (builtins) any attrValues concatMap filter head mapAttrs toJSON;
+  inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep concatMapStrings hasInfix hasSuffix optional splitString unique;
+  inherit (lib.my) net;
   inherit (lib.my.c) pubDomain home;
   inherit (lib.my.c.nginx) proxyHeaders;
   inherit (config.networking) domain;
@@ -85,15 +86,19 @@ let
 
   geofeed =
   let
-    inherit (lib.my.c.as211024) sites;
+    inherit (lib.my.c.as211024) sites aggregates;
     netDomain = lib.my.c.as211024.domain;
 
-    # Each router's own addresses, at the site its `public` name is in
-    routers = concatMap (a:
-      let site = head (splitString "." a.public.domain); in
-      optional (a.public.ipv4.address != null) { prefix = "${a.public.ipv4.address}/32"; inherit site; }
-      ++ optional (a.public.ipv6.address != null) { prefix = "${a.public.ipv6.address}/128"; inherit site; }
-    ) (filter (a: a ? public && hasSuffix ".${netDomain}" a.public.domain) (attrValues allAssignments));
+    # Each router's own addresses (`public` and mesh assignments) that are in our own space, at the
+    # site its name is in; the mesh /48 is listed at one site, but its routers are everywhere
+    ours = addr: any (net.cidr.contains addr) ([ aggregates.v4 ] ++ attrValues aggregates.v6);
+    routers = unique (concatMap (a:
+      let site = head (splitString "." a.domain); in
+      map (addr: { prefix = "${addr}/${if hasInfix ":" addr then "128" else "32"}"; inherit site; })
+        (filter (addr: addr != null && ours addr) [ a.ipv4.address a.ipv6.address ])
+    ) (filter (a: hasSuffix ".${netDomain}" a.domain)
+      (concatMap (as: optional (as ? public) as.public ++ optional (as ? as211024) as.as211024)
+        (attrValues allAssignments))));
 
     line = e: with sites.${e.site}; "${e.prefix},${country},${region},${city},\n";
   in

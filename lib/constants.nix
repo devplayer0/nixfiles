@@ -476,8 +476,8 @@ rec {
       dub1 = { country = "IE"; region = "IE-D"; city = "Dalkey"; };
       lon1 = { country = "GB"; region = "GB-ENG"; city = "London"; };
     };
-    # Geofeed entries by site, besides the routers' own addresses (from their `public` assignments).
-    # More specific entries override the aggregates.
+    # Geofeed entries by site, besides the routers' own addresses (from their `public` and mesh
+    # assignments). More specific entries override the aggregates.
     geofeed = [
       { prefix = aggregates.v4; site = "dub1"; }
       { prefix = blocks.v4.colony; site = "ams1"; }
