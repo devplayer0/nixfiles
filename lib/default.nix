@@ -1,6 +1,6 @@
 { inputs, lib }:
 let
-  inherit (builtins) length match elemAt filter replaceStrings substring;
+  inherit (builtins) length match elemAt filter replaceStrings substring isList head concatMap;
   inherit (lib)
     genAttrs mapAttrsToList filterAttrsRecursive nameValuePair types
     mkOption mkOverride mkForce mkIf mergeEqualOption optional
@@ -131,6 +131,27 @@ rec {
     ipEscape = replaceStrings ["." ":"] ["-" "-"];
     natFilterChain = ip: "filter-fwd-${ipEscape ip}";
     dnatChain = ip: "fwd-${ipEscape ip}";
+
+    # Emit dual-stack nftables rules from one or more assignments (`{ ipv4.address; ipv6.address; }`)
+    # or `{ v4; v6; }` address/prefix sets, omitting an address family when empty.
+    matchInet = addrs: mkRule:
+      let
+        as = if isList addrs then addrs else [ addrs ];
+        extract = field: legacy: a:
+          let v = a.${field} or a.${legacy}.address or null; in
+          if v == null then [ ] else if isList v then v else [ v ];
+        fmt = ips:
+          if length ips == 1 then head ips
+          else "{ ${concatStringsSep ", " ips} }";
+        v4 = concatMap (extract "v4" "ipv4") as;
+        v6 = concatMap (extract "v6" "ipv6") as;
+      in
+      concatStringsSep "\n" (
+        optional (v4 != [ ]) (mkRule "ip" (fmt v4))
+        ++ optional (v6 != [ ]) (mkRule "ip6" (fmt v6))
+      );
+    matchSaddr = addrs: rule: matchInet addrs (fam: addr: "${fam} saddr ${addr} ${rule}");
+    matchDaddr = addrs: rule: matchInet addrs (fam: addr: "${fam} daddr ${addr} ${rule}");
   };
 
   mkVLAN = name: vid: {

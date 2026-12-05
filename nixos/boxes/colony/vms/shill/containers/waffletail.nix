@@ -36,6 +36,7 @@ in
     let
       inherit (lib) concatStringsSep mkMerge mkIf mkForce;
       inherit (lib.my) networkdAssignment;
+      inherit (lib.my.nft) matchInet;
     in
     {
       config = {
@@ -55,8 +56,7 @@ in
             extraRules = ''
               table inet filter {
                 chain forward {
-                  iifname host0 oifname tailscale0 ip saddr ${prefixes.all.v4} accept
-                  iifname host0 oifname tailscale0 ip6 saddr ${prefixes.all.v6} accept
+                  ${matchInet prefixes.all (fam: addr: "iifname host0 oifname tailscale0 ${fam} saddr ${addr} accept")}
                 }
               }
               table inet nat {

@@ -2,6 +2,7 @@ index: { lib, allAssignments, ... }:
 let
   inherit (builtins) elemAt;
   inherit (lib.my) net mkVLAN;
+  inherit (lib.my.nft) matchDaddr;
   inherit (lib.my.c) pubDomain;
   inherit (lib.my.c.home) domain vlans prefixes vips routers routersPubV4 hiMTU;
 
@@ -350,16 +351,7 @@ in
                   }
 
                   chain routing-tcp {
-                    ip daddr {
-                      ${aa.castle.hi.ipv4.address},
-                      ${aa.cellar.hi.ipv4.address},
-                      ${aa.palace.hi.ipv4.address}
-                    } tcp dport ssh accept
-                    ip6 daddr {
-                      ${aa.castle.hi.ipv6.address},
-                      ${aa.cellar.hi.ipv6.address},
-                      ${aa.palace.hi.ipv6.address}
-                    } tcp dport ssh accept
+                    ${matchDaddr [ aa.castle.hi aa.cellar.hi aa.palace.hi ] "tcp dport ssh accept"}
 
                     return
                   }
@@ -405,8 +397,10 @@ in
                 }
                 table inet nat {
                   chain prerouting {
-                    ip daddr ${elemAt routersPubV4 index} meta l4proto { udp, tcp } th dport domain redirect to :5353
-                    ip6 daddr ${assignments.as211024.ipv6.address} meta l4proto { udp, tcp } th dport domain redirect to :5353
+                    ${matchDaddr {
+                      v4 = elemAt routersPubV4 index;
+                      v6 = assignments.as211024.ipv6.address;
+                    } "meta l4proto { udp, tcp } th dport domain redirect to :5353"}
                   }
                   chain postrouting {
                     oifname wan masquerade

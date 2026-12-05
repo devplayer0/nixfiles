@@ -473,11 +473,8 @@ in
                 };
                 extraRules =
                 let
+                  inherit (lib.my.nft) matchDaddr;
                   aa = allAssignments;
-                  matchInet = rule: a: ''
-                    ip daddr ${a.ipv4.address} ${rule}
-                    ip6 daddr ${a.ipv6.address} ${rule}
-                  '';
                 in
                 ''
                   define ixps = { clue-ix, frys-ix, nl-ix, fogixp, ifog-transit }
@@ -495,7 +492,7 @@ in
                       ip daddr ${aa.shill.internal.ipv4.address} tcp dport 60022 accept
 
                       ip6 daddr ${aa.middleman.internal.ipv6.address} tcp dport { http, https, 8448 } accept
-                      ${matchInet "tcp dport { http, https } accept" aa.git.internal}
+                      ${matchDaddr aa.git.internal "tcp dport { http, https } accept"}
                       ip6 daddr ${aa.simpcraft-oci.internal.ipv6.address} tcp dport 25565 accept
                       ip6 daddr ${aa.simpcraft-staging-oci.internal.ipv6.address} tcp dport 25565 accept
                       ip6 daddr ${aa.kevcraft-oci.internal.ipv6.address} tcp dport 25567 accept
@@ -516,8 +513,7 @@ in
                       return
                     }
                     chain filter-routing {
-                      ip daddr { ${prefixes.mail.v4}, ${prefixes.darts.v4} } accept
-                      ip6 daddr ${prefixes.cust.v6} accept
+                      ${matchDaddr { v4 = [ prefixes.mail.v4 prefixes.darts.v4 ]; v6 = prefixes.cust.v6; } "accept"}
 
                       tcp flags & (fin|syn|rst|ack) == syn ct state new jump routing-tcp
                       meta l4proto udp ct state new jump routing-udp
@@ -542,11 +538,11 @@ in
                   }
                   table inet nat {
                     chain prerouting {
-                      ${matchInet "meta l4proto { udp, tcp } th dport domain redirect to :5353" assignments.internal}
-                      ${matchInet "meta l4proto { udp, tcp } th dport domain redirect to :5353" {
+                      ${matchDaddr assignments.internal "meta l4proto { udp, tcp } th dport domain redirect to :5353"}
+                      ${matchDaddr {
                         inherit (assignments.public) ipv4;
                         inherit (assignments.as211024) ipv6;
-                      }}
+                      } "meta l4proto { udp, tcp } th dport domain redirect to :5353"}
                     }
                     chain postrouting {
                       oifname hillcrest snat ip to ${net.cidr.host 1 prefixes.hillcrest.v4}

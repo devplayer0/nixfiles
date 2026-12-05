@@ -522,10 +522,7 @@ rec {
         tailscale.prefix.v6
       ];
     };
-    nftTrust = ''
-      iifname as211024 ip saddr { ${concatStringsSep ", " trusted.v4} } accept
-      iifname as211024 ip6 saddr { ${concatStringsSep ", " trusted.v6} } accept
-    '';
+    nftTrust = lib.my.nft.matchInet trusted (fam: addr: "iifname as211024 ${fam} saddr ${addr} accept");
   };
 
   # Non-public destinations, plus our own IPv6 prefixes (trusted across the mesh), for keeping
@@ -538,10 +535,7 @@ rec {
     v6 = [
       "::/127" "::ffff:0:0/96" "fc00::/7" "fe80::/10" "ff00::/8"
     ] ++ map (p: colony.prefixes.${p}.v6) [ "home" "all" "cust" "as211024" ];
-    nftReject = ''
-      ip daddr { ${concatStringsSep ", " v4} } reject with icmpx admin-prohibited
-      ip6 daddr { ${concatStringsSep ", " v6} } reject with icmpx admin-prohibited
-    '';
+    nftReject = lib.my.nft.matchDaddr { inherit v4 v6; } "reject with icmpx admin-prohibited";
   };
 
   kelder = {

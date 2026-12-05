@@ -1,4 +1,7 @@
-{ assignments, allAssignments, ... }:
+{ lib, assignments, allAssignments, ... }:
+let
+  inherit (lib.my.nft) matchInet;
+in
 {
   config = {
     # RPKI validator for both edge routers: britway reaches it over the mesh, and `middleman`
@@ -26,8 +29,7 @@
       table inet filter {
         chain input {
           iifname as211024 tcp dport 3323 accept
-          iifname base ip saddr ${allAssignments.middleman.internal.ipv4.address} tcp dport 8323 accept
-          iifname base ip6 saddr ${allAssignments.middleman.internal.ipv6.address} tcp dport 8323 accept
+          ${matchInet allAssignments.middleman.internal (fam: addr: "iifname base ${fam} saddr ${addr} tcp dport 8323 accept")}
         }
       }
     '';

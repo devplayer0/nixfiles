@@ -2,6 +2,7 @@
   nixos.systems.palace.configuration = { lib, config, allAssignments, ... }:
   let
     inherit (lib) mapAttrs fileContents;
+    inherit (lib.my.nft) matchSaddr;
 
     # `slop-cannon`'s vsock address; the kernel reports it for every connection from the guest
     slopCannonCid = 3;
@@ -43,8 +44,7 @@
           # Only `middleman`, which publishes it, may reach the web app; `input` (not `wan-tcp`, which
           # ends in `return`) gets these after everything else
           chain input {
-            ip saddr ${middleman.ipv4.address} tcp dport ${toString webPort} accept
-            ip6 saddr ${middleman.ipv6.address} tcp dport ${toString webPort} accept
+            ${matchSaddr middleman "tcp dport ${toString webPort} accept"}
           }
         }
       '';
