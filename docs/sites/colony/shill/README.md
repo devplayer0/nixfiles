@@ -70,11 +70,7 @@ and SSH is forwarded to it from `shill`'s public IP port 60022.
 ## Notes
 
 - `nix.settings.substituters` is forced to just `https://cache.nixos.org` —
-  `shill` sits next to the S3 cache on `object`, so it doesn't use it.
-- [`hercules.nix`](../../../../nixos/boxes/colony/vms/shill/hercules.nix)
-  (Hercules CI agent + the `nix-cache-gc` timer for the S3 binary cache)
-  exists but is **currently disabled**: the file is not imported by
-  `shill/default.nix`.
+  `shill` sits next to the Nix cache on `object`, so it doesn't use it.
 
 ## Notable config files
 

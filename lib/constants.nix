@@ -9,7 +9,6 @@ rec {
       matrix-syncv3 = 400;
       gitea-runner = 401;
       jellyseerr = 402;
-      atticd = 403;
       kea = 404;
       keepalived_script = 405;
       photoprism = 406;
@@ -20,7 +19,6 @@ rec {
       matrix-syncv3 = 400;
       gitea-runner = 401;
       jellyseerr = 402;
-      atticd = 403;
       kea = 404;
       keepalived_script = 405;
       photoprism = 406;

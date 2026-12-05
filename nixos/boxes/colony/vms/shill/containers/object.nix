@@ -26,7 +26,7 @@ in
     let
       inherit (lib) mkMerge mkIf mkForce;
       inherit (config.my.user.homeConfig.lib.file) mkOutOfStoreSymlink;
-      inherit (lib.my) networkdAssignment systemdAwaitPostgres;
+      inherit (lib.my) networkdAssignment;
 
       # TODO: Migrate the object store and remove this MinIO compatibility pin (and `nixpkgs-26-05`).
       minioPkgs = import inputs.nixpkgs-26-05 {
@@ -81,7 +81,6 @@ in
                   owner = config.my.user.config.name;
                   group = config.my.user.config.group;
                 };
-                "object/atticd.env" = {};
                 "nix-cache.key" = {};
                 "object/hedgedoc.env" = {};
                 "object/wastebin.env" = {};
@@ -91,7 +90,6 @@ in
             firewall = {
               tcp.allowed = [
                 9000 9001
-                8069
                 5000
                 config.services.hedgedoc.settings.port
                 8088
@@ -103,41 +101,27 @@ in
             };
           };
 
-          users = with lib.my.c.ids; mkMerge [
-            (let inherit (config.services.atticd) user group; in {
-              users."${user}" = {
-                isSystemUser = true;
-                uid = uids.atticd;
-                group = group;
-              };
-              groups."${user}".gid = gids.atticd;
-            })
-            {
-              users = {
-                harmonia = {
+          users = {
+            users = {
+              harmonia = {
                 isSystemUser = true;
                 group = "harmonia";
-                  shell = pkgs.bashInteractive;
-                  openssh.authorizedKeys.keyFiles = [
-                    lib.my.c.sshKeyFiles.harmonia
-                    lib.my.c.sshKeyFiles.me
-                  ];
-                };
+                shell = pkgs.bashInteractive;
+                openssh.authorizedKeys.keyFiles = [
+                  lib.my.c.sshKeyFiles.harmonia
+                  lib.my.c.sshKeyFiles.me
+                ];
               };
-              groups = {
-                harmonia = { };
-              };
-            }
-          ];
+            };
+            groups = {
+              harmonia = { };
+            };
+          };
 
           systemd = {
             network.networks."80-container-host0" = networkdAssignment "host0" assignments.internal;
 
-            services =
-            let
-              awaitPostgres = systemdAwaitPostgres pkgs.postgresql "colony-psql";
-            in
-            {
+            services = {
               minio = {
                 environment = {
                   MINIO_ROOT_USER = "minioadmin";
@@ -146,17 +130,6 @@ in
                   MINIO_BROWSER_REDIRECT_URL = "https://minio.nul.ie";
                 };
               };
-
-              atticd = mkMerge [
-                awaitPostgres
-                {
-                  serviceConfig = {
-                    # Needs to be able to access its data
-                    DynamicUser = mkForce false;
-                    BindPaths = [ "/mnt/atticd:/var/lib/atticd/storage" ];
-                  };
-                }
-              ];
 
               harmonia-dev = {
                 # environment.RUST_LOG = mkForce "trace";
@@ -193,27 +166,6 @@ in
               brokerKeys = [
                 "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJMx9rrKaPGFnwdvdEKCHyonMjWi/kDWMkbZkSEHijhp slop-broker cache (palace)"
               ];
-            };
-
-            atticd = {
-              enable = false;
-              environmentFile = config.age.secrets."object/atticd.env".path;
-              settings = {
-                listen = "[::]:8069";
-                allowed-hosts = [ "nix-cache.${pubDomain}" ];
-                api-endpoint = "https://nix-cache.${pubDomain}/";
-                database = mkForce {}; # blank to pull from env
-                storage = {
-                  type = "local";
-                  path = "/var/lib/atticd/storage";
-                };
-                chunking = {
-                  nar-size-threshold = 65536;
-                  min-size = 16384;
-                  avg-size = 65536;
-                  max-size = 262144;
-                };
-              };
             };
 
             harmonia-dev = {
