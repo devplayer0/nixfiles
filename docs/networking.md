@@ -84,7 +84,7 @@ edit prose there, never the other generated cells.
 
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
-| [`estuary`](sites/colony/estuary.md) | `10.100.50.1/24` | `2a0e:97c0:4df::1/64` | ams1.as211024.net |  |
+| [`estuary`](sites/colony/estuary.md) | `145.11.157.241/28` | `2a0e:97c0:4df::1/64` | ams1.as211024.net |  |
 
 #### `base`
 
@@ -103,12 +103,6 @@ edit prose there, never the other generated cells.
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
 | [`whale2`](sites/colony/whale2.md) | `10.100.3.1/24` | `2a0e:97c0:4d2:13::1/64` | ams1.int.nul.ie |  |
-
-#### `public`
-
-| Box | IPv4 | IPv6 | Domain | Notes |
-|---|---|---|---|---|
-| [`estuary`](sites/colony/estuary.md) | `145.11.157.241/32` | — | ams1.as211024.net |  |
 
 #### `qclk`
 
