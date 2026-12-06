@@ -619,6 +619,16 @@ in
       '';
     in
     {
+      "garage.${pubDomain}" = {
+        locations = {
+          "/" = {
+            proxyPass = "http://${host}:3903";
+            extraConfig = proxyHeaders;
+          };
+          "= /metrics".return = "404";
+        };
+        useACMEHost = pubDomain;
+      };
       "minio.${pubDomain}" = {
         inherit extraConfig;
         locations = {

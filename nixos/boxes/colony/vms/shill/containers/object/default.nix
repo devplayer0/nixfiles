@@ -29,6 +29,8 @@ in
       inherit (lib.my) networkdAssignment;
       inherit (lib.my.c.ids) uids gids;
 
+      garageAdminPort = 3903;
+
       garageSetup = pkgs.writers.writePython3 "garage-setup" { }
         (builtins.readFile ./garage-setup.py);
 
@@ -131,7 +133,7 @@ in
             firewall = {
               tcp.allowed = [
                 9000 9001
-                3900 3902
+                3900 3902 garageAdminPort
                 5000
                 config.services.hedgedoc.settings.port
                 8088
@@ -191,7 +193,7 @@ in
                 serviceConfig = {
                   Type = "oneshot";
                   RemainAfterExit = true;
-                  ExecStart = "${garageSetup} ${garageSpec} http://${config.services.garage.settings.admin.api_bind_addr}";
+                  ExecStart = "${garageSetup} ${garageSpec} http://127.0.0.1:${toString garageAdminPort}";
                   DynamicUser = true;
                   LoadCredential = [
                     "garage-env:${config.age.secrets."object/garage.env".path}"
@@ -271,7 +273,7 @@ in
                 };
 
                 admin = {
-                  api_bind_addr = "127.0.0.1:3903";
+                  api_bind_addr = "[::]:${toString garageAdminPort}";
                 };
               };
             };
