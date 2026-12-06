@@ -546,7 +546,8 @@ in
                     chain postrouting {
                       oifname hillcrest snat ip to ${net.cidr.host 1 prefixes.hillcrest.v4}
                       oifname john-valorant snat ip to ${net.cidr.host 1 prefixes.john-valorant.v4}
-                      ip saddr ${prefixes.all.v4} oifname != as211024 snat to ${assignments.internal.ipv4.address}
+                      # `as211024` sits inside `prefixes.all.v4`; keep mesh peers' real source IPs
+                      ip saddr ${prefixes.all.v4} ip saddr != ${prefixes.as211024.v4} oifname != as211024 snat to ${assignments.internal.ipv4.address}
                     }
                   }
                 '';
