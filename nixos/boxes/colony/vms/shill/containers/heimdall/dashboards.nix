@@ -67,6 +67,42 @@ let
       revision = 3;
       hash = "sha256-qZTa0R7JpVsGALw9mlRK5Y5WcII+B5u5qqjJOlwe9CE=";
     })
+    (fetchDashboard {
+      name = "blackbox-exporter.json";
+      id = 7587;
+      revision = 3;
+      hash = "sha256-zkA7uHjiLdJQd1t6qFIZE+YgF0EXfKlU+npPsd2Jj6w=";
+    })
+    (fetchDashboard {
+      name = "wireguard.json";
+      id = 13942;
+      revision = 1;
+      hash = "sha256-hPRRP5ugArJEWCZ3gVBUo5z1rGYwEQiP1pdzq8Z5v5o=";
+    })
+    (fetchDashboard {
+      name = "kea-dhcp.json";
+      id = 12688;
+      revision = 4;
+      hash = "sha256-/Uj5iqv1rAMYts+i2ELNsZeCc6J6cGqcnUWLFLryCOc=";
+    })
+    (fetchDashboard {
+      name = "powerdns-auth.json";
+      id = 20445;
+      revision = 3;
+      hash = "sha256-29DbfcClJ+RrtH8tzRwCdaWE4sdTt8Zk+KrNKoOl1v8=";
+    })
+    (fetchDashboard {
+      name = "powerdns-recursor.json";
+      id = 12404;
+      revision = 3;
+      hash = "sha256-Q2CLcKkHD5A0jpoBNm+S6S0bhcukZ1Ffy3jxSDaD1uk=";
+    })
+    (fetchDashboard {
+      name = "bird.json";
+      id = 5259;
+      revision = 1;
+      hash = "sha256-dPW2GFCtH5PAFQwyoMqCkn8a9VII8vy51OSl8ZG+4o8=";
+    })
   ];
 in
 pkgs.linkFarm "heimdall-grafana-dashboards" dashboards
