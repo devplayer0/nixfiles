@@ -22,7 +22,14 @@ These zones are served by [`estuary`](../sites/colony/estuary.md); their source 
 | `@` | `A` | `94.142.240.44` |
 | `@` | `AAAA` | `2a02:898:0:20::329:1` |
 | `@` | `NS` | `ns.ams1.int.nul.ie.` |
-| `_acme-challenge` | `TXT (LUA)` | `generated at query time` |
+| `@` | `NS` | `ns1.he.net.` |
+| `@` | `NS` | `ns2.ams1.int.nul.ie.` |
+| `@` | `NS` | `ns2.he.net.` |
+| `@` | `NS` | `ns3.he.net.` |
+| `@` | `NS` | `ns4.he.net.` |
+| `@` | `NS` | `ns5.he.net.` |
+| `_acme-challenge` | `NS` | `ns.ams1.int.nul.ie.` |
+| `_acme-challenge` | `NS` | `ns2.ams1.int.nul.ie.` |
 | `andrey-cust` | `A` | `94.142.242.254` |
 | `chatterbox-ctr` | `A` | `10.100.2.5` |
 | `chatterbox-ctr` | `AAAA` | `2a0e:97c0:4d2:12::5` |
