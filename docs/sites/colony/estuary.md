@@ -15,7 +15,7 @@ and connects everything else at the site to the internet.
 - **DNS** — PowerDNS authoritative server *and* recursor (see [DNS](#dns)).
 - **BGP** — BIRD 3 speaking AS211024 with upstreams, IXP route servers and
   direct peers (see [BGP](#bgp)).
-- **VPNs** — the `as211024` L2 VXLAN mesh plus three point-to-point WireGuard
+- **VPNs** — the `mesh` L2 VXLAN interface plus three point-to-point WireGuard
   tunnels (see [VPNs](#vpns)).
 - **Misc** — `iperf3` server.
 
@@ -45,7 +45,7 @@ chain rejects non-IP/ARP ethertypes in both directions.
 - `base` — colony base network; sends RAs and serves DNS to the site, and
   routes the `vms`/`ctrs`/`oci`, Tailscale, `qclk`, `vip*` and customer
   prefixes back via `colony`.
-- `as211024` — the L2 mesh interface (see VPNs).
+- `mesh` — the L2 mesh interface (see VPNs).
 
 ## Firewall and NAT
 
@@ -63,12 +63,12 @@ driven by the shared `lib.my.c.colony.firewallForwards` list):
 Besides the forwards, `extraRules` defines:
 
 - `routing-tcp` / `routing-udp` chains — the inbound allow-list for new
-  connections from `wan`/`as211024`/IXPs towards internal services (SSH
+  connections from `wan`/`mesh`/IXPs towards internal services (SSH
   anywhere, otherwise per-service v4/v6 rules mirroring `firewallForwards`).
-- `filter-routing` — applied to `wan`/`as211024`/IXPs → `base` forwards;
+- `filter-routing` — applied to `wan`/`mesh`/IXPs → `base` forwards;
   customer prefixes (`mail`/`darts` v4, `cust.v6`) are accepted wholesale, the
   rest goes through the `routing-*` chains.
-- SNAT: everything from `prefixes.all.v4` leaving non-`as211024` interfaces is
+- SNAT: everything from `prefixes.all.v4` leaving non-`mesh` interfaces is
   NATed to the public IP; the WireGuard tunnel prefixes get their own SNAT
   addresses.
 - DNS redirect: DNS traffic arriving at estuary's own public addresses is
@@ -138,8 +138,8 @@ BIRD 3 speaking **AS211024**, configured with [`my.bgp`](../../networking.md#bgp
 | bgp.tools | AS212232 | Monitoring | multihop collector, `add paths` |
 
 Statics originate the site prefixes: the `vip*` ranges via `base`, the
-ams1/internal v6 prefixes via `base`/`as211024`, and the home /48 towards the
-home routers' `as211024` VIP.
+ams1/internal v6 prefixes via `base`/`mesh`, and the home /48 towards the
+home routers' `mesh` VIP.
 
 - **Announcements:** the `vip*` ranges go only to ColoClue. The home /48 isn't announced from
   here.
@@ -158,7 +158,7 @@ home routers' `as211024` VIP.
 - **IPv4 block:** `145.11.157.0/24` is announced and carried as an `unreachable` static
   ([IPv4 block](../../networking.md#ipv4-block)).
 - **Own address:** `estuary`'s address in the block is its mesh address
-  (`as211024.estuary-vm.ams1.as211024.net`).
+  (`mesh.estuary-vm.ams1.as211024.net`).
   - It's the preferred IPv4 source of the routes BIRD installs, so traffic `estuary` starts
     itself comes from it. Colony's NAT, the mesh tunnels, the resolver's outgoing queries and
     the bgp.tools session set their addresses explicitly and don't use it.
@@ -180,7 +180,7 @@ estuary runs [Routinator](https://routinator.docs.nlnetlabs.nl/) in
 [`rpki.nix`](../../../nixos/boxes/colony/vms/estuary/rpki.nix) for the edge routers' route origin
 validation.
 
-- RTR on port 3323 listens on loopback and on the `as211024` addresses, for
+- RTR on port 3323 listens on loopback and on the `mesh` addresses, for
   [`britway`](../../remote/britway.md)'s BIRD across the mesh. The firewall lets it in only from
   the mesh.
 - The web UI and API on port 8323 listen on the `base` addresses, and the firewall lets only
@@ -191,7 +191,7 @@ validation.
 
 ## VPNs
 
-### `as211024` L2 mesh
+### L2 mesh (`mesh`)
 
 Member alongside `river`/`stream`/`britway` (`my.vpns.l2`, the `l2mesh` module).
 The mesh transport, crypto and addressing are shared fabric — see

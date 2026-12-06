@@ -8,7 +8,7 @@ in
   nixos = {
     vpns = {
       l2 = {
-        as211024 = {
+        mesh = {
           udpEncapsulation = true;
           vni = 211024;
           security.enable = true;
@@ -54,15 +54,15 @@ in
         };
         ipv6.address = net.cidr.host 1 prefixes.base.v6;
       };
-      as211024 = {
-        name = "as211024.estuary-vm";
+      mesh = {
+        name = "mesh.estuary-vm";
         domain = "ams1.${lib.my.c.as211024.domain}";
         ipv4 = {
-          address = net.cidr.host 1 prefixes.as211024.v4;
-          mask = net.cidr.length prefixes.as211024.v4;
+          address = net.cidr.host 1 prefixes.mesh.v4;
+          mask = net.cidr.length prefixes.mesh.v4;
           gateway = null;
         };
-        ipv6.address = net.cidr.host 1 prefixes.as211024.v6;
+        ipv6.address = net.cidr.host 1 prefixes.mesh.v6;
       };
     };
 
@@ -376,15 +376,15 @@ in
                   }
                 ];
 
-                "90-l2mesh-as211024" = mkMerge [
-                  (networkdAssignment "as211024" assignments.as211024)
+                "90-l2mesh-mesh" = mkMerge [
+                  (networkdAssignment "mesh" assignments.mesh)
                   {
-                    matchConfig.Name = "as211024";
+                    matchConfig.Name = "mesh";
                     networkConfig.IPv6AcceptRA = mkForce false;
                     routes = [
                       {
                         Destination = lib.my.c.home.prefixes.all.v4;
-                        Gateway = lib.my.c.home.vips.as211024.v4;
+                        Gateway = lib.my.c.home.vips.mesh.v4;
                       }
                     ];
                   }
@@ -434,14 +434,14 @@ in
                   "estuary/john-valorant-wg.key" = {
                     owner = "systemd-network";
                   };
-                  "l2mesh/as211024.key" = {};
+                  "l2mesh/mesh.key" = {};
                 };
               };
               server.enable = true;
 
               vpns = {
                 l2.pskFiles = {
-                  as211024 = config.age.secrets."l2mesh/as211024.key".path;
+                  mesh = config.age.secrets."l2mesh/mesh.key".path;
                 };
               };
               firewall = {
@@ -515,10 +515,10 @@ in
 
                     chain forward {
                       ${lib.my.c.as211024.nftTrust}
-                      iifname { wan, as211024, $ixps } oifname base jump filter-routing
+                      iifname { wan, mesh, $ixps } oifname base jump filter-routing
                       oifname $ixps jump ixp
                       iifname base oifname { base, wan, $ixps } accept
-                      oifname { as211024, kelder, hillcrest, john-valorant } accept
+                      oifname { mesh, kelder, hillcrest, john-valorant } accept
                     }
                     chain output {
                       oifname ifog ether type != vlan reject
@@ -528,12 +528,12 @@ in
                   table inet nat {
                     chain prerouting {
                       ${matchDaddr assignments.internal "meta l4proto { udp, tcp } th dport domain redirect to :5353"}
-                      ${matchDaddr assignments.as211024 "meta l4proto { udp, tcp } th dport domain redirect to :5353"}
+                      ${matchDaddr assignments.mesh "meta l4proto { udp, tcp } th dport domain redirect to :5353"}
                     }
                     chain postrouting {
                       oifname hillcrest snat ip to ${net.cidr.host 1 prefixes.hillcrest.v4}
                       oifname john-valorant snat ip to ${net.cidr.host 1 prefixes.john-valorant.v4}
-                      ip saddr ${prefixes.all.v4} oifname != as211024 snat to ${assignments.internal.ipv4.address}
+                      ip saddr ${prefixes.all.v4} oifname != mesh snat to ${assignments.internal.ipv4.address}
                     }
                   }
                 '';

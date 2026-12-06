@@ -22,12 +22,12 @@ rec {
     multihop = true;
   };
 
-  # Statics for internal next hops that the edge routers route for over the `as211024` mesh
+  # Statics for internal next hops that the edge routers route for over the mesh
   # TODO: Replace with iBGP (#35)
   meshStatics = {
-    ${aggregates.v6.internal}.interface = "as211024";
+    ${aggregates.v6.internal}.interface = "mesh";
     ${aggregates.v6.home} = {
-      gateway = c.home.vips.as211024.v6;
+      gateway = c.home.vips.mesh.v6;
       install = true;
     };
   };

@@ -19,7 +19,7 @@ let
     fall = 3;
   };
 
-  vlanIface = vlan: if vlan == "as211024" then vlan else "lan-${vlan}";
+  vlanIface = vlan: if vlan == "mesh" then vlan else "lan-${vlan}";
   vrrpIPs = family: concatMap (vlan: [
     {
       addr = "${vips.${vlan}.${family}}/${toString (net.cidr.length prefixes.${vlan}.${family})}";

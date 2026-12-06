@@ -79,7 +79,7 @@ in
                 table inet filter {
                   chain input {
                     ${matchSaddr aa.middleman.internal "tcp dport ${toString grafanaPort} accept"}
-                    ${matchSaddr [ aa.middleman.internal aa.sfh.hi aa.britway.as211024 ] "tcp dport ${toString vmPort} accept"}
+                    ${matchSaddr [ aa.middleman.internal aa.sfh.hi aa.britway.mesh ] "tcp dport ${toString vmPort} accept"}
                   }
                 }
               '';

@@ -22,15 +22,15 @@ in
           address = "2001:19f0:7402:128b::1";
         };
       };
-      as211024 = {
-        name = "as211024.britway";
+      mesh = {
+        name = "mesh.britway";
         domain = "lon1.${lib.my.c.as211024.domain}";
         ipv4 = {
-          address = net.cidr.host 5 prefixes.as211024.v4;
-          mask = net.cidr.length prefixes.as211024.v4;
+          address = net.cidr.host 5 prefixes.mesh.v4;
+          mask = net.cidr.length prefixes.mesh.v4;
           gateway = null;
         };
-        ipv6.address = net.cidr.host ((2*65536*65536*65536) + 1) prefixes.as211024.v6;
+        ipv6.address = net.cidr.host ((2*65536*65536*65536) + 1) prefixes.mesh.v6;
       };
     };
 
@@ -110,11 +110,11 @@ in
                     address = [ "${assignedV6}/64" ];
                   }
                 ];
-                "90-l2mesh-as211024" = mkMerge [
-                  (networkdAssignment "as211024" assignments.as211024)
-                  (lib.my.c.as211024.meshReplyRouting allAssignments.estuary.as211024.ipv4.address)
+                "90-l2mesh-mesh" = mkMerge [
+                  (networkdAssignment "mesh" assignments.mesh)
+                  (lib.my.c.as211024.meshReplyRouting allAssignments.estuary.mesh.ipv4.address)
                   {
-                    matchConfig.Name = "as211024";
+                    matchConfig.Name = "mesh";
                     # The routing policy rule below holds this link in "configuring" until
                     # tailscale0 exists, and tailscaled only starts once the network is online
                     linkConfig.RequiredForOnline = "no";
@@ -122,17 +122,17 @@ in
                     routes = [
                       {
                         Destination = lib.my.c.colony.prefixes.all.v4;
-                        Gateway = allAssignments.estuary.as211024.ipv4.address;
+                        Gateway = allAssignments.estuary.mesh.ipv4.address;
                       }
                       {
                         Destination = lib.my.c.home.prefixes.all.v4;
-                        Gateway = lib.my.c.home.vips.as211024.v4;
+                        Gateway = lib.my.c.home.vips.mesh.v4;
                       }
 
                       {
                         # Just when routing traffic from Tailscale nodes, otherwise use WAN
                         Destination = lib.my.c.colony.prefixes.all.v6;
-                        Gateway = allAssignments.estuary.as211024.ipv6.address;
+                        Gateway = allAssignments.estuary.mesh.ipv6.address;
                         Table = "ts-extra";
                       }
                     ];
@@ -153,12 +153,12 @@ in
               secrets = {
                 key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAmXC9egI46Qtaiifhq2I+rv2s1yPyzTlO4BHzUb+3Su";
                 files = {
-                  "l2mesh/as211024.key" = {};
+                  "l2mesh/mesh.key" = {};
                 };
               };
               vpns = {
                 l2.pskFiles = {
-                  as211024 = config.age.secrets."l2mesh/as211024.key".path;
+                  mesh = config.age.secrets."l2mesh/mesh.key".path;
                 };
               };
 
@@ -170,13 +170,13 @@ in
 
                     chain forward {
                       ${lib.my.c.as211024.nftTrust}
-                      oifname as211024 accept
+                      oifname mesh accept
                     }
                   }
                   table inet nat {
                     chain postrouting {
                       iifname tailscale0 oifname veth0 snat ip to ${assignments.vultr.ipv4.address}
-                      iifname tailscale0 oifname veth0 snat ip6 to ${assignments.as211024.ipv6.address}
+                      iifname tailscale0 oifname veth0 snat ip6 to ${assignments.mesh.ipv6.address}
                     }
                   }
                 '';

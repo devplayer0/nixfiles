@@ -23,7 +23,7 @@ control plane, a tailnet exit node, and the BGP speaker for AS211024.
   at their internal resolvers.
 - **Tailscale exit node** — advertises `--advertise-exit-node` plus routes to the home v4/v6
   prefixes; tailnet traffic is SNATed out `veth0` (v4 to the Vultr public IP, v6 to the
-  `as211024` mesh address).
+  `mesh` address).
 - **BGP edge** — BIRD 2 speaks BGP as AS211024 to Vultr transit (AS64515, separate v4/v6
   sessions authenticated with a password from `britway/bgp-password-vultr.conf`) and exports
   everything to a `bgp.tools` monitoring session. It originates the internal, colony and home
@@ -33,7 +33,7 @@ control plane, a tailnet exit node, and the BGP speaker for AS211024.
 - **RPKI validation** — BIRD checks route origins against the
   [Routinator](https://routinator.docs.nlnetlabs.nl/) on
   [`estuary`](../sites/colony/estuary.md#rpki-validator):
-  - It fills BIRD's `rpki4` / `rpki6` tables over RTR, across the mesh to estuary's `as211024`
+  - It fills BIRD's `rpki4` / `rpki6` tables over RTR, across the mesh to estuary's `mesh`
     address.
   - britway doesn't run a validator itself: with a full table in BIRD, its 2 GiB has no room
     for one.
@@ -52,13 +52,13 @@ See the consolidated [network assignments](../networking.md#box-assignments) tab
 
 ## Networking
 
-- Two assignments: `vultr` on the provider interface `veth0` (renamed by MAC), and `as211024`
+- Two assignments: `vultr` on the provider interface `veth0` (renamed by MAC), and `mesh`
   on the `l2mesh` VXLAN interface (`my.vpns.l2`) — member of the shared mesh (see
   [The AS211024 L2 mesh](../networking.md#the-as211024-l2-mesh)).
-- Static routes steer colony/home v4 traffic over the `as211024` mesh. A separate `ts-extra`
+- Static routes steer colony/home v4 traffic over the `mesh` interface. A separate `ts-extra`
   routing table with a policy rule on `tailscale0` ingress sends Tailscale-sourced v6
   traffic for colony via `estuary`, while the box's own v6 uses WAN.
-- The firewall trusts the `as211024` prefixes (`lib.my.c.as211024.nftTrust`) and
+- The firewall trusts the `mesh` prefixes (`lib.my.c.as211024.nftTrust`) and
   `tailscale0`; `iperf3` runs with an open port for bandwidth testing.
 
 ## Notable config files

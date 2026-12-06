@@ -11,10 +11,10 @@ let
   # Sites with mesh addresses, each a subdomain of the network's own domain
   netDomain = lib.my.c.as211024.domain;
   netSites = unique (filter (hasSuffix ".${netDomain}")
-    (map (as: as.as211024.domain or "") (attrValues allAssignments)));
+    (map (as: as.mesh.domain or "") (attrValues allAssignments)));
   # Interfaces in other networks' space (our upstreams' and the IXPs'), named in our own domain;
   # their reverse DNS is set with whoever owns the addresses
-  ifaceName = iface: "${iface}.${assignments.internal.name}.${assignments.as211024.domain}.";
+  ifaceName = iface: "${iface}.${assignments.internal.name}.${assignments.mesh.domain}.";
   addrRecord = name: addr: "${name} IN ${if hasInfix ":" addr then "AAAA" else "A"} ${addr}";
   ifaceRecords = iface:
     map (a: addrRecord (ifaceName iface) (head (splitString "/" a)))
@@ -180,8 +180,8 @@ in
               )
 
             ${publicNameservers}
-            ns IN A ${assignments.as211024.ipv4.address}
-            ns IN AAAA ${assignments.as211024.ipv6.address}
+            ns IN A ${assignments.mesh.ipv4.address}
+            ns IN AAAA ${assignments.mesh.ipv6.address}
             ns2 IN ALIAS ${config.networking.fqdn}.
 
             @ IN ALIAS ${config.networking.fqdn}.
@@ -267,7 +267,7 @@ in
 
             ${lib.my.dns.ptrRecords {
               inherit allAssignments;
-              names = [ "as211024" ];
+              names = [ "mesh" ];
               ndots = 1;
               select = a: net.cidr.contains a.ipv4.address lib.my.c.as211024.aggregates.v4;
             }}
@@ -306,7 +306,7 @@ in
               ${lib.my.dns.fwdRecords {
                 inherit allAssignments;
                 domain = site;
-                names = [ "as211024" ];
+                names = [ "mesh" ];
               }}
             '') netSites}
           '';
@@ -327,7 +327,7 @@ in
 
             ${lib.my.dns.ptr6Records {
               inherit allAssignments;
-              names = [ "as211024" ];
+              names = [ "mesh" ];
               ndots = 20;
               select = a: a.ipv6.address != null && net.cidr.contains a.ipv6.address lib.my.c.as211024.aggregates.v6.internal;
             }}
@@ -336,7 +336,7 @@ in
         # The home routers are the primaries, so HE can pull it from here like the other public zones
         "0.d.4.0.0.c.7.9.e.0.a.2.ip6.arpa" = {
           type = "slave";
-          masters = map (r: allAssignments.${r}.as211024.ipv6.address) lib.my.c.home.routers;
+          masters = map (r: allAssignments.${r}.mesh.ipv6.address) lib.my.c.home.routers;
         };
         "2.d.4.0.0.c.7.9.e.0.a.2.ip6.arpa" = {
           type = "master";

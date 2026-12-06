@@ -117,7 +117,7 @@ let
   defaultRemoteWriteUrl =
     if config.system.name == "heimdall" then
       "http://127.0.0.1:8428/api/v1/write"
-    else if cfg.site == "home" || (assignments ? as211024) then
+    else if cfg.site == "home" || (assignments ? mesh) then
       "http://${allAssignments.heimdall.internal.ipv4.address}:8428/api/v1/write"
     else
       "https://graphs.${lib.my.c.pubDomain}/vm/api/v1/write";

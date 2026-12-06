@@ -187,7 +187,7 @@ rec {
       vip3 = "94.142.241.117/32";
 
       # The routers' own addresses, public over IPv4 too
-      as211024 = {
+      mesh = {
         v4 = lib.my.c.as211024.blocks.v4.infra;
         v6 = "2a0e:97c0:4df::/64";
       };
@@ -385,7 +385,7 @@ rec {
         v6 = subnet 4 3 all.v6;
         mtu = 1500;
       };
-      inherit (colony.prefixes) as211024;
+      inherit (colony.prefixes) mesh;
     };
     vips = with lib.my.net.cidr; {
       hi = {
@@ -400,9 +400,9 @@ rec {
         v4 = host 254 prefixes.untrusted.v4;
         v6 = host 65535 prefixes.untrusted.v6;
       };
-      as211024 = {
-        v4 = host 4 prefixes.as211024.v4;
-        v6 = host ((1*65536*65536*65536) + 65535) prefixes.as211024.v6;
+      mesh = {
+        v4 = host 4 prefixes.mesh.v4;
+        v6 = host ((1*65536*65536*65536) + 65535) prefixes.mesh.v6;
       };
     };
 
@@ -426,7 +426,7 @@ rec {
       vultr = {
         v6 = "2001:19f0:7402:128b::/64";
       };
-      inherit (colony.prefixes) as211024;
+      inherit (colony.prefixes) mesh;
     };
     # Need to use this IP as the source address for BGP
     assignedV6 = "2001:19f0:7402:128b:5400:04ff:feac:6e06";
@@ -511,19 +511,19 @@ rec {
 
     trusted = {
       v4 = [
-        colony.prefixes.as211024.v4
+        colony.prefixes.mesh.v4
         colony.prefixes.all.v4
         home.prefixes.all.v4
         tailscale.prefix.v4
       ];
       v6 = [
-        colony.prefixes.as211024.v6
+        colony.prefixes.mesh.v6
         colony.prefixes.all.v6
         home.prefixes.all.v6
         tailscale.prefix.v6
       ];
     };
-    nftTrust = lib.my.nft.matchInet trusted (fam: addr: "iifname as211024 ${fam} saddr ${addr} accept");
+    nftTrust = lib.my.nft.matchInet trusted (fam: addr: "iifname mesh ${fam} saddr ${addr} accept");
     # Our own space, which never legitimately arrives from outside the network. Leaves out
     # Tailscale's IPv4 prefix, as other networks' routers use the same shared space.
     own = {
@@ -536,7 +536,7 @@ rec {
     };
     # Route table for traffic from the routers' own addresses
     meshTable = {
-      name = "as211024";
+      name = "mesh";
       id = asn;
     };
     # networkd fragment for the mesh interface of routers other than `estuary`: traffic from the
@@ -574,7 +574,7 @@ rec {
     nftAntiSpoof = ifaces: ''
       chain anti-spoof {
         type filter hook forward priority filter - 1; policy accept;
-        ${lib.my.nft.matchInet own (fam: addr: "iifname ${ifaces} oifname as211024 ${fam} saddr ${addr} counter")}
+        ${lib.my.nft.matchInet own (fam: addr: "iifname ${ifaces} oifname mesh ${fam} saddr ${addr} counter")}
       }
     '';
   };
@@ -588,7 +588,7 @@ rec {
     ];
     v6 = [
       "::/127" "::ffff:0:0/96" "fc00::/7" "fe80::/10" "ff00::/8"
-    ] ++ map (p: colony.prefixes.${p}.v6) [ "home" "all" "cust" "as211024" ];
+    ] ++ map (p: colony.prefixes.${p}.v6) [ "home" "all" "cust" "mesh" ];
     nftReject = lib.my.nft.matchDaddr { inherit v4 v6; } "reject with icmpx admin-prohibited";
   };
 

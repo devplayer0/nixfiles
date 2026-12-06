@@ -97,7 +97,7 @@ let
         site = head (splitString "." a.domain);
       }
     ) (filter (a: hasSuffix ".${netDomain}" a.domain)
-      (concatMap (as: optional (as ? as211024) as.as211024) (attrValues allAssignments))));
+      (concatMap (as: optional (as ? mesh) as.mesh) (attrValues allAssignments))));
 
     line = e: with sites.${e.site}; "${e.prefix},${country},${region},${city},\n";
   in
@@ -167,7 +167,7 @@ in
             proxyWebsockets = true;
             extraConfig = proxyHeaders;
           };
-          # Authenticated VictoriaMetrics remote-write ingest for remote boxes without `as211024`
+          # Authenticated VictoriaMetrics remote-write ingest for remote boxes not on the mesh
           "= /vm/api/v1/write" = {
             proxyPass = "http://heimdall-ctr.${domain}:8428/api/v1/write";
             extraConfig = proxyHeaders;

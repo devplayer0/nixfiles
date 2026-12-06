@@ -57,17 +57,17 @@ in
         };
         ipv6.address = net.cidr.host (index + 1) prefixes.untrusted.v6;
       };
-      as211024 = {
-        name = "as211024.${name}";
+      mesh = {
+        name = "mesh.${name}";
         domain = netDomain;
         ipv4 = {
-          address = net.cidr.host (index + 2) prefixes.as211024.v4;
-          mask = net.cidr.length prefixes.as211024.v4;
+          address = net.cidr.host (index + 2) prefixes.mesh.v4;
+          mask = net.cidr.length prefixes.mesh.v4;
           gateway = null;
         };
         ipv6 = {
-          address = net.cidr.host ((1*65536*65536*65536) + index + 1) prefixes.as211024.v6;
-          gateway = net.cidr.host ((2*65536*65536*65536) + 1) prefixes.as211024.v6;
+          address = net.cidr.host ((1*65536*65536*65536) + index + 1) prefixes.mesh.v6;
+          gateway = net.cidr.host ((2*65536*65536*65536) + 1) prefixes.mesh.v6;
         };
       };
     };
@@ -97,11 +97,11 @@ in
         ipv4.address = vips.untrusted.v4;
         ipv6.address = vips.untrusted.v6;
       };
-      router-as211024.as211024 = {
-        name = "as211024";
+      router-mesh.mesh = {
+        name = "mesh";
         domain = netDomain;
-        ipv4.address = vips.as211024.v4;
-        ipv6.address = vips.as211024.v6;
+        ipv4.address = vips.mesh.v4;
+        ipv6.address = vips.mesh.v6;
       };
     };
 
@@ -282,25 +282,25 @@ in
                   }
                 ];
 
-                "90-l2mesh-as211024" = mkMerge [
-                  (networkdAssignment "as211024" assignments.as211024)
-                  (lib.my.c.as211024.meshReplyRouting allAssignments.estuary.as211024.ipv4.address)
+                "90-l2mesh-mesh" = mkMerge [
+                  (networkdAssignment "mesh" assignments.mesh)
+                  (lib.my.c.as211024.meshReplyRouting allAssignments.estuary.mesh.ipv4.address)
                   {
-                    matchConfig.Name = "as211024";
+                    matchConfig.Name = "mesh";
                     networkConfig.IPv6AcceptRA = mkForce false;
                     routes = [
                       {
                         Destination = lib.my.c.colony.prefixes.all.v4;
-                        Gateway = allAssignments.estuary.as211024.ipv4.address;
+                        Gateway = allAssignments.estuary.mesh.ipv4.address;
                       }
 
                       {
                         Destination = lib.my.c.tailscale.prefix.v4;
-                        Gateway = allAssignments.britway.as211024.ipv4.address;
+                        Gateway = allAssignments.britway.mesh.ipv4.address;
                       }
                       {
                         Destination = lib.my.c.tailscale.prefix.v6;
-                        Gateway = allAssignments.britway.as211024.ipv6.address;
+                        Gateway = allAssignments.britway.mesh.ipv6.address;
                       }
                     ];
                   }
@@ -327,13 +327,13 @@ in
           my = {
             secrets = {
               files = {
-                "l2mesh/as211024.key" = {};
+                "l2mesh/mesh.key" = {};
               };
             };
 
             vpns = {
               l2.pskFiles = {
-                as211024 = config.age.secrets."l2mesh/as211024.key".path;
+                mesh = config.age.secrets."l2mesh/mesh.key".path;
               };
             };
             network.bbr = true;
@@ -380,7 +380,7 @@ in
                     ${lib.my.c.internalNets.nftReject}
                   }
                   chain filter-untrusted {
-                    oifname { wan, as211024 } accept
+                    oifname { wan, mesh } accept
                     reject with icmpx admin-prohibited
                   }
 
@@ -399,8 +399,8 @@ in
                   chain forward {
                     ${lib.my.c.as211024.nftTrust}
                     iifname lan-untrusted jump filter-untrusted
-                    iifname { wan, as211024 } oifname { lan-hi, lan-lo } jump filter-routing
-                    oifname as211024 accept
+                    iifname { wan, mesh } oifname { lan-hi, lan-lo } jump filter-routing
+                    oifname mesh accept
                   }
                   chain output { }
                 }
@@ -408,7 +408,7 @@ in
                   chain prerouting {
                     ${matchDaddr {
                       v4 = elemAt routersPubV4 index;
-                      v6 = assignments.as211024.ipv6.address;
+                      v6 = assignments.mesh.ipv6.address;
                     } "meta l4proto { udp, tcp } th dport domain redirect to :5353"}
                   }
                   chain postrouting {

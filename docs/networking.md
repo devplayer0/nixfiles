@@ -205,10 +205,10 @@ The public domain is `nul.ie` (`lib.my.c.pubDomain`). Each site has its own inte
 The network itself uses `as211024.net` (`lib.my.c.as211024.domain`), served by `estuary` with
 Hurricane Electric as secondary:
 
-- **Routers:** a router's own address is its mesh (`as211024`) assignment, from the
+- **Routers:** a router's own address is its `mesh` assignment, from the
   [IPv4 block](#ipv4-block)'s infrastructure /28 and the mesh /64. It's named for the interface,
-  as `as211024.<host>.<site>.as211024.net` (e.g. `as211024.estuary-vm.ams1.as211024.net`; the
-  home mesh VIP is `as211024.dub1.as211024.net`), with A and AAAA records. The zone gets a
+  as `mesh.<host>.<site>.as211024.net` (e.g. `mesh.estuary-vm.ams1.as211024.net`; the
+  home mesh VIP is `mesh.dub1.as211024.net`), with A and AAAA records. The zone gets a
   subdomain for every site with a router, and `estuary` serves the reverse zones of the /24 and
   `2a0e:97c0:4df::/48` from the same assignments.
 - **Upstream and IXP interfaces:** addresses in an upstream's or an IXP's space are also named
@@ -238,7 +238,7 @@ The internal prefixes (`lib.my.c.colony.prefixes`) are carved from `10.100.0.0/1
 | `qclk` | `10.100.4.0/24` | — | WireGuard endpoint instances in the `qclk` container |
 
 On top of that: `p2pTunnels` (`10.100.5.0/24`) holds point-to-point tunnel /30s (see
-[WireGuard tunnels](#wireguard-point-to-point-tunnels)); the `as211024` mesh is numbered
+[WireGuard tunnels](#wireguard-point-to-point-tunnels)); the `mesh` interface is numbered
 from the [IPv4 block](#ipv4-block)'s infrastructure /28 and `2a0e:97c0:4df::/64` (see
 [the L2 mesh](#the-as211024-l2-mesh)); and the
 `cust` block (`10.100.100.0/24`, `2a0e:97c0:4d2:2000::/56`) plus the `vip1`/`vip2`/`vip3`
@@ -287,7 +287,7 @@ and DNS:
 | `router-lo` | `192.168.79.254/21` | `2a0e:97c0:4d0:2::ffff/64` |
 | `router-ut` | `192.168.80.254/24` | `2a0e:97c0:4d0:3::ffff/64` |
 
-There is also a mesh-side VIP (`as211024`): `145.11.157.244` and `2a0e:97c0:4df:0:1::ffff`,
+There is also a mesh-side VIP (`mesh`): `145.11.157.244` and `2a0e:97c0:4df:0:1::ffff`,
 which the other sites use as their next-hop into the home prefixes.
 
 ### Router HA
@@ -343,7 +343,7 @@ blocks access to colony, where the home prefixes are trusted across the mesh.
   everything in `lib.my.c.internalNets`: private, CGNAT (Tailscale), link-local, multicast and
   reserved IPv4, IPv6 ULA / link-local / multicast, and our own global IPv6 prefixes. It runs
   before `forward`, whose ICMP rules would otherwise let pings through.
-- `filter-untrusted` then accepts `wan` and `as211024` (IPv6 Internet transit) and rejects the
+- `filter-untrusted` then accepts `wan` and `mesh` (IPv6 Internet transit) and rejects the
   rest.
 - Rejecting rather than dropping makes clients fall back from colony's IPv6 addresses (such as
   `git.nul.ie`'s) to IPv4 immediately.
@@ -406,7 +406,7 @@ sharing its WAN interface.
 
 ## The AS211024 L2 mesh
 
-The edge routers are joined by a layer-2 mesh, defined once as `nixos.vpns.l2.as211024` in
+The edge routers are joined by a layer-2 mesh, defined once as `nixos.vpns.l2.mesh` in
 [`nixos/boxes/colony/vms/estuary/default.nix`](../nixos/boxes/colony/vms/estuary/default.nix)
 and realised on each member by the [`l2mesh` module](../nixos/modules/l2mesh.nix):
 
@@ -418,7 +418,7 @@ and realised on each member by the [`l2mesh` module](../nixos/modules/l2mesh.nix
 
 VXLAN (VNI 211024, UDP port 4789) uses static per-peer FDB entries and UDP-encapsulated IPsec in
 Libreswan transport mode. It authenticates without encryption by default; `security.encrypt`
-switches ESP from `null-sha256` to AES-GCM. The shared `l2mesh/as211024.key` PSK is expanded into
+switches ESP from `null-sha256` to AES-GCM. The shared `l2mesh/mesh.key` PSK is expanded into
 `/run/l2mesh.secrets` when `ipsec` starts.
 
 ### ESP throughput
@@ -499,7 +499,7 @@ minus VXLAN/UDP/IPsec overhead.
   back over the mesh to `estuary` instead of out of their own upstream, which would drop it (and
   the home routers would masquerade it). `lib.my.c.as211024.meshReplyRouting` adds two policy
   rules for the /28 on their mesh interface: `main` without its default route, then the
-  `as211024` table, whose default is `estuary`.
+  `mesh` table, whose default is `estuary`.
 - **Traceroute:** every router sends ICMP errors from the address of the interface the packet
   arrived on (`icmp_errors_use_inbound_ifaddr`), as carriers do, so a hop over the mesh shows the
   router's mesh address. IPv6 has no such setting.
@@ -519,7 +519,7 @@ Because `nftTrust` accepts mesh traffic by source address, a packet from outside
 own sources must not be forwarded onto the mesh. `nftAntiSpoof` (also in `lib.my.c.as211024`) adds
 an `anti-spoof` forward chain, ahead of the main `forward` chain, that matches `own` (the
 aggregates and the private colony, home and Tailscale IPv6 prefixes) arriving on each router's
-external interfaces and leaving on `as211024`:
+external interfaces and leaving on `mesh`:
 
 - `estuary`: `wan`, the IXPs and `ifog-transit`;
 - `britway`: `veth0`;
@@ -593,7 +593,7 @@ by ColoClue. Bringing it into use is tracked in
 - **Origination:** `estuary` announces the /24 and carries it as an `unreachable` static,
   installed in the kernel, so addresses without a more specific route are dropped there.
 - **Reverse DNS:** `estuary` serves `157.11.145.in-addr.arpa` (Hurricane Electric as
-  secondary), with PTRs for every mesh (`as211024`) assignment in the block.
+  secondary), with PTRs for every `mesh` assignment in the block.
 
 ### BGP communities
 

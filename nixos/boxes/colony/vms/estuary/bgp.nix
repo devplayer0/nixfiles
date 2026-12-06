@@ -79,7 +79,7 @@ in
         ipv4 = {
           installBgp = true;
           # Our own address, for traffic `estuary` starts itself
-          sourceAddress = assignments.as211024.ipv4.address;
+          sourceAddress = assignments.mesh.ipv4.address;
         };
         ipv6.installBgp = true;
       };

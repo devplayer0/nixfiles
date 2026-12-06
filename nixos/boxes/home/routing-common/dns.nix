@@ -65,7 +65,7 @@ in
 
           outgoing = {
             # Query authoritative servers over IPv4 only. Our IPv6 default route runs over the
-            # as211024 mesh (`ip -6 route show default`), a proto-static route that isn't
+            # mesh (`ip -6 route show default`), a proto-static route that isn't
             # withdrawn when the mesh flaps (e.g. during ipsec churn) — it just blackholes. With
             # "::" here the recursor keeps picking IPv6 to reach NS, stalls on timeouts, and
             # takes recursion down with it. IPv4 upstream goes out the WAN directly and stays up;
@@ -222,8 +222,8 @@ in
               hostname = "${otherName}.${config.networking.domain}";
               server = net.cidr.host (otherIndex + 1) prefixes.hi.v4;
             }}
-            ${elemAt routers 0} IN AAAA ${allAssignments."${elemAt routers 0}".as211024.ipv6.address}
-            ${elemAt routers 1} IN AAAA ${allAssignments."${elemAt routers 1}".as211024.ipv6.address}
+            ${elemAt routers 0} IN AAAA ${allAssignments."${elemAt routers 0}".mesh.ipv6.address}
+            ${elemAt routers 1} IN AAAA ${allAssignments."${elemAt routers 1}".mesh.ipv6.address}
             boot IN CNAME river-hi.${config.networking.domain}.
 
             @ IN NS ns1
@@ -297,7 +297,7 @@ in
         # Public, through `estuary` as a secondary, which serves it to HE
         "0.d.4.0.0.c.7.9.e.0.a.2.ip6.arpa" = {
           type = "master";
-          also-notify = [ "[${allAssignments.estuary.as211024.ipv6.address}]:5353" ];
+          also-notify = [ "[${allAssignments.estuary.mesh.ipv6.address}]:5353" ];
           text = ''
             $TTL 60
             @ IN SOA ns${i}.${config.networking.domain}. dev.nul.ie. (

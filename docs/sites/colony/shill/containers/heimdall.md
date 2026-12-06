@@ -22,8 +22,8 @@ Central monitoring container running VictoriaMetrics, Grafana and `vmagent`, pub
 See the consolidated [network assignments](../../../../networking.md#box-assignments) table (this box: `heimdall`).
 
 The firewall restricts `:3000` to `middleman` and `:8428` to `middleman` (for remote boxes pushing
-through `https://graphs.nul.ie/vm/api/v1/write`), `sfh` (the `home` site scraper over `as211024`)
-and `britway` (over `as211024`).
+through `https://graphs.nul.ie/vm/api/v1/write`), `sfh` (the `home` site scraper over `mesh`)
+and `britway` (over `mesh`).
 
 ## Persistence
 

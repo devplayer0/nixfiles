@@ -97,6 +97,6 @@ assignment, restricted to the `hi` and `lo` prefixes.
 - [`nixos/boxes/home/palace/vms/river.nix`](../../../nixos/boxes/home/palace/vms/river.nix) — box
   config: pppd, WAN VLANs, `wan-online.target` hooks, netboot server, NVMe-oF boot.
 - [`nixos/boxes/home/routing-common/default.nix`](../../../nixos/boxes/home/routing-common/default.nix) —
-  shared router definition (assignments, firewall/NAT, `as211024`).
+  shared router definition (assignments, firewall/NAT, `mesh`).
 - [`nixos/boxes/home/palace/vms/default.nix`](../../../nixos/boxes/home/palace/vms/default.nix) —
   the VM definition on `palace` (dedicated RDMA VF, trunk VF, macvtap and ESP disk).

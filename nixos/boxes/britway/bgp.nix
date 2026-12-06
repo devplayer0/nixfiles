@@ -40,7 +40,7 @@ in
         directInterfaces = [ "veth0" ];
 
         # estuary's Routinator, over the mesh (britway has no memory to spare for one)
-        rpki.validators.estuary.address = allAssignments.estuary.as211024.ipv6.address;
+        rpki.validators.estuary.address = allAssignments.estuary.mesh.ipv6.address;
 
         sessions = {
           bgptools = lib.my.bgp.bgptools {
