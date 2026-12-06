@@ -1,7 +1,7 @@
 {
   nixos.systems.palace.configuration = { lib, config, allAssignments, ... }:
   let
-    inherit (lib) mapAttrs fileContents;
+    inherit (lib) mapAttrs genAttrs fileContents;
     inherit (lib.my.nft) matchSaddr;
 
     # `slop-cannon`'s vsock address; the kernel reports it for every connection from the guest
@@ -107,6 +107,33 @@
             }
           ];
         };
+        dns = {
+          action = "ask";
+          leases = [ "5m" "1h" ];
+          rules = [
+            {
+              match.action = "list";
+              action = "auto";
+            }
+            # A wrong delegation hands a subdomain to someone else's nameservers
+            {
+              match.type = "NS";
+              action = "ask";
+              leases = [ ];
+              confirm = "passkey";
+            }
+          ];
+        };
+        # Writes always ask without leases, whatever the policy says
+        ripe = {
+          action = "ask";
+          rules = map
+            (action: {
+              match.action = action;
+              action = "auto";
+            })
+            [ "get" "diff" ];
+        };
       };
 
       requesters.slop-cannon = {
@@ -148,6 +175,26 @@
         enable = true;
         identityFile = config.age.secrets."palace/slop-broker-age.key".path;
         names = mapAttrs (_: fileContents) lib.my.c.ageKeyFiles;
+      };
+
+      # Records in the Cloudflare zones, beyond what Nix config manages. Agents may delegate
+      # subdomains (`NS`), but the policy makes each one need a passkey.
+      dns = {
+        enable = true;
+        providers.cloudflare.tokenFile = config.age.secrets."palace/slop-broker-cloudflare-token".path;
+        zones = genAttrs [ "nul.ie" "ckos.ie" "hentai.engineer" ] (_: {
+          provider = "cloudflare";
+          denyTypes = [ "MX" "SOA" ];
+        });
+      };
+
+      # The credentials file is `<key ID>:<key>`
+      ripe = {
+        enable = true;
+        maintainers.DEVPLAYER0-MNT = {
+          apiKeyFile = config.age.secrets."palace/slop-broker-ripe-credentials".path;
+          expires = "2027-12-01";
+        };
       };
 
       # `approve.slop.nul.ie`, published by `middleman`; approvers sign in with Pocket ID
