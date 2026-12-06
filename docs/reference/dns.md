@@ -54,6 +54,8 @@ These zones are served by [`estuary`](../sites/colony/estuary.md); their source 
 | `graeme` | `AAAA` | `2a0e:97c0:4d2:13::8` |
 | `graeme-oci` | `A` | `10.100.3.8` |
 | `graeme-oci` | `AAAA` | `2a0e:97c0:4d2:13::8` |
+| `heimdall-ctr` | `A` | `10.100.2.12` |
+| `heimdall-ctr` | `AAAA` | `2a0e:97c0:4d2:12::c` |
 | `hillcrest-tun` | `A` | `10.100.5.2` |
 | `http` | `A` | `94.142.240.44` |
 | `http` | `AAAA` | `2a0e:97c0:4d2:12::2` |
@@ -139,6 +141,7 @@ These zones are served by [`estuary`](../sites/colony/estuary.md); their source 
 | `10.100.2.9` | `waffletail-ctr.ams1.int.nul.ie.` |
 | `10.100.2.10` | `qclk-ctr.ams1.int.nul.ie.` |
 | `10.100.2.11` | `gam-ctr.ams1.int.nul.ie.` |
+| `10.100.2.12` | `heimdall-ctr.ams1.int.nul.ie.` |
 | `10.100.3.2` | `valheim-oci.ams1.int.nul.ie.` |
 | `10.100.3.3` | `simpcraft-oci.ams1.int.nul.ie.` |
 | `10.100.3.4` | `simpcraft-staging-oci.ams1.int.nul.ie.` |
@@ -171,6 +174,7 @@ These zones are served by [`estuary`](../sites/colony/estuary.md); their source 
 | `2a0e:97c0:4d2:12::9` | `waffletail-ctr.ams1.int.nul.ie.` |
 | `2a0e:97c0:4d2:12::a` | `qclk-ctr.ams1.int.nul.ie.` |
 | `2a0e:97c0:4d2:12::b` | `gam-ctr.ams1.int.nul.ie.` |
+| `2a0e:97c0:4d2:12::c` | `heimdall-ctr.ams1.int.nul.ie.` |
 | `2a0e:97c0:4d2:13::2` | `valheim-oci.ams1.int.nul.ie.` |
 | `2a0e:97c0:4d2:13::3` | `simpcraft-oci.ams1.int.nul.ie.` |
 | `2a0e:97c0:4d2:13::4` | `simpcraft-staging-oci.ams1.int.nul.ie.` |

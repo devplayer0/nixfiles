@@ -205,6 +205,33 @@
 | `my.librespeed.frontend.servers` | list of attribute set of unspecified value | `{ }` | Server configs. |
 | `my.librespeed.frontend.webroot` | package | — | Frontend webroot. |
 
+## `monitoring` — [`nixos/modules/monitoring.nix`](../../nixos/modules/monitoring.nix)
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `my.monitoring.enable` | boolean | `false` | Whether to export Prometheus metrics from this box. |
+| `my.monitoring.exporters.node.enable` | boolean | `true` | Whether to run `prometheus-node-exporter`. |
+| `my.monitoring.exporters.node.enabledCollectors` | list of string | `[ "systemd" "processes" "tcpstat" "ethtool" ]` | Extra `node_exporter` collectors to enable. |
+| `my.monitoring.extraTargets` | list of (submodule) | `[ ]` | Additional Prometheus targets exposed by this box. |
+| `my.monitoring.extraTargets.*.address` | null or string | `null` | Override target host/IP (defaults to the box's `scrapeAddress`). |
+| `my.monitoring.extraTargets.*.job` | string | `null` | Prometheus scrape job name. |
+| `my.monitoring.extraTargets.*.labels` | attribute set of string | `{ }` | Extra Prometheus labels for this target. |
+| `my.monitoring.extraTargets.*.path` | string | `"/metrics"` | HTTP path for metrics. |
+| `my.monitoring.extraTargets.*.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `null` | TCP port to scrape. |
+| `my.monitoring.labels` | attribute set of string | `{ }` | Extra Prometheus labels attached to every target scraped from this box. |
+| `my.monitoring.scrapeAddress` | string | `"127.0.0.1"` | Address the site's `vmagent` uses to scrape this box. |
+| `my.monitoring.scraper.enable` | boolean | `false` | Whether this box runs `vmagent` to scrape its site (or itself on remote boxes) and remote-write to VictoriaMetrics. |
+| `my.monitoring.scraper.maxDiskUsage` | string | `"512MB"` | Maximum on-disk buffer size for `vmagent` when the remote-write target is unreachable. |
+| `my.monitoring.scraper.remoteWriteUrl` | string | `"https://graphs.nul.ie/vm/api/v1/write"` | VictoriaMetrics remote-write endpoint URL. |
+| `my.monitoring.scraper.scrapeInterval` | string | `"15s"` | Default `vmagent` scrape interval. |
+| `my.monitoring.site` | one of "colony", "home", "remote" | `"remote"` | Site this box belongs to; determines which `vmagent` scrapes it. |
+| `my.monitoring.targets` | list of (submodule) | `[ { address = null; job = "node"; labels = { }; path = "/metrics"; port = 9100; } ]` | Resolved list of Prometheus targets exposed by this box. |
+| `my.monitoring.targets.*.address` | null or string | `null` | Override target host/IP (defaults to the box's `scrapeAddress`). |
+| `my.monitoring.targets.*.job` | string | `null` | Prometheus scrape job name. |
+| `my.monitoring.targets.*.labels` | attribute set of string | `{ }` | Extra Prometheus labels for this target. |
+| `my.monitoring.targets.*.path` | string | `"/metrics"` | HTTP path for metrics. |
+| `my.monitoring.targets.*.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `null` | TCP port to scrape. |
+
 ## `netboot` — [`nixos/modules/netboot`](../../nixos/modules/netboot)
 
 | Option | Type | Default | Description |
