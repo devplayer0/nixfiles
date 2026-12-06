@@ -35,6 +35,14 @@
           owner = "root";
           mode = "0400";
         };
+        "palace/slop-broker-cloudflare-token" = {
+          owner = "root";
+          mode = "0400";
+        };
+        "palace/slop-broker-ripe-credentials" = {
+          owner = "root";
+          mode = "0400";
+        };
       };
 
       vms.instances.slop-cannon.qemuFlags = [ "device vhost-vsock-pci,guest-cid=${toString slopCannonCid}" ];
