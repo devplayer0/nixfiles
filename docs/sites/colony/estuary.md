@@ -89,7 +89,7 @@ HE is secondary for all but the private `100.10.in-addr.arpa`.
 
 - **Home reverse zone:** `estuary` is a secondary for `2a0e:97c0:4d0::/48`, transferred over the
   mesh from the home routers (which NOTIFY it), and passes it on to HE.
-- **NS sets:** the public zones list `lib.my.c.as211024.nameservers`: `ns.ams1.int.nul.ie`
+- **NS sets:** the public zones (including `ams1.int.nul.ie`) list `lib.my.c.as211024.nameservers`: `ns.ams1.int.nul.ie`
   (`estuary`'s own `public` addresses), `ns2.ams1.int.nul.ie` (its ColoClue addresses) and HE's
   `ns1`–`ns5.he.net`.
 
@@ -100,8 +100,8 @@ HE is secondary for all but the private `100.10.in-addr.arpa`.
 - AXFR is allowed to HE.net's secondary and the trusted internal/site-egress sources used by the
   generated DNS reference.
 - `_acme-challenge` is a LUA `TXT` record answered from a file (DNS-01 issuance). HE can't
-  serve `LUA`, so zones it also serves delegate `_acme-challenge` to a child zone only `estuary`
-  serves (`_acme-challenge.as211024.net`).
+  serve `LUA`, so `ams1.int.nul.ie` and `as211024.net` delegate `_acme-challenge` to child zones
+  only `estuary` serves.
 - Reached publicly via the NAT redirect of port 53 → 5353; the `base` side also
   accepts DNS directly.
 

@@ -19,6 +19,26 @@ let
   ifaceRecords = iface:
     map (a: addrRecord (ifaceName iface) (head (splitString "/" a)))
       config.systemd.network.networks."85-${iface}".address;
+  # Child zone for DNS-01 challenges: secondaries (HE) can't serve the `LUA` record, so only
+  # `estuary` serves it
+  acmeZone = {
+    type = "master";
+    text = ''
+      $TTL 3
+      @ IN SOA ns.${config.networking.domain}. dev.nul.ie. (
+          @@SERIAL@@ ; serial
+          3h ; refresh
+          1h ; retry
+          1w ; expire
+          1h ; minimum
+        )
+
+      @ IN NS ns.${config.networking.domain}.
+      @ IN NS ns2.${config.networking.domain}.
+
+      @ IN LUA TXT @@FILE@@
+    '';
+  };
   foreignRecords = concatStringsSep "\n" (
     map (addrRecord (ifaceName "wan")) [ assignments.internal.ipv4.address assignments.internal.ipv6.address ]
     ++ concatMap ifaceRecords [ "ifog-transit" "clue-ix" "frys-ix" "nl-ix" "fogixp" ]
@@ -159,7 +179,7 @@ in
                 1h ; minimum
               )
 
-            @ IN NS ns
+            ${publicNameservers}
             ns IN A ${assignments.public.ipv4.address}
             ns IN AAAA ${assignments.as211024.ipv6.address}
             ns2 IN ALIAS ${config.networking.fqdn}.
@@ -201,10 +221,9 @@ in
             hillcrest-tun IN A ${net.cidr.host 2 prefixes.hillcrest.v4}
             john-valorant-tun IN A ${net.cidr.host 2 prefixes.john-valorant.v4}
 
-            $TTL 3
-            _acme-challenge IN LUA TXT @@FILE@@
+            _acme-challenge IN NS ns
+            _acme-challenge IN NS ns2
 
-            $TTL 60
             ${lib.my.dns.fwdRecords {
               inherit allAssignments names;
               domain = config.networking.domain;
@@ -254,24 +273,8 @@ in
             }}
           '';
         };
-        "_acme-challenge.${netDomain}" = {
-          type = "master";
-          text = ''
-            $TTL 60
-            @ IN SOA ns.${config.networking.domain}. dev.nul.ie. (
-                @@SERIAL@@ ; serial
-                3h ; refresh
-                1h ; retry
-                1w ; expire
-                1h ; minimum
-              )
-
-            @ IN NS ns.${config.networking.domain}.
-            @ IN NS ns2.${config.networking.domain}.
-
-            @ IN LUA TXT @@FILE@@
-          '';
-        };
+        "_acme-challenge.${config.networking.domain}" = acmeZone;
+        "_acme-challenge.${netDomain}" = acmeZone;
         "${netDomain}" = {
           type = "master";
           text = ''
@@ -293,7 +296,6 @@ in
               "aAADoSq9xXfrlZjll2O7IRdAGQ9gnJPzljgcVTkwUKoBMO7pG4KXANyqDzhDufjU4bF9XOxnu3938NM+Tt+fs8Bwoc7HMGPQLK+Ay2Wi1azuAOOKyOpd/ckxhXq2xGPnTW11gCsiXguLopg1b7/4kQXWNux6kFwIDAQAB" )
 
             @ IN ALIAS http.${config.networking.domain}.
-            ; Only `estuary` can serve the `LUA` record for DNS-01, so it gets a zone of its own
             _acme-challenge IN NS ns.${config.networking.domain}.
             _acme-challenge IN NS ns2.${config.networking.domain}.
 
