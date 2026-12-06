@@ -2,7 +2,7 @@
 let
   inherit (lib) mkMerge mkAfter getExe;
   inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.colony) prefixes;
+  inherit (lib.my.c.colony) prefixes s3Keys;
 
   # Pocket ID login source, client `gitea` (declared on `middleman`)
   oidcSource = "id.${pubDomain}";
@@ -40,7 +40,7 @@ in
             ''
               gitea_extra_setup() {
                 chmod u+w '${confPath}'
-                ${repSec} '#miniosecret#' '${config.age.secrets."gitea/minio.txt".path}' '${confPath}'
+                ${repSec} '#s3secret#' '${config.age.secrets."gitea/s3.txt".path}' '${confPath}'
                 chmod u-w '${confPath}'
               }
 
@@ -155,8 +155,8 @@ in
             STORAGE_TYPE = "minio";
             SERVE_DIRECT = true;
             MINIO_ENDPOINT = "s3.${pubDomain}";
-            MINIO_ACCESS_KEY_ID = "gitea";
-            MINIO_SECRET_ACCESS_KEY = "#miniosecret#";
+            MINIO_ACCESS_KEY_ID = s3Keys.gitea;
+            MINIO_SECRET_ACCESS_KEY = "#s3secret#";
             MINIO_BUCKET = "gitea";
             MINIO_LOCATION = "eu-central-1";
             MINIO_USE_SSL = true;

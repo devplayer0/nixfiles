@@ -2,7 +2,7 @@
 let
   inherit (lib) mkForce;
   inherit (lib.my) net;
-  inherit (lib.my.c.colony) domain prefixes;
+  inherit (lib.my.c.colony) domain prefixes s3Keys;
 in
 {
   nixos.systems.toot = { config, ... }: {
@@ -142,7 +142,7 @@ in
                 extraConfig = {
                   S3_ENABLED = "true";
                   S3_BUCKET = "mastodon";
-                  AWS_ACCESS_KEY_ID = "mastodon";
+                  AWS_ACCESS_KEY_ID = s3Keys.mastodon;
                   S3_ENDPOINT = "https://s3.nul.ie/";
                   S3_REGION = "eu-central-1";
                   S3_PROTOCOL = "https";
@@ -174,7 +174,10 @@ in
 
             bluesky-pds = {
               enable = true;
-              environmentFiles = [ config.age.secrets."toot/pds.env".path ];
+              environmentFiles = [
+                config.age.secrets."toot/pds.env".path
+                config.age.secrets."toot/pds-s3.env".path
+              ];
               settings = {
                 PDS_HOSTNAME = "pds.nul.ie";
                 PDS_PORT = pdsPort;
@@ -183,7 +186,7 @@ in
                 PDS_BLOBSTORE_S3_BUCKET = "pds";
                 PDS_BLOBSTORE_S3_ENDPOINT = "https://s3.nul.ie/";
                 PDS_BLOBSTORE_S3_REGION = "eu-central-1";
-                PDS_BLOBSTORE_S3_ACCESS_KEY_ID = "pds";
+                PDS_BLOBSTORE_S3_ACCESS_KEY_ID = s3Keys.pds;
                 PDS_BLOB_UPLOAD_LIMIT = "52428800";
 
                 PDS_EMAIL_FROM_ADDRESS = "pds@nul.ie";

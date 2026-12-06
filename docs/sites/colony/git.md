@@ -17,9 +17,9 @@ The Git forge at `git.nul.ie` (self-registration disabled), configured in
 - Backed by PostgreSQL on [`colony-psql`](shill/containers/colony-psql.md) (waited on via
   `lib.my.systemdAwaitPostgres`), with `database.MAX_OPEN_CONNS` capped so web spikes on Gitea
   cannot exhaust PostgreSQL connections for other services.
-- LFS enabled; all object storage (incl. LFS and packages) is on MinIO at `s3.nul.ie` (bucket
-  `gitea`, on [`object`](shill/containers/object.md)) — the secret is spliced into `app.ini` at
-  startup.
+- LFS enabled; all object storage (incl. LFS and packages) is on Garage at `s3.nul.ie` (bucket
+  `gitea`, on [`object`](shill/containers/object.md)) — the secret (`gitea/s3.txt`, shared with
+  `object`) is spliced into `app.ini` at startup.
 - Mail goes out via `mail.nul.ie`, including the issue-reply incoming-mail poller.
 - **Sign-in with Pocket ID:** `preStart` adds or updates the `id.nul.ie` OpenID Connect login
   source. The client `gitea` and its secret `gitea/oidc-secret.txt` are declared on

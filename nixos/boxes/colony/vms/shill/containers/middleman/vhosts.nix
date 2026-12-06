@@ -600,10 +600,10 @@ in
       };
     };
 
-    minio =
+    object =
     let
       host = "object-ctr.${domain}";
-      s3Upstream = "http://${host}:9000";
+      s3Upstream = "http://${host}:3900";
       extraConfig = ''
         chunked_transfer_encoding off;
         ignore_invalid_headers off;
@@ -641,6 +641,31 @@ in
             extraConfig = proxyHeaders;
           };
         };
+        useACMEHost = pubDomain;
+      };
+      # Garage serves anonymous reads from `s3_web` (`:3902`), not `s3_api` (`:3900`). Route
+      # unauthenticated GET/HEAD on the Mastodon bucket there; authenticated API requests still
+      # go to `s3_api`.
+      "mastodon.s3.${pubDomain}" = {
+        inherit extraConfig;
+        locations."/".extraConfig = ''
+          set $s3_public 0;
+          if ($request_method ~ ^(GET|HEAD)$) {
+            set $s3_public 1;
+          }
+          if ($http_authorization != "") {
+            set $s3_public 0;
+          }
+          if ($args ~* "(^|&)X-Amz-Signature=") {
+            set $s3_public 0;
+          }
+          set $s3_port 3900;
+          if ($s3_public = 1) {
+            set $s3_port 3902;
+          }
+          set $s3_target "http://${host}:$s3_port";
+          proxy_pass $s3_target;
+        '';
         useACMEHost = pubDomain;
       };
       "s3.${pubDomain}" = {
@@ -704,7 +729,7 @@ in
     hosts
     (defaultsFor hosts)
 
-    minio
-    (defaultsFor minio)
+    object
+    (defaultsFor object)
   ];
 }

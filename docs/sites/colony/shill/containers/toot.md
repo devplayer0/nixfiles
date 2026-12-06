@@ -13,9 +13,9 @@ PDS** — the Mastodon instance ("toots") is **currently disabled**.
 
 The active service listens on port 3000 as `pds.nul.ie`, fronted by [middleman](middleman.md),
 which also redirects `/.well-known/atproto-did` here. It requires invites, applies an upload-size
-limit, and stores blobs in [object](object.md)'s `pds` MinIO bucket. Federation uses the standard
-Bluesky services and crawlers. `toot/pds.env` supplies secrets, including S3 credentials, and mail
-comes from `pds@nul.ie`.
+limit, and stores blobs in [object](object.md)'s `pds` Garage bucket. Federation uses the standard
+Bluesky services and crawlers. `toot/pds.env` and `toot/pds-s3.env` (shared with `object` for the
+Garage key) supply secrets, and mail comes from `pds@nul.ie`.
 
 ### Mastodon
 
@@ -23,7 +23,7 @@ Mastodon is disabled with `services.mastodon.enable = false`, but its configurat
 
 - `nul.ie` is the local domain and `toot.nul.ie` the web domain.
 - PostgreSQL runs on [colony-psql](colony-psql.md), with local Redis and SMTP through `mail.nul.ie`.
-- Media uses the `mastodon` MinIO bucket, a configured streaming-process pool, and periodic cleanup.
+- Media uses the `mastodon` Garage bucket, a configured streaming-process pool, and periodic cleanup.
 - [middleman](middleman.md) still proxies the dead vhost and `.well-known` endpoints.
 
 The removed `otpSecretFile` option must be addressed before the service can return.

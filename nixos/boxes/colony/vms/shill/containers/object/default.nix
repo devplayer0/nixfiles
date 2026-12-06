@@ -96,14 +96,15 @@ in
             server.enable = true;
 
             minio = {
-              enable = true;
+              # Stopped after cutting over to Garage; kept intact for the rollback window.
+              enable = false;
               region = "eu-central-1";
               browser = true;
               rootCredentialsFile = config.age.secrets."object/minio.env".path;
               dataDir = [ "/mnt/minio" ];
             };
 
-            tmproot.persistence.config.directories = mkIf (config.my.tmproot.persistence.dir != null) [
+            tmproot.persistence.config.directories = mkIf (config.my.minio.enable && config.my.tmproot.persistence.dir != null) [
               {
                 directory = config.my.minio.configDir;
                 user = "minio";
@@ -212,7 +213,7 @@ in
                 };
               };
 
-              minio = {
+              minio = mkIf config.my.minio.enable {
                 environment = {
                   MINIO_ROOT_USER = "minioadmin";
                   MINIO_DOMAIN = "s3.nul.ie";
