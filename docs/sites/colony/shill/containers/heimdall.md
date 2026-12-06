@@ -13,9 +13,11 @@ Central monitoring container running VictoriaMetrics, Grafana and `vmagent`, pub
   every `15s` and HTTP Basic Auth (`metrics`, password from `heimdall/ingest-password.txt`).
 - **Grafana** — web UI on `:3000`, published at `https://graphs.nul.ie` with native Pocket ID OIDC
   sign-in (`admins` group mapped to Grafana Admin). VictoriaMetrics is provisioned as the default
-  datasource alongside a read-only `Standard` folder of pinned Grafana.com dashboards.
-- **`vmagent`** — enabled via `my.monitoring.scraper.enable`; scrapes all `colony` boxes derived
-  from `systems` plus local Grafana and `vmagent` metrics, and writes to local VictoriaMetrics.
+  datasource alongside a read-only `Standard` folder of pinned Grafana.com dashboards (node,
+  VictoriaMetrics, `vmagent`, PostgreSQL, nginx VTS, Synapse, Podman and Gitea).
+- **`vmagent`** — enabled via `my.monitoring.scraper.enable`; scrapes all `colony` boxes and
+  service exporters derived from `systems` plus local Grafana and `vmagent` metrics, and writes to
+  local VictoriaMetrics.
 
 ## Network assignments
 

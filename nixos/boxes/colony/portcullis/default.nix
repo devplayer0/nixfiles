@@ -96,6 +96,8 @@ in
             ];
             http-listen = [
               "127.0.0.1:8323"
+              "${assignments.hi.ipv4.address}:8323"
+              "[${assignments.hi.ipv6.address}]:8323"
             ];
           };
         };
@@ -185,6 +187,13 @@ in
           };
 
           server.enable = true;
+
+          monitoring.extraTargets = [
+            {
+              job = "routinator";
+              port = 8323;
+            }
+          ];
 
           # Routinator's RTR. The home routers only let trusted networks into `hi`.
           firewall.tcp.allowed = [ 3323 ];

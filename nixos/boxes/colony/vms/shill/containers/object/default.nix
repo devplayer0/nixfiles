@@ -95,6 +95,13 @@ in
             deploy.enable = false;
             server.enable = true;
 
+            monitoring.extraTargets = [
+              {
+                job = "garage";
+                port = garageAdminPort;
+              }
+            ];
+
             minio = {
               # Stopped after cutting over to Garage; kept intact for the rollback window.
               enable = false;

@@ -34,6 +34,14 @@ in
             deploy.enable = false;
             server.enable = true;
 
+            monitoring.extraTargets = [
+              {
+                job = "synapse";
+                port = 9091;
+                path = "/_synapse/metrics";
+              }
+            ];
+
             secrets = {
               key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGGx50oGzm5TsaB5R6f/daFPc5QNkmM15uc9/kiBxKaY";
               files = {
@@ -105,6 +113,7 @@ in
                 web_client_location = "https://element.${pubDomain}";
                 admin_contact = "dev@nul.ie";
                 prescence.enabled = true;
+                enable_metrics = true;
 
                 listeners = [
                   {
@@ -118,6 +127,18 @@ in
                       {
                         compress = false;
                         names = [ "client" "federation" ];
+                      }
+                    ];
+                  }
+                  {
+                    bind_addresses = [ "::" ];
+                    port = 9091;
+                    type = "http";
+                    tls = false;
+                    resources = [
+                      {
+                        compress = false;
+                        names = [ "metrics" ];
                       }
                     ];
                   }

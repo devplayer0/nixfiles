@@ -167,6 +167,9 @@ in
                       };
 
                       locations = {
+                        # Internal Prometheus metrics scraped directly by `heimdall`
+                        "= /metrics".return = "404";
+
                         # API archive downloads still go through Anubis and the heavy-route cap.
                         "~ ^/api/v1/repos/[^/]+/[^/]+/archive/" = {
                           proxyPass = giteaTarget;

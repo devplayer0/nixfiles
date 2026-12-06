@@ -87,6 +87,21 @@ in
             };
 
             paseo-relay.enable = true;
+
+            monitoring.extraTargets = [
+              {
+                job = "paseo-relay";
+                port = config.my.monitoring.exporters.nginxVts.port;
+                path = "/paseo-relay";
+                openFirewall = false;
+              }
+              {
+                job = "oauth2-proxy";
+                port = config.my.monitoring.exporters.nginxVts.port;
+                path = "/oauth2-proxy";
+                openFirewall = false;
+              }
+            ];
           };
 
           users = {
@@ -180,7 +195,6 @@ in
               enable = true;
               enableReload = true;
               additionalModules = with pkgs.nginxModules; [
-                vts
                 fancyindex
               ];
 
@@ -206,8 +220,6 @@ in
                 # caching
                 proxy_cache_path /var/cache/nginx levels=1:2 keys_zone=CACHE:10m inactive=7d max_size=4g;
 
-                vhost_traffic_status_zone;
-
                 map $upstream_status $nix_cache_control {
                   "~20(0|6)" "public, max-age=315360000, immutable";
                 }
@@ -215,6 +227,19 @@ in
                   "~20(0|6)" "Thu, 31 Dec 2037 23:55:55 GMT";
                 }
               '';
+
+              virtualHosts."_monitoring_vts" = mkIf (config.my.monitoring.enable && config.my.monitoring.exporters.nginxVts.enable) {
+                locations = {
+                  "= /paseo-relay" = {
+                    proxyPass = "http://127.0.0.1:${toString config.my.paseo-relay.port}/metrics";
+                    extraConfig = "access_log off;";
+                  };
+                  "= /oauth2-proxy" = {
+                    proxyPass = "http://127.0.0.1:44180/metrics";
+                    extraConfig = "access_log off;";
+                  };
+                };
+              };
             };
           };
         }

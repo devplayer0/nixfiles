@@ -166,11 +166,21 @@ in
             # Match the runner's job timeout; the default (3h) fails long builds that are still running
             ENDLESS_TASK_TIMEOUT = "8h";
           };
+          metrics = {
+            ENABLED = true;
+          };
         };
       };
     };
 
     my = {
+      monitoring.extraTargets = [
+        {
+          job = "gitea";
+          port = 3000;
+        }
+      ];
+
       secrets = {
         files =
         let

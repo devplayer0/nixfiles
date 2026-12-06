@@ -4,8 +4,8 @@ let
 in
 {
   config = {
-    # RPKI validator for both edge routers: britway reaches it over the mesh, and `middleman`
-    # publishes the UI (nothing else may reach its HTTP server directly)
+    # RPKI validator for both edge routers: britway reaches it over the mesh, `middleman`
+    # publishes the UI and `heimdall` scrapes `/metrics` (nothing else may reach its HTTP server).
     services.routinator = {
       enable = true;
       settings = {
@@ -25,13 +25,22 @@ in
     # Retry if the addresses aren't up yet
     systemd.services.routinator.serviceConfig.RestartSec = 5;
 
-    my.firewall.extraRules = ''
-      table inet filter {
-        chain input {
-          iifname mesh tcp dport 3323 accept
-          ${matchInet allAssignments.middleman.internal (fam: addr: "iifname base ${fam} saddr ${addr} tcp dport 8323 accept")}
+    my = {
+      monitoring.extraTargets = [
+        {
+          job = "routinator";
+          port = 8323;
         }
-      }
-    '';
+      ];
+
+      firewall.extraRules = ''
+        table inet filter {
+          chain input {
+            iifname mesh tcp dport 3323 accept
+            ${matchInet allAssignments.middleman.internal (fam: addr: "iifname base ${fam} saddr ${addr} tcp dport 8323 accept")}
+          }
+        }
+      '';
+    };
   };
 }

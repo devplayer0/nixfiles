@@ -182,6 +182,7 @@ in
               "androidtv_remote"
               "heos"
               "mqtt"
+              "prometheus"
               "wled"
             ];
             extraPackages = python3Packages: with python3Packages; [
@@ -199,6 +200,7 @@ in
             configWritable = false;
             config = {
               default_config = {};
+              prometheus = {};
               homeassistant = {
                 name = "Home";
                 unit_system = "metric";
