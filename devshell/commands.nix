@@ -47,14 +47,14 @@ in
           export SLOP_BROKER=ssh:slop@palace.h.nul.ie
           export SLOP_SSH="ssh -i $key -o IdentitiesOnly=yes -o IdentityAgent=none"
         fi
-        exec ${pkgs.slop-broker}/bin/slop "$@"
+        exec ${pkgs.slop}/bin/slop "$@"
       '';
     }
     {
       name = "slop-approve";
       category = "utilities";
       help = "Answer slop-broker requests; its key stays outside the checkout, where agents can't read it";
-      command = ''exec ${pkgs.slop-broker}/bin/slop-approve "$@"'';
+      command = ''exec ${pkgs.slop-approve}/bin/slop-approve "$@"'';
     }
     {
       name = "ragenix";

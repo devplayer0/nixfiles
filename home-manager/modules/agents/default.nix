@@ -5,7 +5,7 @@ let
 
   cfg = config.my.agents;
   agentPkgs = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
-  slopGuide = "${pkgs.slop-broker}/share/slop-broker/slop-tools.md";
+  slopGuide = "${pkgs.slop}/share/slop-broker/slop-tools.md";
 
   # Claude takes individual rule files. Codex and Antigravity share one `AGENTS.md`.
   rules = optionalAttrs cfg.slop.enable { slop = slopGuide; }
@@ -22,7 +22,7 @@ in
   };
 
   config = mkIf cfg.enable {
-    home.packages = optional cfg.slop.enable pkgs.slop-broker;
+    home.packages = optional cfg.slop.enable pkgs.slop;
     home.file = mkIf (cfg.antigravity.enable && rules != { }) {
       ".gemini/AGENTS.md".source = agentContext;
     };
