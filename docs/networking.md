@@ -511,6 +511,21 @@ as noted in [`routing-common/dns.nix`](../nixos/boxes/home/routing-common/dns.ni
 snippet in `lib.my.c.as211024` admits trusted colony, home, mesh and Tailscale prefixes at the edge
 firewalls.
 
+### Spoofed sources
+
+Because `nftTrust` accepts mesh traffic by source address, a packet from outside claiming one of our
+own sources must not be forwarded onto the mesh. `nftAntiSpoof` (also in `lib.my.c.as211024`) adds
+an `anti-spoof` chain at the `raw` prerouting priority that matches `own` (the aggregates and the
+private colony, home and Tailscale IPv6 prefixes) arriving on each router's external interfaces:
+
+- `estuary`: `wan`, the IXPs and `ifog-transit`;
+- `britway`: `veth0`;
+- `river` and `stream`: `wan`.
+
+Tailscale's IPv4 prefix is left out, as other networks' routers also use that shared space. For
+now the chain only counts matches (`nft list chain inet filter anti-spoof`); it will drop them once
+the counters show nothing legitimate arrives that way.
+
 ## BGP
 
 Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on `estuary`);

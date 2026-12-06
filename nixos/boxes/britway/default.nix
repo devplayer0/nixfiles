@@ -158,6 +158,8 @@ in
                 trustedInterfaces = [ "tailscale0" ];
                 extraRules = ''
                   table inet filter {
+                    ${lib.my.c.as211024.nftAntiSpoof "veth0"}
+
                     chain forward {
                       ${lib.my.c.as211024.nftTrust}
                       oifname as211024 accept

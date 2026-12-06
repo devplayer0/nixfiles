@@ -344,6 +344,8 @@ in
               in
               ''
                 table inet filter {
+                  ${lib.my.c.as211024.nftAntiSpoof "wan"}
+
                   chain input {
                     ${lib.my.c.as211024.nftTrust}
                     iifname base meta l4proto { udp, tcp } th dport domain accept

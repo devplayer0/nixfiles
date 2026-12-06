@@ -479,6 +479,8 @@ in
                   define ixps = { clue-ix, frys-ix, nl-ix, fogixp, ifog-transit }
 
                   table inet filter {
+                    ${lib.my.c.as211024.nftAntiSpoof "{ wan, $ixps }"}
+
                     chain input {
                       iifname base meta l4proto { udp, tcp } th dport domain accept
                     }

@@ -1,6 +1,6 @@
 { lib }:
 let
-  inherit (lib) concatStringsSep range;
+  inherit (lib) attrValues concatStringsSep range;
 in
 rec {
   # See https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/misc/ids.nix
@@ -523,6 +523,26 @@ rec {
       ];
     };
     nftTrust = lib.my.nft.matchInet trusted (fam: addr: "iifname as211024 ${fam} saddr ${addr} accept");
+    # Our own space, which never legitimately arrives from outside the network. Leaves out
+    # Tailscale's IPv4 prefix, as other networks' routers use the same shared space.
+    own = {
+      v4 = [
+        aggregates.v4
+        colony.prefixes.as211024.v4
+        colony.prefixes.all.v4
+        home.prefixes.all.v4
+      ];
+      v6 = attrValues aggregates.v6 ++ [ tailscale.prefix.v6 ];
+    };
+    # Spoofing filter for a box's external interfaces (an nftables set or name): `nftTrust`
+    # accepts mesh traffic by source, so our own sources from outside must not reach the mesh
+    # TODO: Drop as well as count once the counters show nothing legitimate matches
+    nftAntiSpoof = ifaces: ''
+      chain anti-spoof {
+        type filter hook prerouting priority raw; policy accept;
+        ${lib.my.nft.matchInet own (fam: addr: "iifname ${ifaces} ${fam} saddr ${addr} counter")}
+      }
+    '';
   };
 
   # Non-public destinations, plus our own IPv6 prefixes (trusted across the mesh), for keeping
