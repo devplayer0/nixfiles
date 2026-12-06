@@ -186,8 +186,9 @@ rec {
       vip2 = "94.142.242.254/31";
       vip3 = "94.142.241.117/32";
 
+      # The routers' own addresses, public over IPv4 too
       as211024 = {
-        v4 = subnet 8 50 all.v4;
+        v4 = lib.my.c.as211024.blocks.v4.infra;
         v6 = "2a0e:97c0:4df::/64";
       };
       home.v6 = "2a0e:97c0:4d0::/48";
@@ -528,11 +529,41 @@ rec {
     own = {
       v4 = [
         aggregates.v4
-        colony.prefixes.as211024.v4
         colony.prefixes.all.v4
         home.prefixes.all.v4
       ];
       v6 = attrValues aggregates.v6 ++ [ tailscale.prefix.v6 ];
+    };
+    # Route table for traffic from the routers' own addresses
+    meshTable = {
+      name = "as211024";
+      id = asn;
+    };
+    # networkd fragment for the mesh interface of routers other than `estuary`: traffic from the
+    # infrastructure block goes back over the mesh via `estuary` (`gateway`), which announces it,
+    # rather than out of the box's own upstream. Routes in `main` other than the default still win.
+    # Runs after Tailscale's rules and before `main`.
+    meshReplyRouting = gateway: {
+      routes = [
+        {
+          Destination = "0.0.0.0/0";
+          Gateway = gateway;
+          Table = meshTable.name;
+        }
+      ];
+      routingPolicyRules = [
+        {
+          From = blocks.v4.infra;
+          Table = "main";
+          SuppressPrefixLength = 0;
+          Priority = 32000;
+        }
+        {
+          From = blocks.v4.infra;
+          Table = meshTable.name;
+          Priority = 32001;
+        }
+      ];
     };
     # Spoofing filter for a box's external interfaces (an nftables set or name): `nftTrust`
     # accepts mesh traffic by source, so our own sources from outside must not be forwarded onto

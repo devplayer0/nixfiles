@@ -90,7 +90,7 @@ HE is secondary for all but the private `100.10.in-addr.arpa`.
 - **Home reverse zone:** `estuary` is a secondary for `2a0e:97c0:4d0::/48`, transferred over the
   mesh from the home routers (which NOTIFY it), and passes it on to HE.
 - **NS sets:** the public zones (including `ams1.int.nul.ie`) list `lib.my.c.as211024.nameservers`: `ns.ams1.int.nul.ie`
-  (`estuary`'s own `public` addresses), `ns2.ams1.int.nul.ie` (its ColoClue addresses) and HE's
+  (`estuary`'s mesh addresses), `ns2.ams1.int.nul.ie` (its ColoClue addresses) and HE's
   `ns1`–`ns5.he.net`.
 
 - Zone contents are largely generated from `allAssignments`
@@ -157,14 +157,14 @@ home routers' `as211024` VIP.
   show whether it can go.
 - **IPv4 block:** `145.11.157.0/24` is announced and carried as an `unreachable` static
   ([IPv4 block](../../networking.md#ipv4-block)).
-- **Own address:** `estuary`'s address in the block is on the mesh interface, next to its
-  private mesh address (`as211024.estuary-vm.ams1.as211024.net`).
+- **Own address:** `estuary`'s address in the block is its mesh address
+  (`as211024.estuary-vm.ams1.as211024.net`).
   - It's the preferred IPv4 source of the routes BIRD installs, so traffic `estuary` starts
     itself comes from it. Colony's NAT, the mesh tunnels, the resolver's outgoing queries and
     the bgp.tools session set their addresses explicitly and don't use it.
-  - ICMP errors (traceroute hops) come from the interface the packet arrived on
-    (`icmp_errors_use_inbound_ifaddr`), as carriers do: ColoClue's network, an IXP LAN or the
-    mesh. IPv6 has no such setting, so they come from the address chosen for the reply.
+  - ICMP errors (traceroute hops) come from the interface the packet arrived on, like every
+    router's ([Overlay addressing](../../networking.md#overlay-addressing)): ColoClue's network,
+    an IXP LAN or the mesh.
 - **IRR:** routes from direct peers outside their IRR prefix list are rejected. Those were
   under 1% of HE's and Cloudflare's routes, all also learned from ColoClue.
 

@@ -59,26 +59,16 @@ in
         domain = "ams1.${lib.my.c.as211024.domain}";
         ipv4 = {
           address = net.cidr.host 1 prefixes.as211024.v4;
+          mask = net.cidr.length prefixes.as211024.v4;
           gateway = null;
         };
         ipv6.address = net.cidr.host 1 prefixes.as211024.v6;
-      };
-      # Our own public IPv4 address, on the mesh interface next to its private address until the
-      # mesh is numbered from the infrastructure block. Over IPv6 the mesh address is already public.
-      public = {
-        name = "as211024.estuary-vm";
-        domain = "ams1.${lib.my.c.as211024.domain}";
-        ipv4 = {
-          address = net.cidr.host 1 lib.my.c.as211024.blocks.v4.infra;
-          mask = 32;
-          gateway = null;
-        };
       };
     };
 
     configuration = { lib, pkgs, modulesPath, config, assignments, allAssignments, ... }:
       let
-        inherit (lib) flatten mkIf mkMerge mkForce mkBefore optional;
+        inherit (lib) flatten mkIf mkMerge mkForce optional;
         inherit (lib.my) networkdAssignment;
         inherit (lib.my.c) networkd;
 
@@ -390,8 +380,6 @@ in
                   (networkdAssignment "as211024" assignments.as211024)
                   {
                     matchConfig.Name = "as211024";
-                    # First, so ICMP errors for senders outside the mesh subnet come from it
-                    address = mkBefore [ "${assignments.public.ipv4.address}/32" ];
                     networkConfig.IPv6AcceptRA = mkForce false;
                     routes = [
                       {
@@ -540,16 +528,12 @@ in
                   table inet nat {
                     chain prerouting {
                       ${matchDaddr assignments.internal "meta l4proto { udp, tcp } th dport domain redirect to :5353"}
-                      ${matchDaddr {
-                        inherit (assignments.public) ipv4;
-                        inherit (assignments.as211024) ipv6;
-                      } "meta l4proto { udp, tcp } th dport domain redirect to :5353"}
+                      ${matchDaddr assignments.as211024 "meta l4proto { udp, tcp } th dport domain redirect to :5353"}
                     }
                     chain postrouting {
                       oifname hillcrest snat ip to ${net.cidr.host 1 prefixes.hillcrest.v4}
                       oifname john-valorant snat ip to ${net.cidr.host 1 prefixes.john-valorant.v4}
-                      # `as211024` sits inside `prefixes.all.v4`; keep mesh peers' real source IPs
-                      ip saddr ${prefixes.all.v4} ip saddr != ${prefixes.as211024.v4} oifname != as211024 snat to ${assignments.internal.ipv4.address}
+                      ip saddr ${prefixes.all.v4} oifname != as211024 snat to ${assignments.internal.ipv4.address}
                     }
                   }
                 '';

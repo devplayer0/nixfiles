@@ -89,7 +89,7 @@ let
     inherit (lib.my.c.as211024) sites aggregates;
     netDomain = lib.my.c.as211024.domain;
 
-    # Each router's own IPv4 addresses (`public` and mesh assignments) in our own space, at the site
+    # Each router's own IPv4 address (its mesh assignment) in our own space, at the site
     # its name is in. IPv6 is located by /64 at most, and the mesh /64 spans every site.
     routers = unique (concatMap (a:
       optional (a.ipv4.address != null && net.cidr.contains a.ipv4.address aggregates.v4) {
@@ -97,8 +97,7 @@ let
         site = head (splitString "." a.domain);
       }
     ) (filter (a: hasSuffix ".${netDomain}" a.domain)
-      (concatMap (as: optional (as ? public) as.public ++ optional (as ? as211024) as.as211024)
-        (attrValues allAssignments))));
+      (concatMap (as: optional (as ? as211024) as.as211024) (attrValues allAssignments))));
 
     line = e: with sites.${e.site}; "${e.prefix},${country},${region},${city},\n";
   in

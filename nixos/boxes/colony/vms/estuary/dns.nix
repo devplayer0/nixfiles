@@ -8,13 +8,13 @@ let
   authZones = attrNames config.my.pdns.auth.bind.zones;
   publicNameservers = lib.my.dns.nsRecords lib.my.c.as211024.nameservers;
 
-  # Sites with public or mesh addresses, each a subdomain of the network's own domain
+  # Sites with mesh addresses, each a subdomain of the network's own domain
   netDomain = lib.my.c.as211024.domain;
   netSites = unique (filter (hasSuffix ".${netDomain}")
-    (concatMap (as: [ (as.public.domain or "") (as.as211024.domain or "") ]) (attrValues allAssignments)));
+    (map (as: as.as211024.domain or "") (attrValues allAssignments)));
   # Interfaces in other networks' space (our upstreams' and the IXPs'), named in our own domain;
   # their reverse DNS is set with whoever owns the addresses
-  ifaceName = iface: "${iface}.${assignments.internal.name}.${assignments.public.domain}.";
+  ifaceName = iface: "${iface}.${assignments.internal.name}.${assignments.as211024.domain}.";
   addrRecord = name: addr: "${name} IN ${if hasInfix ":" addr then "AAAA" else "A"} ${addr}";
   ifaceRecords = iface:
     map (a: addrRecord (ifaceName iface) (head (splitString "/" a)))
@@ -180,7 +180,7 @@ in
               )
 
             ${publicNameservers}
-            ns IN A ${assignments.public.ipv4.address}
+            ns IN A ${assignments.as211024.ipv4.address}
             ns IN AAAA ${assignments.as211024.ipv6.address}
             ns2 IN ALIAS ${config.networking.fqdn}.
 
@@ -267,7 +267,7 @@ in
 
             ${lib.my.dns.ptrRecords {
               inherit allAssignments;
-              names = [ "public" ];
+              names = [ "as211024" ];
               ndots = 1;
               select = a: net.cidr.contains a.ipv4.address lib.my.c.as211024.aggregates.v4;
             }}
@@ -306,14 +306,7 @@ in
               ${lib.my.dns.fwdRecords {
                 inherit allAssignments;
                 domain = site;
-                names = [ "public" ];
-              }}
-              ; Mesh addresses are IPv6 only outside the mesh
-              ${lib.my.dns.genRecords {
-                inherit allAssignments;
-                domain = site;
                 names = [ "as211024" ];
-                f = a: "${a.name} IN AAAA ${a.ipv6.address}";
               }}
             '') netSites}
           '';
