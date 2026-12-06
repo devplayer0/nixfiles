@@ -1,8 +1,8 @@
-{ lib, config, systems, assignments, allAssignments, ... }:
+{ lib, pkgs, config, systems, assignments, allAssignments, ... }:
 let
-  inherit (builtins) attrValues any head filter;
+  inherit (builtins) attrValues any head filter length;
   inherit (lib)
-    mkIf mkMerge mkOption optional filterAttrs mapAttrsToList
+    mkIf mkMerge mkOption optional optionalAttrs filterAttrs mapAttrsToList
     flatten unique groupBy concatMapStringsSep;
   inherit (lib.my) mkOpt' mkBoolOpt';
   inherit (lib.my.nft) matchSaddr;
@@ -28,26 +28,44 @@ let
     else if site == "home" then allAssignments.sfh.hi
     else null;
 
+  exporterListenAddr = if cfg.scraper.enable then "127.0.0.1" else "0.0.0.0";
+
   targetOpts = with lib.types; {
     options = {
       job = mkOpt' str null "Prometheus scrape job name.";
       port = mkOpt' port null "TCP port to scrape.";
       path = mkOpt' str "/metrics" "HTTP path for metrics.";
+      scheme = mkOpt' (enum [ "http" "https" ]) "http" "HTTP scheme for scraping.";
       address = mkOpt' (nullOr str) null "Override target host/IP (defaults to the box's `scrapeAddress`).";
+      openFirewall = mkBoolOpt' true "Whether to allow the site scraper through the firewall to `port`.";
       labels = mkOpt' (attrsOf str) { } "Extra Prometheus labels for this target.";
     };
   };
 
-  nodeTarget = optional cfg.exporters.node.enable {
-    job = "node";
-    port = config.services.prometheus.exporters.node.port;
-    path = "/metrics";
-    address = null;
-    labels = { };
+  mkTarget = { job, port, path ? "/metrics", scheme ? "http", address ? null, openFirewall ? true, labels ? { } }: {
+    inherit job port path scheme address openFirewall labels;
   };
 
-  allTargets = nodeTarget ++ cfg.extraTargets;
-  exposedPorts = unique (map (t: t.port) allTargets);
+  builtinTargets =
+    optional cfg.exporters.node.enable (mkTarget {
+      job = "node";
+      port = config.services.prometheus.exporters.node.port;
+    })
+    ++ optional cfg.exporters.postgres.enable (mkTarget {
+      job = "postgres";
+      port = config.services.prometheus.exporters.postgres.port;
+    })
+    ++ optional cfg.exporters.podman.enable (mkTarget {
+      job = "podman";
+      port = config.services.prometheus.exporters.podman.port;
+    })
+    ++ optional cfg.exporters.nginxVts.enable (mkTarget {
+      job = "nginx";
+      port = cfg.exporters.nginxVts.port;
+    });
+
+  allTargets = builtinTargets ++ cfg.extraTargets;
+  exposedPorts = unique (map (t: t.port) (filter (t: t.openFirewall && t.address != "127.0.0.1") allTargets));
   scraperAssignment = scraperAssignmentForSite cfg.site;
 
   # Scrape targets for a site scraper (`heimdall` for colony, `sfh` for home) or a
@@ -70,7 +88,7 @@ let
         systems;
 
   renderTarget = instance: site: boxLabels: defaultAddr: t: {
-    inherit (t) job path;
+    inherit (t) job path scheme;
     address = if t.address != null then t.address else defaultAddr;
     inherit (t) port;
     labels = {
@@ -84,6 +102,7 @@ let
       {
         job = "vmagent";
         path = "/metrics";
+        scheme = "http";
         address = "127.0.0.1";
         port = 8429;
         labels = {
@@ -102,17 +121,22 @@ let
   );
 
   allScrapedTargets = selfTargets ++ peerTargets;
+  groupedTargets = groupBy (t: t.job) allScrapedTargets;
 
   scrapeConfigs = mapAttrsToList
-    (job: targets: {
-      job_name = job;
-      metrics_path = (head targets).path;
-      static_configs = map (t: {
-        targets = [ "${t.address}:${toString t.port}" ];
-        inherit (t) labels;
-      }) targets;
-    })
-    (groupBy (t: t.job) allScrapedTargets);
+    (job: targets:
+      let first = head targets; in
+      {
+        job_name = job;
+        metrics_path = first.path;
+        static_configs = map (t: {
+          targets = [ "${t.address}:${toString t.port}" ];
+          inherit (t) labels;
+        }) targets;
+      } // optionalAttrs (first.scheme != "http") {
+        inherit (first) scheme;
+      })
+    groupedTargets;
 
   defaultRemoteWriteUrl =
     if config.system.name == "heimdall" then
@@ -142,6 +166,23 @@ in
         enabledCollectors = mkOpt' (listOf str) [ "systemd" "processes" "tcpstat" "ethtool" ]
           "Extra `node_exporter` collectors to enable.";
       };
+
+      postgres = {
+        enable = mkOpt' bool config.services.postgresql.enable
+          "Whether to run `prometheus-postgres-exporter`.";
+      };
+
+      podman = {
+        enable = mkOpt' bool config.virtualisation.podman.enable
+          "Whether to run `prometheus-podman-exporter`.";
+      };
+
+      nginxVts = {
+        enable = mkOpt' bool config.services.nginx.enable
+          "Whether to expose nginx VTS Prometheus metrics on a dedicated internal listener.";
+        port = mkOpt' port 9913
+          "TCP port for the internal nginx VTS metrics listener.";
+      };
     };
 
     extraTargets = mkOpt' (listOf (submodule targetOpts)) [ ]
@@ -165,18 +206,59 @@ in
 
       maxDiskUsage = mkOpt' str "512MB"
         "Maximum on-disk buffer size for `vmagent` when the remote-write target is unreachable.";
+
+      extraScrapeConfigs = mkOpt' (listOf attrs) [ ]
+        "Additional raw Prometheus `scrape_configs` entries merged into `vmagent`.";
+
+      credentials = mkOpt' (attrsOf path) { }
+        "Credential files loaded into `vmagent` via systemd `LoadCredential` (available under `/run/credentials/vmagent.service/<name>`).";
     };
   };
 
   config = mkMerge [
     (mkIf cfg.enable {
-      services.prometheus.exporters.node = mkIf cfg.exporters.node.enable {
-        enable = true;
-        listenAddress = if cfg.scraper.enable then "127.0.0.1" else "0.0.0.0";
-        inherit (cfg.exporters.node) enabledCollectors;
-        extraFlags = [
-          "--collector.textfile.directory=/run/prometheus-node-exporter/textfile"
-        ];
+      services.prometheus.exporters = {
+        node = mkIf cfg.exporters.node.enable {
+          enable = true;
+          listenAddress = exporterListenAddr;
+          inherit (cfg.exporters.node) enabledCollectors;
+          extraFlags = [
+            "--collector.textfile.directory=/run/prometheus-node-exporter/textfile"
+          ];
+        };
+
+        postgres = mkIf cfg.exporters.postgres.enable {
+          enable = true;
+          listenAddress = exporterListenAddr;
+          runAsLocalSuperUser = true;
+        };
+
+        podman = mkIf cfg.exporters.podman.enable {
+          enable = true;
+          listenAddress = exporterListenAddr;
+          collector.enhanceMetrics = true;
+        };
+      };
+
+      services.nginx = mkIf cfg.exporters.nginxVts.enable {
+        additionalModules = [ pkgs.nginxModules.vts ];
+        appendHttpConfig = ''
+          vhost_traffic_status_zone;
+        '';
+        virtualHosts."_monitoring_vts" = {
+          listen =
+            if cfg.scraper.enable then
+              [ { addr = "127.0.0.1"; port = cfg.exporters.nginxVts.port; } ]
+            else [
+              { addr = "0.0.0.0"; port = cfg.exporters.nginxVts.port; }
+              { addr = "[::]"; port = cfg.exporters.nginxVts.port; }
+            ];
+          locations."= /metrics".extraConfig = ''
+            access_log off;
+            vhost_traffic_status_display;
+            vhost_traffic_status_display_format prometheus;
+          '';
+        };
       };
 
       systemd.tmpfiles.rules = mkIf cfg.exporters.node.enable [
@@ -194,7 +276,18 @@ in
     })
 
     (mkIf cfg.scraper.enable {
+      assertions = mapAttrsToList
+        (job: targets: {
+          assertion = length (unique (map (t: "${t.scheme}:${t.path}") targets)) == 1;
+          message = "my.monitoring scrape job `${job}` has targets with mismatched `scheme` or `path`";
+        })
+        groupedTargets;
+
       my.secrets.files."heimdall/ingest-password.txt" = { };
+
+      systemd.services.vmagent.serviceConfig.LoadCredential = mkIf (cfg.scraper.credentials != { }) (
+        mapAttrsToList (name: path: "${name}:${path}") cfg.scraper.credentials
+      );
 
       services.vmagent = {
         enable = true;
@@ -216,7 +309,7 @@ in
           global = {
             scrape_interval = cfg.scraper.scrapeInterval;
           };
-          scrape_configs = scrapeConfigs;
+          scrape_configs = scrapeConfigs ++ cfg.scraper.extraScrapeConfigs;
         };
       };
     })

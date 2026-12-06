@@ -185,9 +185,32 @@ in
         my = {
           secrets = {
             key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAaav5Se1E/AbqEXmADryVszYfNDscyP6jrWioN57R7";
+            files = {
+              # Shared with `hass` so `vmagent` can authenticate to `/api/prometheus`
+              "hass/cli-token.txt" = { };
+            };
           };
           server.enable = true;
-          monitoring.scraper.enable = true;
+          monitoring.scraper = {
+            enable = true;
+            credentials."hass-token" = config.age.secrets."hass/cli-token.txt".path;
+            extraScrapeConfigs = [
+              {
+                job_name = "home-assistant";
+                metrics_path = "/api/prometheus";
+                bearer_token_file = "/run/credentials/vmagent.service/hass-token";
+                static_configs = [
+                  {
+                    targets = [ "${allAssignments.hass.hi.ipv4.address}:8123" ];
+                    labels = {
+                      instance = "hass";
+                      site = "home";
+                    };
+                  }
+                ];
+              }
+            ];
+          };
 
           netboot.client = {
             enable = true;

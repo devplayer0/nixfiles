@@ -126,6 +126,7 @@ in
         skip-provider-button = true;
         # Pocket ID doesn't verify email addresses, and they aren't used for access here
         insecure-oidc-allow-unverified-email = true;
+        metrics-address = "127.0.0.1:44180";
       };
     };
   };

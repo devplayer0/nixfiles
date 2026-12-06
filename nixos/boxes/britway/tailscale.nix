@@ -28,6 +28,7 @@ in
         settings = {
           disable_check_updates = true;
           unix_socket_permission = "0770";
+          metrics_listen_addr = "127.0.0.1:9090";
           server_url = "https://hs.${pubDomain}";
           database = {
             type = "sqlite3";
@@ -82,6 +83,14 @@ in
     };
 
     my = {
+      monitoring.extraTargets = [
+        {
+          job = "headscale";
+          port = 9090;
+          address = "127.0.0.1";
+        }
+      ];
+
       secrets = {
         files = {
           "britway/oidc-secret.txt" = {

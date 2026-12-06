@@ -1,7 +1,7 @@
 { lib, pkgs, config, allAssignments, ... }:
 let
   inherit (builtins) attrValues concatMap filter head mapAttrs toJSON;
-  inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep concatMapStrings hasSuffix optional splitString unique;
+  inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep concatMapStrings hasSuffix optional optionalAttrs splitString unique;
   inherit (lib.my) net;
   inherit (lib.my.c) pubDomain home;
   inherit (lib.my.c.nginx) proxyHeaders;
@@ -148,7 +148,7 @@ in
       "localhost" = {
         forceSSL = false;
         onlySSL = false;
-        locations = {
+        locations = optionalAttrs (config.my.monitoring.enable && config.my.monitoring.exporters.nginxVts.enable) {
           "/status".extraConfig = ''
             access_log off;
             allow 127.0.0.1;
