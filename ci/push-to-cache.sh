@@ -18,28 +18,44 @@ collect_garbage() {
   remote_cmd nix-collect-garbage
 }
 
+check_missing() {
+  remote_cmd xargs -r -0 nix-store --check-validity --print-invalid
+}
+
+update_profile() {
+  echo "Importing link farm..."
+  farm=$(remote_cmd nix-store --import)
+  if [ -z "$farm" ]; then
+    echo "nix-store --import returned no store path" >&2
+    exit 1
+  fi
+
+  echo "Updating profile to $farm..."
+  remote_cmd nix-env -p "$REMOTE_STORE"/nix/var/nix/profiles/nixfiles --set "$farm" </dev/null
+}
+
 umask_old=$(umask)
 umask 0066
 echo "$HARMONIA_SSH_KEY" | base64 -d > "$SSH_KEY"
-umask $umask_old
+umask "$umask_old"
 
 mkdir -p ~/.ssh
 cp ci/known_hosts ~/.ssh/
 
-if [ "${1-}" = "--gc" ]; then
-  collect_garbage
-  exit
-fi
-
-if [ -n "${UPDATE_PROFILE-}" ] && [ $# -ne 1 ]; then
-  echo "UPDATE_PROFILE needs exactly one path" >&2
-  exit 1
-fi
+case "${1-}" in
+  --gc)
+    collect_garbage
+    exit
+    ;;
+  --check-missing)
+    check_missing
+    exit
+    ;;
+  --update-profile)
+    update_profile
+    exit
+    ;;
+esac
 
 echo "Pushing $# path(s) to cache..."
 nix copy --no-check-sigs --to "$STORE_URI" "$@"
-
-if [ -n "${UPDATE_PROFILE-}" ]; then
-  echo "Updating profile..."
-  remote_cmd nix-env -p "$REMOTE_STORE"/nix/var/nix/profiles/nixfiles --set "$1"
-fi

@@ -10,6 +10,7 @@ Expects `nix-eval-jobs` on PATH.
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -19,6 +20,7 @@ from tempfile import TemporaryDirectory
 
 SYSTEM = "x86_64-linux"
 PUSH = "ci/push-to-cache.sh"
+NIX_EXPORT_MAGIC = 0x4558494E  # "NIXE"
 
 # Every evaluation worker first pays for a shared evaluation of the flake (a
 # few GiB), so keep workers alive for several jobs. workers * memory is the
@@ -75,46 +77,102 @@ def evaluate(nix_options: list[str], work: Path) -> tuple[bool, list[dict]]:
     return ok, [job for job in jobs if "error" not in job]
 
 
-def build(jobs: list[dict]) -> tuple[bool, dict[str, str]]:
-    """Build every output of the jobs, returning whether all built and the built paths."""
-    ok = succeeds(
-        "nix", "build", "--keep-going", "--no-link",
-        *(f"{job['drvPath']}^*" for job in jobs),
+def missing_from_cache(paths: list[str]) -> set[str]:
+    """Return the subset of store paths not yet valid in Harmonia."""
+    if not paths:
+        return set()
+
+    result = subprocess.run(
+        [PUSH, "--check-missing"],
+        input="\0".join(paths).encode(),
+        stdout=subprocess.PIPE,
+        check=True,
     )
 
-    built = {}
+    return set(result.stdout.decode().splitlines())
+
+
+def partition_outputs(
+    jobs: list[dict], missing: set[str]
+) -> tuple[dict[str, str], list[tuple[str, str, str, str | None]]]:
+    """Split evaluated outputs into those already in Harmonia and those to build."""
+    cached: dict[str, str] = {}
+    pending: list[tuple[str, str, str, str | None]] = []
+
     for job in jobs:
         name = job["attrPath"][0]
+        drv = job["drvPath"]
         for output, path in job["outputs"].items():
             key = name if output == "out" else f"{name}.{output}"
-            if succeeds("nix-store", "--check-validity", path):
-                built[key] = path
+            if path is not None and path not in missing:
+                cached[key] = path
             else:
-                annotate_error(f"Build of {key} failed", "See the build log above.")
-                ok = False
+                pending.append((drv, output, key, path))
+
+    return cached, pending
+
+
+def build(pending: list[tuple[str, str, str, str | None]]) -> tuple[bool, dict[str, str]]:
+    """Build every pending output, returning whether all built and the built paths."""
+    targets = list(dict.fromkeys(f"{drv}^{output}" for drv, output, _, _ in pending))
+    ok = succeeds("nix", "build", "--keep-going", "--no-link", *targets)
+
+    built = {}
+    for _, _, key, path in pending:
+        if path is not None and succeeds("nix-store", "--check-validity", path):
+            built[key] = path
+        else:
+            annotate_error(f"Build of {key} failed", "See the build log above.")
+            ok = False
 
     return ok, built
 
 
-def link_farm(outputs: dict[str, str], work: Path) -> str:
-    """Build a link farm of the outputs from their paths, without evaluating them again."""
-    outputs_file = work / "outputs.json"
-    outputs_file.write_text(json.dumps(outputs))
+def _nix_u64(value: int) -> bytes:
+    return struct.pack("<Q", value)
 
-    drv = subprocess.check_output(
-        [
-            "nix", "eval", "--impure", "--raw", f".#nixpkgs.unstable.{SYSTEM}",
-            "--apply",
-            f"""pkgs: (pkgs.linkFarm "ci" (builtins.mapAttrs (_: builtins.storePath)
-              (builtins.fromJSON (builtins.readFile {json.dumps(str(outputs_file))})))).drvPath""",
-        ],
-        text=True,
-    )
 
-    return subprocess.check_output(
-        ["nix", "build", "--no-link", "--print-out-paths", f"{drv}^out"],
+def _nix_bytes(data: bytes) -> bytes:
+    pad = (-len(data)) % 8
+    return _nix_u64(len(data)) + data + (b"\x00" * pad)
+
+
+def _nix_strings(items: list[str]) -> bytes:
+    return _nix_u64(len(items)) + b"".join(_nix_bytes(item.encode()) for item in items)
+
+
+def link_farm_export(outputs: dict[str, str], work: Path) -> bytes:
+    """Build a `nix-store --export` stream for a link farm of all outputs.
+
+    Importing this directly into Harmonia's store records references to every
+    output without realizing unchanged closures on the runner.
+    """
+    farm_dir = work / "ci"
+    farm_dir.mkdir()
+
+    for key, path in sorted(outputs.items()):
+        link = farm_dir / key
+        link.parent.mkdir(parents=True, exist_ok=True)
+        os.symlink(path, link)
+
+    out_path = subprocess.check_output(
+        ["nix", "store", "add", "--dry-run", "--name", "ci", str(farm_dir)],
         text=True,
     ).strip()
+    nar = subprocess.check_output(["nix-store", "--dump", str(farm_dir)])
+    references = sorted(set(outputs.values()))
+
+    # `nix-store --import` wire format: 1, NAR, "NIXE", path, refs, deriver, has_sig(0), 0
+    return (
+        _nix_u64(1)
+        + nar
+        + _nix_u64(NIX_EXPORT_MAGIC)
+        + _nix_bytes(out_path.encode())
+        + _nix_strings(references)
+        + _nix_bytes(b"")
+        + _nix_u64(0)
+        + _nix_u64(0)
+    )
 
 
 def main():
@@ -130,11 +188,28 @@ def main():
         with group("Evaluate"):
             ok, jobs = evaluate(nix_options, work)
 
-        built = {}
+        cached: dict[str, str] = {}
+        built: dict[str, str] = {}
         if jobs:
-            with group("Build"):
-                built_all, built = build(jobs)
-            ok = ok and built_all
+            with group("Check cache"):
+                candidate_paths = sorted({
+                    path
+                    for job in jobs
+                    for path in job["outputs"].values()
+                    if path is not None
+                })
+                missing = missing_from_cache(candidate_paths)
+                cached, pending = partition_outputs(jobs, missing)
+
+                total = len(cached) + len(pending)
+                print(f"{len(cached)}/{total} outputs already in Harmonia; building {len(pending)}")
+                for _, _, key, _ in pending:
+                    print(f"  build: {key}")
+
+            if pending:
+                with group("Build"):
+                    built_all, built = build(pending)
+                ok = ok and built_all
 
         # Cache whatever built, even when the run fails
         if built:
@@ -149,8 +224,8 @@ def main():
                 subprocess.run(["nix", "flake", "check", *nix_options], check=True)
 
         with group("Update cache profile"):
-            farm = link_farm(built, work)
-            subprocess.run([PUSH, farm], env=os.environ | {"UPDATE_PROFILE": "1"}, check=True)
+            export = link_farm_export(cached | built, work)
+            subprocess.run([PUSH, "--update-profile"], input=export, check=True)
 
 
 if __name__ == "__main__":

@@ -331,14 +331,18 @@ The script works in stages:
   attributes in a pool of workers. Each worker reuses one evaluation of the flake for several
   jobs, and the worker count and per-worker memory bound (`CI_EVAL_WORKERS`,
   `CI_EVAL_WORKER_MEMORY`) cap the evaluation's memory on the runner.
-- **Build.** One `nix build --keep-going` builds every output of every evaluated derivation, so a
+- **Check cache.** [`ci/push-to-cache.sh`](../ci/push-to-cache.sh) (`--check-missing`) queries
+  Harmonia for which evaluated output paths are missing, so unchanged outputs are not downloaded
+  into the runner's store.
+- **Build.** One `nix build --keep-going` builds only the outputs missing from Harmonia, so a
   failing job doesn't stop the others.
-- **Cache.** Every output that built is pushed to the Harmonia cache with
+- **Cache.** Every newly built output is pushed to the Harmonia cache with
   [`ci/push-to-cache.sh`](../ci/push-to-cache.sh). Any evaluation or build failure fails the run
   at this point.
-- **Update the profile.** A `linkFarm` of all the outputs, built from their known store paths
-  rather than a second evaluation, is pushed with `UPDATE_PROFILE=1`. That updates the
-  `nixfiles` profile on the cache box.
+- **Update the profile.** A link farm referencing all evaluated outputs (both already-cached and
+  newly built) is serialized as a `nix-store --export` stream and imported directly into Harmonia
+  with `--update-profile`, advancing the `nixfiles` profile without realizing unchanged outputs on
+  the runner.
 
 When `.#ciIfdReasons.x86_64-linux` lists an active exception, CI logs a warning with the reason
 and allows import from derivation for the evaluation. The evaluation workers then wait on those
