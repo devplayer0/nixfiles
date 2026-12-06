@@ -103,6 +103,18 @@ let
       revision = 1;
       hash = "sha256-dPW2GFCtH5PAFQwyoMqCkn8a9VII8vy51OSl8ZG+4o8=";
     })
+    (fetchDashboard {
+      name = "smartctl.json";
+      id = 22604;
+      revision = 4;
+      hash = "sha256-ah36BdFIcaprUz39hRzuYVzfp3diEBckmalMaOls5kY=";
+    })
+    (fetchDashboard {
+      name = "ipmi.json";
+      id = 15765;
+      revision = 2;
+      hash = "sha256-yAu2CrFbuThQ4gkwTSoYoVbIYJqB/DD/inYBWajV9sc=";
+    })
   ];
 in
 pkgs.linkFarm "heimdall-grafana-dashboards" dashboards

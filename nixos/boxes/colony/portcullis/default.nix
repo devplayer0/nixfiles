@@ -188,12 +188,15 @@ in
 
           server.enable = true;
 
-          monitoring.extraTargets = [
-            {
-              job = "routinator";
-              port = 8323;
-            }
-          ];
+          monitoring = {
+            exporters.smartctl.enable = true;
+            extraTargets = [
+              {
+                job = "routinator";
+                port = 8323;
+              }
+            ];
+          };
 
           # Routinator's RTR. The home routers only let trusted networks into `hi`.
           firewall.tcp.allowed = [ 3323 ];

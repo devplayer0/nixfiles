@@ -1,9 +1,20 @@
 index: { lib, pkgs, config, ... }:
 let
-  inherit (builtins) attrNames concatMap length;
-  inherit (lib) optional concatMapStringsSep;
+  inherit (builtins) attrNames concatMap length toJSON;
+  inherit (lib) mkIf optional concatMapStringsSep;
   inherit (lib.my) net;
   inherit (lib.my.c.home) prefixes vips;
+
+  monitoringEnabled = config.my.monitoring.enable && config.my.monitoring.exporters.node.enable;
+
+  keepalivedMetricsCollector = pkgs.writers.writePython3 "keepalived-metrics" {
+    flakeIgnore = [ "E501" ];
+  } (builtins.readFile ./keepalived-metrics.py);
+
+  vrrpSpec = pkgs.writeText "keepalived-vips.json" (toJSON {
+    v4 = map (vlan: { iface = vlanIface vlan; address = vips.${vlan}.v4; }) (attrNames vips);
+    v6 = map (vlan: { iface = vlanIface vlan; address = vips.${vlan}.v6; }) (attrNames vips);
+  });
 
   pingScriptFor = name: ips:
   let
@@ -78,6 +89,26 @@ in
       #     }
       #   }
       # '';
+    };
+  };
+
+  systemd = mkIf monitoringEnabled {
+    services.prometheus-keepalived-metrics = {
+      description = "Export Keepalived VRRP and WAN state for node_exporter";
+      path = [ pkgs.iproute2 config.systemd.package ];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${keepalivedMetricsCollector} ${vrrpSpec} /run/prometheus-node-exporter/textfile/keepalived.prom";
+      };
+    };
+
+    timers.prometheus-keepalived-metrics = {
+      description = "Periodically export Keepalived VRRP and WAN state";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "15s";
+        OnUnitActiveSec = "15s";
+      };
     };
   };
 }

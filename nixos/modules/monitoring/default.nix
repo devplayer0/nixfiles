@@ -106,6 +106,10 @@ let
     inherit job port path scheme address openFirewall labels;
   };
 
+  lvmMetricsCollector = pkgs.writers.writePython3 "lvm-metrics" {
+    flakeIgnore = [ "E501" ];
+  } (builtins.readFile ./lvm-metrics.py);
+
   builtinTargets =
     optional cfg.exporters.node.enable (mkTarget {
       job = "node";
@@ -142,6 +146,14 @@ let
     ++ optional cfg.exporters.pdnsRecursor.enable (mkTarget {
       job = "pdns-recursor";
       port = cfg.exporters.pdnsRecursor.port;
+    })
+    ++ optional cfg.exporters.smartctl.enable (mkTarget {
+      job = "smartctl";
+      port = config.services.prometheus.exporters.smartctl.port;
+    })
+    ++ optional cfg.exporters.ipmi.enable (mkTarget {
+      job = "ipmi";
+      port = config.services.prometheus.exporters.ipmi.port;
     });
 
   allTargets = builtinTargets ++ cfg.extraTargets;
@@ -331,6 +343,25 @@ in
         port = mkOpt' port 8082
           "PowerDNS Recursor webserver TCP port.";
       };
+
+      smartctl = {
+        enable = mkOpt' bool config.services.smartd.enable
+          "Whether to run `prometheus-smartctl-exporter`.";
+        devices = mkOpt' (listOf str) [ ]
+          "Explicit list of disk device paths to monitor (autodiscovered when empty).";
+      };
+
+      ipmi = {
+        enable = mkBoolOpt' false
+          "Whether to run `prometheus-ipmi-exporter` against local `/dev/ipmi0`.";
+        excludeSensorIds = mkOpt' (listOf ints.unsigned) [ ]
+          "Numeric FreeIPMI sensor IDs to exclude from collection.";
+      };
+
+      lvm = {
+        enable = mkOpt' bool (config.services.lvm.boot.thin.enable || config.services.lvm.dmeventd.enable)
+          "Whether to run the LVM thin-pool and RAID textfile collector for `node_exporter`.";
+      };
     };
 
     extraTargets = mkOpt' (listOf (submodule targetOpts)) [ ]
@@ -417,6 +448,55 @@ in
           user = "kea";
           group = "kea";
           targets = [ cfg.exporters.kea.socketPath ];
+        };
+
+        smartctl = mkIf cfg.exporters.smartctl.enable {
+          enable = true;
+          listenAddress = exporterListenAddr;
+          inherit (cfg.exporters.smartctl) devices;
+        };
+
+        ipmi = mkIf cfg.exporters.ipmi.enable {
+          enable = true;
+          listenAddress = exporterListenAddr;
+          configFile = (pkgs.formats.yaml { }).generate "ipmi-exporter.yml" {
+            modules.default = {
+              collectors = [ "bmc" "ipmi" "chassis" "dcmi" "sel" ];
+            } // optionalAttrs (cfg.exporters.ipmi.excludeSensorIds != [ ]) {
+              exclude_sensor_ids = cfg.exporters.ipmi.excludeSensorIds;
+            };
+          };
+        };
+      };
+
+      boot.kernelModules = mkIf cfg.exporters.ipmi.enable [ "ipmi_devintf" "ipmi_si" ];
+
+      systemd.services.prometheus-ipmi-exporter = mkIf cfg.exporters.ipmi.enable {
+        serviceConfig = {
+          DynamicUser = mkForce false;
+          User = mkForce "root";
+          Group = mkForce "root";
+          PrivateDevices = mkForce false;
+          DeviceAllow = mkForce [ "/dev/ipmi0 rw" ];
+          CapabilityBoundingSet = mkForce [ "CAP_SYS_RAWIO" ];
+        };
+      };
+
+      systemd.services.prometheus-lvm-metrics = mkIf (cfg.exporters.node.enable && cfg.exporters.lvm.enable) {
+        description = "Export LVM thin-pool and RAID metrics for node_exporter";
+        path = [ pkgs.lvm2.bin ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${lvmMetricsCollector} /run/prometheus-node-exporter/textfile/lvm.prom";
+        };
+      };
+
+      systemd.timers.prometheus-lvm-metrics = mkIf (cfg.exporters.node.enable && cfg.exporters.lvm.enable) {
+        description = "Periodically export LVM thin-pool and RAID metrics";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnBootSec = "30s";
+          OnUnitActiveSec = "60s";
         };
       };
 

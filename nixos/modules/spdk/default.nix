@@ -69,6 +69,12 @@ let
       exec ${spdk}/bin/spdk_tgt ${cfg.extraArgs} -c ${debugConfigJSON}
     '';
   };
+
+  monitoringEnabled = config.my.monitoring.enable && config.my.monitoring.exporters.node.enable;
+
+  spdkMetricsCollector = pkgs.writers.writePython3 "spdk-metrics" {
+    flakeIgnore = [ "E501" ];
+  } (builtins.readFile ./metrics.py);
 in
 {
   options.my.spdk = with lib.types; {
@@ -89,26 +95,46 @@ in
       spdk-debug
     ];
 
-    systemd.services = {
-      spdk-tgt = {
-        description = "SPDK target";
-        path = with pkgs; [
-          bash
-          python3
-          kmod
-          gawk
-          util-linux
-        ];
-        serviceConfig = {
-          ExecStartPre = "${spdk.src}/scripts/setup.sh";
-          ExecStart = "${spdk}/bin/spdk_tgt ${cfg.extraArgs} -c ${configJSON}";
-          # Loading the config can fail intermittently at startup; an identical retry succeeds
-          Restart = "on-failure";
-          RestartSec = "5s";
+    systemd = {
+      services = {
+        spdk-tgt = {
+          description = "SPDK target";
+          path = with pkgs; [
+            bash
+            python3
+            kmod
+            gawk
+            util-linux
+          ];
+          serviceConfig = {
+            ExecStartPre = "${spdk.src}/scripts/setup.sh";
+            ExecStart = "${spdk}/bin/spdk_tgt ${cfg.extraArgs} -c ${configJSON}";
+            # Loading the config can fail intermittently at startup; an identical retry succeeds
+            Restart = "on-failure";
+            RestartSec = "5s";
+          };
+          wantedBy = [ "multi-user.target" ];
+          # Other boxes' root disks; restart by hand when they can do without them
+          restartIfChanged = false;
         };
-        wantedBy = [ "multi-user.target" ];
-        # Other boxes' root disks; restart by hand when they can do without them
-        restartIfChanged = false;
+
+        prometheus-spdk-metrics = mkIf monitoringEnabled {
+          description = "Export SPDK NVMe health and bdev metrics for node_exporter";
+          after = [ "spdk-tgt.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${spdkMetricsCollector} /var/tmp/spdk.sock /run/prometheus-node-exporter/textfile/spdk.prom";
+          };
+        };
+      };
+
+      timers.prometheus-spdk-metrics = mkIf monitoringEnabled {
+        description = "Periodically export SPDK NVMe health and bdev metrics";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnBootSec = "30s";
+          OnUnitActiveSec = "30s";
+        };
       };
     };
   };

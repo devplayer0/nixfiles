@@ -17,13 +17,13 @@
     gui = ./gui;
     l2mesh = ./l2mesh.nix;
     bgp = ./bgp;
-    borgthin = ./borgthin.nix;
+    borgthin = ./borgthin;
     nvme = ./nvme;
-    spdk = ./spdk.nix;
+    spdk = ./spdk;
     librespeed = ./librespeed;
     paseo-relay = ./paseo-relay.nix;
     anubis = ./anubis.nix;
-    monitoring = ./monitoring.nix;
+    monitoring = ./monitoring;
     netboot = ./netboot;
   };
 }
