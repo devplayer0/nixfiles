@@ -535,12 +535,15 @@ rec {
       v6 = attrValues aggregates.v6 ++ [ tailscale.prefix.v6 ];
     };
     # Spoofing filter for a box's external interfaces (an nftables set or name): `nftTrust`
-    # accepts mesh traffic by source, so our own sources from outside must not reach the mesh
+    # accepts mesh traffic by source, so our own sources from outside must not be forwarded onto
+    # the mesh. Our own traffic does come back in from outside on its way elsewhere (home IPv6
+    # leaves through `britway`), so only traffic towards the mesh is matched. Runs before the
+    # `forward` chain's accepts for established connections and ICMP.
     # TODO: Drop as well as count once the counters show nothing legitimate matches
     nftAntiSpoof = ifaces: ''
       chain anti-spoof {
-        type filter hook prerouting priority raw; policy accept;
-        ${lib.my.nft.matchInet own (fam: addr: "iifname ${ifaces} ${fam} saddr ${addr} counter")}
+        type filter hook forward priority filter - 1; policy accept;
+        ${lib.my.nft.matchInet own (fam: addr: "iifname ${ifaces} oifname as211024 ${fam} saddr ${addr} counter")}
       }
     '';
   };

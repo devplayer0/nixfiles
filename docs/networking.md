@@ -515,12 +515,17 @@ firewalls.
 
 Because `nftTrust` accepts mesh traffic by source address, a packet from outside claiming one of our
 own sources must not be forwarded onto the mesh. `nftAntiSpoof` (also in `lib.my.c.as211024`) adds
-an `anti-spoof` chain at the `raw` prerouting priority that matches `own` (the aggregates and the
-private colony, home and Tailscale IPv6 prefixes) arriving on each router's external interfaces:
+an `anti-spoof` forward chain, ahead of the main `forward` chain, that matches `own` (the
+aggregates and the private colony, home and Tailscale IPv6 prefixes) arriving on each router's
+external interfaces and leaving on `as211024`:
 
 - `estuary`: `wan`, the IXPs and `ifog-transit`;
 - `britway`: `veth0`;
 - `river` and `stream`: `wan`.
+
+Our own sources do legitimately arrive from outside when they're headed elsewhere. Home IPv6
+leaves through `britway`, so home clients reach colony services over the Internet and `estuary`'s
+transit. Only traffic towards the mesh is matched.
 
 Tailscale's IPv4 prefix is left out, as other networks' routers also use that shared space. For
 now the chain only counts matches (`nft list chain inet filter anti-spoof`); it will drop them once
