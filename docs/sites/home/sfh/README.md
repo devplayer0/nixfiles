@@ -22,9 +22,10 @@ from `river` and runs its root off NVMe-oF from `cellar`.
 - **Frigate footage disk**: palace passes the `hdds/frigate` LVM LV through as a virtio disk;
   sfh mounts it at `/mnt/frigate` (by label) and bind-mounts it into the `hass` container at
   `/var/lib/frigate`.
-- **Monitoring scraper** (`my.monitoring.scraper.enable`): runs `vmagent` to scrape the `home`
-  boxes (including `slop-cannon` and `nix-meister` on `untrusted`, plus Home Assistant's
-  `/api/prometheus` endpoint using the shared `hass/cli-token.txt` secret) and remote-write to
+- **Monitoring scraper** (`my.monitoring.scraper`): runs `vmagent` and `blackbox_exporter` to
+  scrape the `home` boxes (including `slop-cannon` and `nix-meister` on `untrusted`, plus Home
+  Assistant's `/api/prometheus` endpoint using the shared `hass/cli-token.txt` secret) and probe
+  home DNS VIPs, routers, switches and APs, remote-writing to
   [`heimdall`](../../colony/shill/containers/heimdall.md) over `mesh`.
 - USB: two host ports are passed to the VM (qemu flags) for the Zigbee coordinator and webcam used
   by `hass`; the nspawn unit gets `DeviceAllow` for `char-ttyUSB` and `char-video4linux`.

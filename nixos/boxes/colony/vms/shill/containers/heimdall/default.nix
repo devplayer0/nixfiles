@@ -60,7 +60,104 @@ in
             };
 
             monitoring = {
-              scraper.enable = true;
+              scraper = {
+                enable = true;
+                blackbox = {
+                  enable = true;
+                  modules = {
+                    dns_recursive = {
+                      prober = "dns";
+                      timeout = "5s";
+                      dns = {
+                        transport_protocol = "udp";
+                        query_name = pubDomain;
+                        query_type = "A";
+                        valid_rcodes = [ "NOERROR" ];
+                      };
+                    };
+                    dns_auth_colony = {
+                      prober = "dns";
+                      timeout = "5s";
+                      dns = {
+                        transport_protocol = "udp";
+                        query_name = domain;
+                        query_type = "SOA";
+                        valid_rcodes = [ "NOERROR" ];
+                      };
+                    };
+                  };
+                  probes = {
+                    http = {
+                      module = "http_2xx";
+                      scrapeInterval = "30s";
+                      targets = [
+                        "https://${pubDomain}"
+                        "https://id.${pubDomain}"
+                        "https://graphs.${pubDomain}"
+                        "https://git.${pubDomain}/api/v1/version"
+                        "https://hs.${pubDomain}"
+                        "https://pass.${pubDomain}"
+                        "https://matrix.${pubDomain}/_matrix/client/versions"
+                        "https://element.${pubDomain}"
+                        "https://nix-cache.${pubDomain}/nix-cache-info"
+                        "https://pds.${pubDomain}/xrpc/_health"
+                        "https://paseo-relay.${pubDomain}/health"
+                        "https://paseo-relay.${pubDomain}/ready"
+                        "https://slop.${pubDomain}"
+                        "https://hass.${pubDomain}"
+                        "https://jackflix.${pubDomain}"
+                        "https://photos.${pubDomain}"
+                        "https://gib.${pubDomain}"
+                        "https://${lib.my.c.as211024.domain}/geofeed.csv"
+                        "https://mail.${pubDomain}"
+                      ];
+                    };
+                    tls = {
+                      module = "tcp_tls";
+                      scrapeInterval = "60s";
+                      targets = [
+                        "matrix.${pubDomain}:8448"
+                        "mail.${pubDomain}:993"
+                        "s3.${pubDomain}:443"
+                      ];
+                    };
+                    smtp = {
+                      module = "smtp_starttls";
+                      scrapeInterval = "60s";
+                      targets = [
+                        "mail.${pubDomain}:25"
+                        "mail.${pubDomain}:587"
+                      ];
+                    };
+                    dns-recursive = {
+                      module = "dns_recursive";
+                      scrapeInterval = "30s";
+                      targets = [
+                        "${allAssignments.estuary.base.ipv4.address}:53"
+                      ];
+                    };
+                    dns-auth = {
+                      module = "dns_auth_colony";
+                      scrapeInterval = "30s";
+                      targets = [
+                        "${allAssignments.estuary.base.ipv4.address}:5353"
+                        "${allAssignments.estuary.mesh.ipv4.address}:53"
+                      ];
+                    };
+                    icmp = {
+                      module = "icmp";
+                      scrapeInterval = "30s";
+                      targets = [
+                        allAssignments.estuary.mesh.ipv4.address
+                        allAssignments.river.mesh.ipv4.address
+                        allAssignments.stream.mesh.ipv4.address
+                        allAssignments.britway.mesh.ipv4.address
+                        (net.cidr.host 0 prefixes.mail.v4)
+                      ];
+                    };
+                  };
+                };
+              };
               extraTargets = [
                 {
                   job = "grafana";

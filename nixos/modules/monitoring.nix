@@ -2,7 +2,7 @@
 let
   inherit (builtins) attrValues any head filter length;
   inherit (lib)
-    mkIf mkMerge mkOption optional optionalAttrs filterAttrs mapAttrsToList
+    mkIf mkMerge mkForce mkOption optional optionalAttrs filterAttrs mapAttrsToList
     flatten unique groupBy concatMapStringsSep;
   inherit (lib.my) mkOpt' mkBoolOpt';
   inherit (lib.my.nft) matchSaddr;
@@ -30,6 +30,19 @@ let
 
   exporterListenAddr = if cfg.scraper.enable then "127.0.0.1" else "0.0.0.0";
 
+  hasWireguard = any (nd: (nd.netdevConfig.Kind or null) == "wireguard")
+    (attrValues config.systemd.network.netdevs);
+
+  scraperAssignment = scraperAssignmentForSite cfg.site;
+
+  # PowerDNS binds dual-stack `::`; include IPv4-mapped forms so `allow-from` accepts IPv4 scrapes.
+  scraperAllowFrom =
+    if scraperAssignment == null then [ ]
+    else
+      optional (scraperAssignment.ipv4.address != null) scraperAssignment.ipv4.address
+      ++ optional (scraperAssignment.ipv4.address != null) "::ffff:${scraperAssignment.ipv4.address}"
+      ++ optional (scraperAssignment.ipv6.address != null) scraperAssignment.ipv6.address;
+
   targetOpts = with lib.types; {
     options = {
       job = mkOpt' str null "Prometheus scrape job name.";
@@ -39,6 +52,53 @@ let
       address = mkOpt' (nullOr str) null "Override target host/IP (defaults to the box's `scrapeAddress`).";
       openFirewall = mkBoolOpt' true "Whether to allow the site scraper through the firewall to `port`.";
       labels = mkOpt' (attrsOf str) { } "Extra Prometheus labels for this target.";
+    };
+  };
+
+  blackboxProbeOpts = with lib.types; {
+    options = {
+      module = mkOpt' str null "Blackbox exporter module name for this probe job.";
+      targets = mkOpt' (listOf str) [ ] "Targets to probe with this module.";
+      scrapeInterval = mkOpt' (nullOr str) null "Optional scrape interval override for this probe job.";
+    };
+  };
+
+  defaultBlackboxModules = {
+    http_2xx = {
+      prober = "http";
+      timeout = "10s";
+      http = {
+        follow_redirects = true;
+        preferred_ip_protocol = "ip4";
+      };
+    };
+    tcp_connect = {
+      prober = "tcp";
+      timeout = "5s";
+    };
+    tcp_tls = {
+      prober = "tcp";
+      timeout = "5s";
+      tcp.tls = true;
+    };
+    smtp_starttls = {
+      prober = "tcp";
+      timeout = "5s";
+      tcp.query_response = [
+        { expect = "^220 "; }
+        { send = "EHLO probe.${lib.my.c.pubDomain}"; }
+        { expect = "^250[- ]STARTTLS"; }
+        { send = "STARTTLS"; }
+        { expect = "^220 "; }
+        { starttls = true; }
+        { send = "EHLO probe.${lib.my.c.pubDomain}"; }
+        { expect = "^250 "; }
+        { send = "QUIT"; }
+      ];
+    };
+    icmp = {
+      prober = "icmp";
+      timeout = "5s";
     };
   };
 
@@ -62,11 +122,30 @@ let
     ++ optional cfg.exporters.nginxVts.enable (mkTarget {
       job = "nginx";
       port = cfg.exporters.nginxVts.port;
+    })
+    ++ optional cfg.exporters.bird.enable (mkTarget {
+      job = "bird";
+      port = config.services.prometheus.exporters.bird.port;
+    })
+    ++ optional cfg.exporters.wireguard.enable (mkTarget {
+      job = "wireguard";
+      port = config.services.prometheus.exporters.wireguard.port;
+    })
+    ++ optional cfg.exporters.kea.enable (mkTarget {
+      job = "kea";
+      port = config.services.prometheus.exporters.kea.port;
+    })
+    ++ optional cfg.exporters.pdnsAuth.enable (mkTarget {
+      job = "pdns-auth";
+      port = cfg.exporters.pdnsAuth.port;
+    })
+    ++ optional cfg.exporters.pdnsRecursor.enable (mkTarget {
+      job = "pdns-recursor";
+      port = cfg.exporters.pdnsRecursor.port;
     });
 
   allTargets = builtinTargets ++ cfg.extraTargets;
   exposedPorts = unique (map (t: t.port) (filter (t: t.openFirewall && t.address != "127.0.0.1") allTargets));
-  scraperAssignment = scraperAssignmentForSite cfg.site;
 
   # Scrape targets for a site scraper (`heimdall` for colony, `sfh` for home) or a
   # standalone remote box (`britway`, `britnet`). Pre-filtering by `assignments` domain
@@ -138,6 +217,44 @@ let
       })
     groupedTargets;
 
+  blackboxPort = config.services.prometheus.exporters.blackbox.port;
+  blackboxScrapeConfigs =
+    if !cfg.scraper.blackbox.enable then [ ]
+    else
+      mapAttrsToList
+        (name: probe:
+          {
+            job_name = "blackbox-${name}";
+            metrics_path = "/probe";
+            params.module = [ probe.module ];
+            static_configs = [
+              {
+                inherit (probe) targets;
+                labels = {
+                  probe_module = probe.module;
+                  inherit (cfg) site;
+                };
+              }
+            ];
+            relabel_configs = [
+              {
+                source_labels = [ "__address__" ];
+                target_label = "__param_target";
+              }
+              {
+                source_labels = [ "__param_target" ];
+                target_label = "instance";
+              }
+              {
+                target_label = "__address__";
+                replacement = "127.0.0.1:${toString blackboxPort}";
+              }
+            ];
+          } // optionalAttrs (probe.scrapeInterval != null) {
+            scrape_interval = probe.scrapeInterval;
+          })
+        cfg.scraper.blackbox.probes;
+
   defaultRemoteWriteUrl =
     if config.system.name == "heimdall" then
       "http://127.0.0.1:8428/api/v1/write"
@@ -183,6 +300,37 @@ in
         port = mkOpt' port 9913
           "TCP port for the internal nginx VTS metrics listener.";
       };
+
+      bird = {
+        enable = mkOpt' bool config.my.bgp.enable
+          "Whether to run `prometheus-bird-exporter`.";
+      };
+
+      wireguard = {
+        enable = mkOpt' bool hasWireguard
+          "Whether to run `prometheus-wireguard-exporter`.";
+      };
+
+      kea = {
+        enable = mkOpt' bool config.services.kea.dhcp4.enable
+          "Whether to run `prometheus-kea-exporter` against Kea DHCP4's control socket.";
+        socketPath = mkOpt' str "/run/kea/kea-dhcp4.socket"
+          "Unix control socket path shared between Kea DHCP4 and `kea-exporter`.";
+      };
+
+      pdnsAuth = {
+        enable = mkOpt' bool config.my.pdns.auth.enable
+          "Whether to expose PowerDNS Authoritative `/metrics` to the site scraper.";
+        port = mkOpt' port 8081
+          "PowerDNS Authoritative webserver TCP port.";
+      };
+
+      pdnsRecursor = {
+        enable = mkOpt' bool config.my.pdns.recursor.enable
+          "Whether to expose PowerDNS Recursor `/metrics` to the site scraper.";
+        port = mkOpt' port 8082
+          "PowerDNS Recursor webserver TCP port.";
+      };
     };
 
     extraTargets = mkOpt' (listOf (submodule targetOpts)) [ ]
@@ -212,6 +360,15 @@ in
 
       credentials = mkOpt' (attrsOf path) { }
         "Credential files loaded into `vmagent` via systemd `LoadCredential` (available under `/run/credentials/vmagent.service/<name>`).";
+
+      blackbox = {
+        enable = mkBoolOpt' false
+          "Whether to run `prometheus-blackbox-exporter` locally on this scraper.";
+        modules = mkOpt' (attrsOf attrs) { }
+          "Additional or overridden blackbox exporter probe modules merged with the built-in defaults.";
+        probes = mkOpt' (attrsOf (submodule blackboxProbeOpts)) { }
+          "Probe jobs scraped through local `blackbox_exporter`.";
+      };
     };
   };
 
@@ -238,6 +395,54 @@ in
           listenAddress = exporterListenAddr;
           collector.enhanceMetrics = true;
         };
+
+        bird = mkIf cfg.exporters.bird.enable {
+          enable = true;
+          listenAddress = exporterListenAddr;
+          birdVersion = 2;
+          birdSocket = "/run/bird/bird.ctl";
+          newMetricFormat = true;
+        };
+
+        wireguard = mkIf cfg.exporters.wireguard.enable {
+          enable = true;
+          listenAddress = exporterListenAddr;
+          latestHandshakeDelay = true;
+          withRemoteIp = true;
+        };
+
+        kea = mkIf cfg.exporters.kea.enable {
+          enable = true;
+          listenAddress = exporterListenAddr;
+          user = "kea";
+          group = "kea";
+          targets = [ cfg.exporters.kea.socketPath ];
+        };
+      };
+
+      services.kea.dhcp4.settings = mkIf cfg.exporters.kea.enable {
+        control-socket = {
+          socket-type = "unix";
+          socket-name = cfg.exporters.kea.socketPath;
+        };
+      };
+
+      # Match `kea-dhcp4-server`'s static `kea` user and `0750` runtime directory mode (Kea 3
+      # rejects control-socket directories looser than 0750; upstream defaults to 0755).
+      systemd.services.prometheus-kea-exporter = mkIf cfg.exporters.kea.enable {
+        serviceConfig = {
+          DynamicUser = mkForce false;
+          RuntimeDirectoryMode = "0750";
+          RestartSec = 5;
+        };
+      };
+
+      my.pdns.auth.settings = mkIf (cfg.exporters.pdnsAuth.enable && scraperAllowFrom != [ ]) {
+        webserver-allow-from = scraperAllowFrom;
+      };
+
+      services.pdns-recursor.settings.webservice = mkIf cfg.exporters.pdnsRecursor.enable {
+        allow_from = [ "::ffff:127.0.0.1" ] ++ scraperAllowFrom;
       };
 
       services.nginx = mkIf cfg.exporters.nginxVts.enable {
@@ -285,6 +490,14 @@ in
 
       my.secrets.files."heimdall/ingest-password.txt" = { };
 
+      services.prometheus.exporters.blackbox = mkIf cfg.scraper.blackbox.enable {
+        enable = true;
+        listenAddress = "127.0.0.1";
+        configFile = (pkgs.formats.yaml { }).generate "blackbox.yml" {
+          modules = defaultBlackboxModules // cfg.scraper.blackbox.modules;
+        };
+      };
+
       systemd.services.vmagent.serviceConfig.LoadCredential = mkIf (cfg.scraper.credentials != { }) (
         mapAttrsToList (name: path: "${name}:${path}") cfg.scraper.credentials
       );
@@ -309,7 +522,7 @@ in
           global = {
             scrape_interval = cfg.scraper.scrapeInterval;
           };
-          scrape_configs = scrapeConfigs ++ cfg.scraper.extraScrapeConfigs;
+          scrape_configs = scrapeConfigs ++ blackboxScrapeConfigs ++ cfg.scraper.extraScrapeConfigs;
         };
       };
     })

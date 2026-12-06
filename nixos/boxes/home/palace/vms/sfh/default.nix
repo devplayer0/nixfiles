@@ -194,6 +194,63 @@ in
           monitoring.scraper = {
             enable = true;
             credentials."hass-token" = config.age.secrets."hass/cli-token.txt".path;
+            blackbox = {
+              enable = true;
+              modules = {
+                dns_recursive = {
+                  prober = "dns";
+                  timeout = "5s";
+                  dns = {
+                    transport_protocol = "udp";
+                    query_name = lib.my.c.pubDomain;
+                    query_type = "A";
+                    valid_rcodes = [ "NOERROR" ];
+                  };
+                };
+                dns_auth_home = {
+                  prober = "dns";
+                  timeout = "5s";
+                  dns = {
+                    transport_protocol = "udp";
+                    query_name = domain;
+                    query_type = "SOA";
+                    valid_rcodes = [ "NOERROR" ];
+                  };
+                };
+              };
+              probes = {
+                dns-recursive = {
+                  module = "dns_recursive";
+                  scrapeInterval = "30s";
+                  targets = [
+                    "${vips.hi.v4}:53"
+                    "${vips.lo.v4}:53"
+                    "${allAssignments.river.hi.ipv4.address}:53"
+                    "${allAssignments.stream.hi.ipv4.address}:53"
+                  ];
+                };
+                dns-auth = {
+                  module = "dns_auth_home";
+                  scrapeInterval = "30s";
+                  targets = [
+                    "${allAssignments.river.hi.ipv4.address}:5353"
+                    "${allAssignments.stream.hi.ipv4.address}:5353"
+                  ];
+                };
+                icmp = {
+                  module = "icmp";
+                  scrapeInterval = "30s";
+                  targets = [
+                    "jim.${domain}"
+                    "dave.${domain}"
+                    "vibe.${domain}"
+                    "wave.${domain}"
+                    "ups.${domain}"
+                    "palace-kvm.${domain}"
+                  ];
+                };
+              };
+            };
             extraScrapeConfigs = [
               {
                 job_name = "home-assistant";
