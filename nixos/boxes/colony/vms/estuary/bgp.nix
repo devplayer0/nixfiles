@@ -1,4 +1,4 @@
-{ lib, assignments, allAssignments, ... }:
+{ lib, assignments, ... }:
 let
   inherit (lib.my.c.colony.prefixes) vip1 vip2 vip3;
   inherit (lib.my.c.as211024.aggregates) v4 v6;
@@ -65,7 +65,7 @@ in
         # interface right now...
         ${v6.home}.announce = false;
       };
-      statics = lib.my.bgp.meshStatics // lib.my.bgp.routerStatics allAssignments "estuary" // {
+      statics = lib.my.bgp.meshStatics // {
         # Drop traffic to addresses in the block that aren't routed anywhere
         ${v4} = { unreachable = true; install = true; };
 
@@ -79,7 +79,7 @@ in
         ipv4 = {
           installBgp = true;
           # Our own address, for traffic `estuary` starts itself
-          sourceAddress = assignments.public.ipv4.address;
+          sourceAddress = assignments.as211024.ipv4.address;
         };
         ipv6.installBgp = true;
       };

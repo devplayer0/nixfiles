@@ -62,6 +62,7 @@ in
         domain = netDomain;
         ipv4 = {
           address = net.cidr.host (index + 2) prefixes.as211024.v4;
+          mask = net.cidr.length prefixes.as211024.v4;
           gateway = null;
         };
         ipv6 = {
@@ -129,6 +130,10 @@ in
         };
 
         config = {
+          # Send ICMP errors (such as traceroute hops) from the address of the interface the packet
+          # arrived on, as carriers do
+          boot.kernel.sysctl."net.ipv4.icmp_errors_use_inbound_ifaddr" = 1;
+
           environment = {
             systemPackages = with pkgs; [
               ethtool
@@ -205,6 +210,7 @@ in
               networkConfig = {
                 ManageForeignRoutes = false;
               };
+              routeTables.${lib.my.c.as211024.meshTable.name} = lib.my.c.as211024.meshTable.id;
             };
 
             netdevs = mkMerge [
@@ -278,6 +284,7 @@ in
 
                 "90-l2mesh-as211024" = mkMerge [
                   (networkdAssignment "as211024" assignments.as211024)
+                  (lib.my.c.as211024.meshReplyRouting allAssignments.estuary.as211024.ipv4.address)
                   {
                     matchConfig.Name = "as211024";
                     networkConfig.IPv6AcceptRA = mkForce false;

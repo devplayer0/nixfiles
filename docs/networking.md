@@ -211,24 +211,20 @@ The public domain is `nul.ie` (`lib.my.c.pubDomain`). Each site has its own inte
 The network itself uses `as211024.net` (`lib.my.c.as211024.domain`), served by `estuary` with
 Hurricane Electric as secondary:
 
-- **Routers:** a router's own address is its mesh address. Until the mesh is numbered from the
-  [IPv4 block](#ipv4-block)'s infrastructure /28, a router's public IPv4 is a separate `public`
-  assignment on the mesh interface, named like the mesh address (e.g.
-  `as211024.estuary-vm.ams1.as211024.net`). The zone gets a subdomain for every site with such
-  an assignment, and the IPv4 reverse zone points back at the names.
+- **Routers:** a router's own address is its mesh (`as211024`) assignment, from the
+  [IPv4 block](#ipv4-block)'s infrastructure /28 and the mesh /64. It's named for the interface,
+  as `as211024.<host>.<site>.as211024.net` (e.g. `as211024.estuary-vm.ams1.as211024.net`; the
+  home mesh VIP is `as211024.dub1.as211024.net`), with A and AAAA records. The zone gets a
+  subdomain for every site with a router, and `estuary` serves the reverse zones of the /24 and
+  `2a0e:97c0:4df::/48` from the same assignments.
 - **Upstream and IXP interfaces:** addresses in an upstream's or an IXP's space are also named
   after the interface, as `<iface>.<host>.<site>.as211024.net` (e.g.
   `wan.estuary-vm.ams1.as211024.net` for `estuary`'s ColoClue addresses and `ifog-transit.…` for
   iFog's). Their reverse DNS is set with whoever owns the addresses, where they allow it; some
   IXPs use their own names instead.
-- **Mesh:** each router's `as211024` assignment is named for the interface, as
-  `as211024.<host>.<site>.as211024.net` (the home mesh VIP is `as211024.dub1.as211024.net`),
-  with AAAA records only. `estuary` also serves the reverse zone of `2a0e:97c0:4df::/48` from
-  them.
 - **Website:** the apex points at `middleman`, which serves the network's geofeed (RFC 8805) at
   `https://as211024.net/geofeed.csv`. It's generated from the prefixes in
-  `lib.my.c.as211024.geofeed` and each router's own IPv4 addresses in our space (`public` and
-  mesh), located by site (`lib.my.c.as211024.sites`). IPv6 is only located by /64 at most, so the
+  `lib.my.c.as211024.geofeed` and each router's own IPv4 address (its mesh address), located by site (`lib.my.c.as211024.sites`). IPv6 is only located by /64 at most, so the
   mesh's routers all fall under the mesh /64's site. The RIPE `inetnum` and `inet6num` objects link to it with
   `geofeed:` (RFC 9632).
 
@@ -248,8 +244,9 @@ The internal prefixes (`lib.my.c.colony.prefixes`) are carved from `10.100.0.0/1
 | `qclk` | `10.100.4.0/24` | — | WireGuard endpoint instances in the `qclk` container |
 
 On top of that: `p2pTunnels` (`10.100.5.0/24`) holds point-to-point tunnel /30s (see
-[WireGuard tunnels](#wireguard-point-to-point-tunnels)); the `as211024` mesh gets
-`10.100.50.0/24` + `2a0e:97c0:4df::/64` (see [the L2 mesh](#the-as211024-l2-mesh)); and the
+[WireGuard tunnels](#wireguard-point-to-point-tunnels)); the `as211024` mesh is numbered
+from the [IPv4 block](#ipv4-block)'s infrastructure /28 and `2a0e:97c0:4df::/64` (see
+[the L2 mesh](#the-as211024-l2-mesh)); and the
 `cust` block (`10.100.100.0/24`, `2a0e:97c0:4d2:2000::/56`) plus the `vip1`/`vip2`/`vip3`
 public blocks and the per-customer `mail` / `darts` / `jam` prefixes carry customer-facing
 services with their own public addresses (announced by BGP, routed via the host).
@@ -296,7 +293,7 @@ and DNS:
 | `router-lo` | `192.168.79.254/21` | `2a0e:97c0:4d0:2::ffff/64` |
 | `router-ut` | `192.168.80.254/24` | `2a0e:97c0:4d0:3::ffff/64` |
 
-There is also a mesh-side VIP (`as211024`): `10.100.50.4` and `2a0e:97c0:4df:0:1::ffff`,
+There is also a mesh-side VIP (`as211024`): `145.11.157.244` and `2a0e:97c0:4df:0:1::ffff`,
 which the other sites use as their next-hop into the home prefixes.
 
 ### Router HA
@@ -498,14 +495,25 @@ is not enabled on any box here, and is recorded as an option rather than a recom
 
 ### Overlay addressing
 
-The overlay uses `10.100.50.0/24` / `2a0e:97c0:4df::/64`. Each router holds `10.100.50.<n>`:
-`estuary` `.1`, `river` `.2`, `stream` `.3`, and `britway` `.5`. Interface MTU is calculated from
-the physical MTU minus VXLAN/UDP/IPsec overhead.
+The overlay uses the [IPv4 block](#ipv4-block)'s infrastructure /28 (`145.11.157.240/28`) and
+`2a0e:97c0:4df::/64`, so every router's mesh address is public and is its own address. Each
+router holds host `<n>` of the /28: `estuary` `.241`, `river` `.242`, `stream` `.243` and
+`britway` `.245`, with the home VIP on `.244`. Interface MTU is calculated from the physical MTU
+minus VXLAN/UDP/IPsec overhead.
+
+- **Replies:** only `estuary` announces the /24, so the other routers send traffic from the /28
+  back over the mesh to `estuary` instead of out of their own upstream, which would drop it (and
+  the home routers would masquerade it). `lib.my.c.as211024.meshReplyRouting` adds two policy
+  rules for the /28 on their mesh interface: `main` without its default route, then the
+  `as211024` table, whose default is `estuary`.
+- **Traceroute:** every router sends ICMP errors from the address of the interface the packet
+  arrived on (`icmp_errors_use_inbound_ifaddr`), as carriers do, so a hop over the mesh shows the
+  router's mesh address. IPv6 has no such setting.
 
 ### Routing
 
 The home routers route colony prefixes via `estuary` and Tailscale prefixes via `britway`;
-`estuary` and `britway` route home prefixes through the `10.100.50.4` VIP. The home IPv6 default
+`estuary` and `britway` route home prefixes through the home mesh VIP. The home IPv6 default
 route also crosses the mesh through `britway`, which is why the recursor pins its upstreams to IPv4
 as noted in [`routing-common/dns.nix`](../nixos/boxes/home/routing-common/dns.nix). The `nftTrust`
 snippet in `lib.my.c.as211024` admits trusted colony, home, mesh and Tailscale prefixes at the edge
@@ -558,9 +566,7 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
   - **BIRD versions:** the build parses the generated config with both BIRD 2 and BIRD 3.
   - **Shared pieces:** our aggregates are in `lib.my.c.as211024.aggregates`, and
     [`lib/bgp.nix`](../lib/bgp.nix) (`lib.my.bgp`) has session helpers, the bgp.tools collector
-    session and the mesh statics both edges carry. `routerStatics` adds a route over the mesh to
-    each other router's own (`public`) addresses: they sit in aggregates more than one router
-    announces, so without it a router would send them back out to its upstream.
+    session and the mesh statics both edges carry.
   - **Import limits:** upstreams warn above a full table with room to grow. Peers and route
     servers restart when they exceed their limit: by default the network's PeeringDB value plus
     a fifth, since several send close to it.
@@ -593,7 +599,7 @@ by ColoClue. Bringing it into use is tracked in
 - **Origination:** `estuary` announces the /24 and carries it as an `unreachable` static,
   installed in the kernel, so addresses without a more specific route are dropped there.
 - **Reverse DNS:** `estuary` serves `157.11.145.in-addr.arpa` (Hurricane Electric as
-  secondary), with PTRs for every `public` assignment in the block.
+  secondary), with PTRs for every mesh (`as211024`) assignment in the block.
 
 ### BGP communities
 

@@ -27,6 +27,7 @@ in
         domain = "lon1.${lib.my.c.as211024.domain}";
         ipv4 = {
           address = net.cidr.host 5 prefixes.as211024.v4;
+          mask = net.cidr.length prefixes.as211024.v4;
           gateway = null;
         };
         ipv6.address = net.cidr.host ((2*65536*65536*65536) + 1) prefixes.as211024.v6;
@@ -50,6 +51,9 @@ in
           {
             boot = {
               initrd.availableKernelModules = [ "ata_piix" "uhci_hcd" "sr_mod" ];
+              # Send ICMP errors (such as traceroute hops) from the address of the interface the
+              # packet arrived on, as carriers do
+              kernel.sysctl."net.ipv4.icmp_errors_use_inbound_ifaddr" = 1;
               loader = {
                 systemd-boot.enable = false;
                 grub = {
@@ -86,7 +90,10 @@ in
 
             systemd.network = {
               config = {
-                routeTables.ts-extra = 1337;
+                routeTables = {
+                  ts-extra = 1337;
+                  ${lib.my.c.as211024.meshTable.name} = lib.my.c.as211024.meshTable.id;
+                };
               };
 
               links = {
@@ -105,6 +112,7 @@ in
                 ];
                 "90-l2mesh-as211024" = mkMerge [
                   (networkdAssignment "as211024" assignments.as211024)
+                  (lib.my.c.as211024.meshReplyRouting allAssignments.estuary.as211024.ipv4.address)
                   {
                     matchConfig.Name = "as211024";
                     # The routing policy rule below holds this link in "configuring" until

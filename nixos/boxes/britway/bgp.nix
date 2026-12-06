@@ -36,7 +36,7 @@ in
           ${v6.colony} = { };
           ${v6.home} = { };
         };
-        statics = lib.my.bgp.meshStatics // lib.my.bgp.routerStatics allAssignments "britway";
+        statics = lib.my.bgp.meshStatics;
         directInterfaces = [ "veth0" ];
 
         # estuary's Routinator, over the mesh (britway has no memory to spare for one)
