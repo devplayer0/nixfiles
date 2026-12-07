@@ -40,7 +40,14 @@ rec {
     };
     # Monitoring sessions (e.g. bgp.tools): we send everything and accept nothing
     collector = { };
+    # With our other routers (`my.bgp.ibgp`): below statics (200), above every external session
+    ibgp = {
+      preference = 150;
+      learned = 4;
+    };
   };
+  # Roles a session in `my.bgp.sessions` can have
+  externalRoles = removeAttrs roles [ "ibgp" ];
 
   # How session names from `neighbors` start, by role
   sessionKinds = { upstream = "upstream"; routeServer = "ixp"; peer = "peer"; };

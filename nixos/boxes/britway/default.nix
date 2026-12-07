@@ -123,6 +123,8 @@ in
                       {
                         Destination = lib.my.c.colony.prefixes.all.v4;
                         Gateway = allAssignments.estuary.mesh.ipv4.address;
+                        # Fallback for the route from iBGP
+                        Metric = lib.my.c.as211024.meshStaticMetric;
                       }
                       {
                         Destination = lib.my.c.home.prefixes.all.v4;

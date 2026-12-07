@@ -3,7 +3,7 @@
 let
   inherit (lib) attrNames genAttrs literalMD mkOption;
   inherit (lib.my) mkOpt' mkBoolOpt' nullOrOpt';
-  inherit (import ./util.nix { inherit lib; }) families familyOf roles;
+  inherit (import ./util.nix { inherit lib; }) families familyOf roles externalRoles;
 
   cfg = config.my.bgp;
 
@@ -13,6 +13,10 @@ let
       announceTo = nullOrOpt' (listOf str) ''
         Networks to announce this prefix to (matching sessions' `network`), rather than every
         external session.
+      '';
+      ibgp = mkBoolOpt' false ''
+        Whether to announce this prefix to our other routers over iBGP. It needs a route in
+        `statics`.
       '';
     };
   };
@@ -54,7 +58,7 @@ let
       publicAsn = nullOrOpt' ints.unsigned ''
         The neighbor's public ASN, for registry objects, when the session uses a private one.
       '';
-      role = mkOpt' (enum (attrNames roles)) "peer" ''
+      role = mkOpt' (enum (attrNames externalRoles)) "peer" ''
         What the session is for. Sets the default import and export policy and local preference.
       '';
       asn = mkOpt' ints.unsigned null "Neighbor's AS number.";
@@ -133,18 +137,53 @@ in
     '';
 
     prefixes = mkOpt' (attrsOf (submodule prefixOpts)) { } ''
-      Our own prefixes, by CIDR. They (and anything within them) are never accepted from outside;
-      ones with `announce` go out to external sessions, exactly as listed, when there's a route
-      for them.
+      Our own prefixes, by CIDR, and where they're announced. They (and anything within them) are
+      never accepted from outside. Ones with `announce` go out to external sessions, exactly as
+      listed, when there's a route for them; ones with only `ibgp` are internal, announced to our
+      other routers but nowhere else.
     '';
     statics = mkOpt' (attrsOf (submodule staticOpts)) { } "Static routes, by CIDR.";
+
+    ibgp = {
+      enable = mkBoolOpt' false "Whether to run iBGP with our other routers.";
+      peers = mkOption {
+        type = attrsOf (submodule {
+          options = {
+            neighbor = genAttrs families (family: nullOrOpt' str
+              "Peer's ${family} address, for a session carrying ${family} routes.");
+            interface = mkOpt' str null "Interface the peer is directly connected on.";
+          };
+        });
+        default = { };
+        description = ''
+          Routers to run iBGP with, by name: one session per family each. `lib.my.bgp.meshIbgp`
+          gives the settings for our L2 mesh.
+        '';
+      };
+      localAddress = genAttrs families (family: nullOrOpt' str "Our ${family} address for iBGP sessions.");
+      accept = genAttrs families (family: mkOpt' (listOf str) [ ] ''
+        Prefixes ${family} routes from iBGP must fall within; anything else is rejected.
+      '');
+      nextHop = genAttrs families (family: nullOrOpt' str ''
+        Next hop to announce over iBGP for ${family} routes, rather than our own address.
+      '');
+      ignore = mkOpt' (listOf str) [ ] ''
+        Prefixes (and anything within them) to reject from iBGP, for ones this router reaches
+        some other way.
+      '';
+    };
     directInterfaces = mkOpt' (listOf str) [ ] "Interfaces to import connected routes from.";
 
     kernel = genAttrs families (family: {
-      install.external = mkBoolOpt' false ''
-        Whether to install ${family} routes learned from external sessions into the kernel's routing
-        table. Static routes are installed by their own `install`.
-      '';
+      install = {
+        external = mkBoolOpt' false ''
+          Whether to install ${family} routes learned from external sessions into the kernel's
+          routing table. Static routes are installed by their own `install`.
+        '';
+        ibgp = mkBoolOpt' true ''
+          Whether to install ${family} routes learned over iBGP into the kernel's routing table.
+        '';
+      };
       sourceAddress = nullOrOpt' str "Source address (`krt_prefsrc`) for routes from external sessions.";
     });
 

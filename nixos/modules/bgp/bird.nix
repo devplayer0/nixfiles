@@ -1,5 +1,5 @@
 # BIRD config generated from `my.bgp`
-{ lib, cfg, sessions, irrLists, util }:
+{ lib, cfg, sessions, ibgpSessions, irrLists, util }:
 let
   inherit (lib)
     attrNames concatMap concatMapStringsSep concatStringsSep filter filterAttrs genAttrs head length
@@ -30,6 +30,11 @@ let
   announcedTo = s: family: prefixesOf family (filterAttrs
     (_: p: p.announce && (p.announceTo == null || builtins.elem s.network p.announceTo))
     cfg.prefixes);
+  announcedOverIbgp = family: prefixesOf family (filterAttrs (_: p: p.ibgp) cfg.prefixes);
+  ibgpOnly = family: prefixesOf family (filterAttrs (_: p: p.ibgp && !p.announce) cfg.prefixes);
+
+  ibgpEnabled = ibgpSessions != [ ];
+  learnedOverIbgp = hasCommunity (communities.learned "ibgp");
 
   rpkiEnabled = cfg.rpki.validators != { };
   # Sessions that strip ASNs, accept a neighbor's internal routes or check IRR get an import filter
@@ -168,6 +173,8 @@ let
       [ "import none;" ]
       ++ block' "export filter" (
         ifThen (allOf [ (atom "source = RTS_STATIC") (netIn prefixes.${family}.installed) ]) "accept"
+        ++ optionalLines (ibgpEnabled && kcfg.install.ibgp)
+          (ifThen (allOf [ (atom "source = RTS_BGP") learnedOverIbgp ]) "accept")
         ++ optionalLines kcfg.install.external (block "if source = RTS_BGP then" (
           optionalLines (kcfg.sourceAddress != null) [
             "# Our own traffic shouldn't come from a peering LAN address"
@@ -185,15 +192,20 @@ let
       preference = if s.preference != null then s.preference else role.preference;
       maxPrefix = if s.maxPrefix.${family} != null then s.maxPrefix.${family} else role.maxPrefix.${family} or null;
       limitAction = if s.limitAction != null then s.limitAction else role.limitAction;
-      # With an origin site set, external export also needs our origin community
+      # With an origin site set, external export also needs the community saying it was originated
+      # here, not learned from another site over iBGP
       exportCond = allOf [
         (netIn (announcedTo s family))
-        (if cfg.site != null then hasCommunity (communities.originatedAt "*") else true')
+        (if cfg.site != null then hasCommunity (communities.originatedAt (toString cfg.site)) else true')
       ];
     in
-    block' family (if s.role == "collector" then [
+    if s.role == "collector" then [
       "import none;"
-      (exportWhere true')
+      # Everything but the internal routes iBGP carries
+      (exportWhere (allOf [
+        (if ibgpEnabled then not learnedOverIbgp else true')
+        (not (netIn (ibgpOnly family)))
+      ]))
       "add paths tx;"
     ] else [
       "import keep filtered;"
@@ -207,7 +219,7 @@ let
     ] ++ [
       (exportWhere exportCond)
       "preference ${toString preference};"
-    ]);
+    ];
 
   # e.g. `LUJE.net (on Frys-IX, IPv4)`
   description = s:
@@ -217,11 +229,25 @@ let
     in
     s.label + optionalString (details != [ ]) " (${concatStringsSep ", " details})";
 
-  sessionProtocol = name: s: block "protocol bgp ${name}" (
-    [
-      ''description "${description s}";''
-      "local ${optionalString (s.localAddress != null) "${s.localAddress} "}as ${asn'};"
-      "neighbor ${s.neighbor} as ${toString s.asn};"
+  # A BGP session, external or iBGP: who it's with, its session-level options, then a channel for
+  # each family
+  bgpProtocol = { name, description, localAddress, neighbor, asn, options, families, channel, extraConfig ? "" }:
+    block "protocol bgp ${name}" (
+      [
+        ''description "${description}";''
+        "local ${optionalString (localAddress != null) "${localAddress} "}as ${asn'};"
+        "neighbor ${neighbor} as ${toString asn};"
+      ]
+      ++ options
+      ++ concatMap (family: block' family (channel family)) families
+      ++ optionalLines (extraConfig != "") (splitString "\n" extraConfig)
+    );
+
+  sessionProtocol = name: s: bgpProtocol {
+    inherit name;
+    description = description s;
+    inherit (s) localAddress neighbor asn families extraConfig;
+    options = [
       (if s.multihop == null then "direct;"
       else if s.multihop == true then "multihop;"
       else "multihop ${toString s.multihop};")
@@ -235,10 +261,48 @@ let
       "password"
       ''include "${name}-password.conf";;''
       "authentication md5;"
+    ];
+    channel = channel name s;
+  };
+
+  # iBGP with our other routers
+
+  # Routes from other routers keep their origin community, and are marked as learned over iBGP
+  ibgpImport = block "filter ibgp_import" (
+    block "case net.type" (map
+      (family: "NET_IP${short family}: "
+        + head (ifThen (not (netWithin cfg.ibgp.accept.${family})) "reject"))
+      families)
+    ++ commented "Reached some other way from here" (ifThen (netWithin cfg.ibgp.ignore) "reject")
+    ++ [
+      "bgp_large_community.add(${communities.learned "ibgp"});"
+      "accept;"
     ]
-    ++ concatMap (channel name s) s.families
-    ++ optionalLines (s.extraConfig != "") (splitString "\n" s.extraConfig)
   );
+
+  ibgpProtocol = { name, peer, family }:
+    let
+      nextHop = cfg.ibgp.nextHop.${family};
+    in
+    bgpProtocol {
+      name = "ibgp${short family}_${name}";
+      description = "${name} (iBGP, ${familyLabels.${family}})";
+      localAddress = cfg.ibgp.localAddress.${family};
+      neighbor = peer.neighbor.${family};
+      inherit (cfg) asn;
+      options = [
+        ''interface "${peer.interface}";''
+        "direct;"
+      ];
+      families = [ family ];
+      channel = _: [
+        "gateway direct;"
+        "import filter ibgp_import;"
+        (exportWhere (allOf [ (atom "source = RTS_STATIC") (netIn (announcedOverIbgp family)) ]))
+        (if nextHop == null then "next hop self;" else "next hop address ${nextHop};")
+        "preference ${toString roles.ibgp.preference};"
+      ];
+    };
 
   sections = [
     header
@@ -247,10 +311,12 @@ let
     irrLists.includes
   ]
   ++ importFilters
+  ++ optional ibgpEnabled ibgpImport
   ++ [ deviceProtocols ]
   ++ map staticProtocol families
   ++ map kernelProtocol families
-  ++ mapAttrsToList sessionProtocol sessions;
+  ++ mapAttrsToList sessionProtocol sessions
+  ++ map ibgpProtocol ibgpSessions;
 in
 concatMapStringsSep "\n\n" (concatStringsSep "\n") (filter (l: l != [ ]) sections)
   + "\n" + optionalString (cfg.extraConfig != "") "\n${cfg.extraConfig}"

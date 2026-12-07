@@ -5,12 +5,19 @@
 # - `rpsl.nix`: our routing policy for the RIPE Database
 { lib, pkgs, config, ... }:
 let
-  inherit (lib) concatLists concatStringsSep filterAttrs mapAttrsToList mkDefault mkIf mkMerge optionals;
+  inherit (lib)
+    attrNames concatLists concatStringsSep filter filterAttrs mapAttrsToList mkDefault mkIf mkMerge
+    optionals;
 
   cfg = config.my.bgp;
   util = import ./util.nix { inherit lib; };
   sessions = filterAttrs (_: s: s.enable) cfg.sessions;
   irrLists = import ./irr.nix { inherit lib pkgs cfg sessions util; };
+  # iBGP sessions: one per family with each peer, for each family it has an address in
+  ibgpSessions = optionals cfg.ibgp.enable (concatLists (mapAttrsToList
+    (name: peer: map (family: { inherit name peer family; })
+      (filter (family: peer.neighbor.${family} != null) util.families))
+    cfg.ibgp.peers));
 
   passwordSessions = filterAttrs (_: s: s.passwordFile != null) sessions;
   dummyPasswords = concatStringsSep "\n"
@@ -63,6 +70,18 @@ in
         })
         (optionals (p.announceTo != null) p.announceTo))
       cfg.prefixes)
+    ++ map
+      (prefix: {
+        assertion = cfg.statics ? ${prefix};
+        message = "my.bgp.prefixes.\"${prefix}\" has `ibgp`, which needs a route in my.bgp.statics";
+      })
+      (attrNames (filterAttrs (_: p: p.ibgp) cfg.prefixes))
+    ++ map
+      ({ name, family, ... }: {
+        assertion = cfg.ibgp.localAddress.${family} != null;
+        message = "my.bgp.ibgp.peers.${name} has a ${family} neighbor, which needs my.bgp.ibgp.localAddress.${family}";
+      })
+      ibgpSessions
     ++ mapAttrsToList
       (name: s: {
         assertion = s.asSet != null;
@@ -79,7 +98,7 @@ in
       enable = true;
       inherit (cfg) package;
       preCheckConfig = checkIncludes;
-      config = import ./bird.nix { inherit lib cfg sessions irrLists util; };
+      config = import ./bird.nix { inherit lib cfg sessions ibgpSessions irrLists util; };
     };
 
     system.checks = map checkWith [ pkgs.bird2 pkgs.bird3 ];
@@ -91,6 +110,17 @@ in
     };
 
     my.bgp.rpsl = import ./rpsl.nix { inherit lib sessions util; };
+
+    my.firewall.extraRules = mkIf (ibgpSessions != [ ]) ''
+      table inet filter {
+        chain input {
+          ${concatStringsSep "\n" (mapAttrsToList
+            (_: peer: lib.my.nft.matchSaddr { v4 = peer.neighbor.ipv4; v6 = peer.neighbor.ipv6; }
+              "iifname ${peer.interface} tcp dport bgp accept")
+            cfg.ibgp.peers)}
+        }
+      }
+    '';
 
     systemd = mkIf irrLists.enabled {
       # BIRD doesn't wait for IRR servers: it starts with the last lists, or placeholders

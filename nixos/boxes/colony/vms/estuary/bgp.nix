@@ -1,6 +1,6 @@
-{ lib, assignments, ... }:
+{ lib, assignments, allAssignments, ... }:
 let
-  inherit (lib.my.c.colony.prefixes) vip1 vip2 vip3;
+  inherit (lib.my.c.colony.prefixes) vip1 vip2 vip3 all;
   inherit (lib.my.c.as211024.aggregates) v4 v6;
   inherit (lib.my.bgp) upstream routeServer peer;
 
@@ -64,6 +64,9 @@ in
         # Not announced from here: we have issues with sending ICMPv6 too big back on the wrong
         # interface right now...
         ${v6.home}.announce = false;
+
+        # Internal, for our other routers
+        ${all.v4} = { announce = false; ibgp = true; };
       };
       statics = lib.my.bgp.meshStatics // {
         # Drop traffic to addresses in the block that aren't routed anywhere
@@ -73,6 +76,14 @@ in
         ${vip2} = { interface = "base"; install = true; };
         ${vip3} = { interface = "base"; install = true; };
         ${v6.colony}.interface = "base";
+
+        # For iBGP: the routes within it are more specific
+        ${all.v4}.unreachable = true;
+      };
+      ibgp = lib.my.bgp.meshIbgp { name = "estuary"; inherit allAssignments; } // {
+        enable = true;
+        # Colony has its own Tailscale node (`waffletail`)
+        ignore = [ lib.my.c.tailscale.prefix.v4 lib.my.c.tailscale.prefix.v6 ];
       };
       directInterfaces = [ "wan" "clue-ix" "frys-ix" "nl-ix" "fogixp" "ifog-transit" ];
       kernel = {
