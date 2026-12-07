@@ -128,8 +128,8 @@ in
     routerIdFrom = nullOrOpt' str "Interface whose address is used as the router ID.";
     site = nullOrOpt' ints.unsigned ''
       Site number (from `lib.my.c.as211024.bgpSites`) for the `(asn, 2, site)` community marking
-      prefixes originated here. When set, only prefixes carrying an origin community are announced
-      externally.
+      prefixes originated here. When set, only prefixes carrying an origin community (from any
+      site, as routes learned over iBGP keep theirs) are announced externally.
     '';
     allowLocalAs = mkBoolOpt' false ''
       Whether to accept routes with our own AS in the path from external sessions (they're still

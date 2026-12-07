@@ -653,8 +653,9 @@ only ours mean anything.
 | `211024:2:<site>` | Originated | Our prefix, originated at the site numbered in `lib.my.c.as211024.bgpSites` |
 | `211024:3:1` | Imported | Outside the neighbor's IRR prefix list, on a session that tags rather than rejects |
 
-Prefixes go out to external sessions only when they're both listed as announced and carry the
-origin community of the router's own site, so a route learned over iBGP is never re-announced.
+Prefixes go out to external sessions only when they're both listed as announced and carry an
+origin community. Routes learned over iBGP keep the originating router's, so an edge router
+passes on our prefixes originated elsewhere, and withdraws them when it loses the iBGP routes.
 
 ### iBGP over the mesh
 

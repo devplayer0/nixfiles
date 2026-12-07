@@ -30,6 +30,7 @@ let
   announcedTo = s: family: prefixesOf family (filterAttrs
     (_: p: p.announce && (p.announceTo == null || builtins.elem s.network p.announceTo))
     cfg.prefixes);
+  announcedExternally = family: prefixesOf family (filterAttrs (_: p: p.announce) cfg.prefixes);
   announcedOverIbgp = family: prefixesOf family (filterAttrs (_: p: p.ibgp) cfg.prefixes);
   ibgpOnly = family: prefixesOf family (filterAttrs (_: p: p.ibgp && !p.announce) cfg.prefixes);
 
@@ -193,18 +194,19 @@ let
       preference = if s.preference != null then s.preference else role.preference;
       maxPrefix = if s.maxPrefix.${family} != null then s.maxPrefix.${family} else role.maxPrefix.${family} or null;
       limitAction = if s.limitAction != null then s.limitAction else role.limitAction;
-      # With an origin site set, external export also needs the community saying it was originated
-      # here, not learned from another site over iBGP
+      # With an origin site set, external export also needs a community saying one of our routers
+      # originated it: here, or at another site and learned over iBGP
       exportCond = allOf [
         (netIn (announcedTo s family))
-        (if cfg.site != null then hasCommunity (communities.originatedAt (toString cfg.site)) else true')
+        (if cfg.site != null then hasCommunity (communities.originatedAt "*") else true')
       ];
     in
     if s.role == "collector" then [
       "import none;"
-      # Everything but the internal routes iBGP carries
+      # Everything but the internal routes iBGP carries, so routes from iBGP only for prefixes we
+      # announce
       (exportWhere (allOf [
-        (if ibgpEnabled then not learnedOverIbgp else true')
+        (if ibgpEnabled then anyOf [ (not learnedOverIbgp) (netIn (announcedExternally family)) ] else true')
         (not (netIn (ibgpOnly family)))
       ]))
       "add paths tx;"
