@@ -110,6 +110,7 @@ in
         inherit (lib) mkIf mkMerge mkForce;
         inherit (lib.my) mkOpt' networkdAssignment;
         inherit (lib.my.c) networkd;
+        homeV6 = lib.my.c.as211024.aggregates.v6.home;
       in
       {
         imports = map (m: import m index) [
@@ -288,7 +289,8 @@ in
                   {
                     matchConfig.Name = "mesh";
                     networkConfig.IPv6AcceptRA = mkForce false;
-                    routes = [
+                    # Fallbacks for the routes from iBGP
+                    routes = map (r: r // { Metric = lib.my.c.as211024.meshStaticMetric; }) [
                       {
                         Destination = lib.my.c.colony.prefixes.all.v4;
                         Gateway = allAssignments.estuary.mesh.ipv4.address;
@@ -325,6 +327,31 @@ in
           };
 
           my = {
+            # iBGP only: estuary and britway announce our space externally
+            bgp = {
+              enable = true;
+              # Our own address, never a VIP that moves between the routers
+              routerId = assignments.core.ipv4.address;
+              site = lib.my.c.as211024.bgpSites.home;
+              prefixes = {
+                ${prefixes.all.v4} = { announce = false; ibgp = true; };
+                # The edge routers pass it on to their external sessions
+                ${homeV6}.ibgp = true;
+              };
+              statics = {
+                ${prefixes.all.v4}.unreachable = true;
+                ${homeV6}.unreachable = true;
+              };
+              ibgp = lib.my.bgp.meshIbgp { inherit name allAssignments; exclude = routers; } // {
+                enable = true;
+                # Whichever router holds the mesh VIPs
+                nextHop = {
+                  ipv4 = vips.mesh.v4;
+                  ipv6 = vips.mesh.v6;
+                };
+              };
+            };
+
             secrets = {
               files = {
                 "l2mesh/mesh.key" = {};

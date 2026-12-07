@@ -137,11 +137,11 @@ BIRD 3 speaking **AS211024**, configured with [`my.bgp`](../../networking.md#bgp
 | HE | AS6939 | Direct peer | Frys-IX (v4) |
 | bgp.tools | AS212232 | Monitoring | multihop collector, `add paths` |
 
-Statics originate the site prefixes: the `vip*` ranges via `base`, the
-ams1/internal v6 prefixes via `base`/`mesh`, and the home /48 towards the
-home routers' `mesh` VIP.
+Statics originate the site prefixes: the `vip*` ranges via `base` and the
+ams1/internal v6 prefixes via `base`/`mesh`.
 
-- **iBGP:** sessions with `britway` over the mesh announce colony's private IPv4 (see
+- **iBGP:** sessions with `britway` and the home routers over the mesh announce colony's
+  private IPv4 and learn home's IPv4 and /48 (see
   [iBGP over the mesh](../../networking.md#ibgp-over-the-mesh)). They ignore `britway`'s
   Tailscale routes, as colony reaches the tailnet through its own node,
   [`waffletail`](shill/containers/waffletail.md).
