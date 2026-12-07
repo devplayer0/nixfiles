@@ -264,15 +264,18 @@ let
       preference = if s.preference != null then s.preference else role.preference;
       maxPrefix = if s.maxPrefix.${family} != null then s.maxPrefix.${family} else role.maxPrefix.${family} or null;
       limitAction = if s.limitAction != null then s.limitAction else role.limitAction;
-      # With an origin site set, external export also needs the community saying it was originated
-      # here, not learned from another site over iBGP
+      # With an origin site set, external export also needs a community saying one of our routers
+      # originated it: here, or at another site and learned over iBGP
       exportCond = "net ~ ${prefixSet announced}"
-        + optionalString (cfg.site != null) " && bgp_large_community ~ [(${asn'}, 2, ${toString cfg.site})]";
+        + optionalString (cfg.site != null) " && bgp_large_community ~ [(${asn'}, 2, *)]";
     in
     block' family (if s.role == "collector" then [
       "import none;"
       # Everything but the internal routes iBGP carries
-      ("export where !(bgp_large_community ~ [(${asn'}, 1, ${toString ibgpLearned})])"
+      ("export where "
+        + (if builtins.elem family ownFamilies
+          then "(!(bgp_large_community ~ [(${asn'}, 1, ${toString ibgpLearned})]) || net ~ ${ownSet family})"
+          else "!(bgp_large_community ~ [(${asn'}, 1, ${toString ibgpLearned})])")
         + optionalString (internalOnly family != [ ]) " && !(net ~ ${prefixSet (internalOnly family)})"
         + ";")
       "add paths tx;"
@@ -567,8 +570,8 @@ in
     routerIdFrom = mkOpt' str null "Interface whose address is used as the router ID.";
     site = nullOrOpt' ints.unsigned ''
       Site number (from `lib.my.c.as211024.bgpSites`) for the `(asn, 2, site)` community marking
-      prefixes originated here. When set, only prefixes carrying an origin community are announced
-      externally.
+      prefixes originated here. When set, only prefixes carrying an origin community (from any
+      site, as routes learned over iBGP keep theirs) are announced externally.
     '';
     allowLocalAs = mkBoolOpt' false ''
       Whether to accept routes with our own AS in the path from external sessions (they're still

@@ -643,8 +643,9 @@ only ours mean anything.
 
 | `211024:1:4` | Imported | Learned over iBGP from another of our routers |
 
-Prefixes go out to external sessions only when they're both listed as announced and carry the
-origin community of the router's own site, so a route learned over iBGP is never re-announced.
+Prefixes go out to external sessions only when they're both listed as announced and carry an
+origin community. Routes learned over iBGP keep the originating router's, so an edge router
+passes on our prefixes originated elsewhere, and withdraws them when it loses the iBGP routes.
 
 ### iBGP over the mesh
 
