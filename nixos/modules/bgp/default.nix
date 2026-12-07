@@ -447,7 +447,10 @@ let
   };
 
   sections = [
-    [ ''router id from "${cfg.routerIdFrom}";'' ]
+    [
+      ''router id from "${cfg.routerIdFrom}";''
+      "timeformat protocol iso long;"
+    ]
     (optionalLines rpkiEnabled rpkiConfig)
     bogonConfig
     irrIncludes

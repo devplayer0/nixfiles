@@ -101,6 +101,12 @@ in
                 path = "/oauth2-proxy";
                 openFirewall = false;
               }
+              {
+                job = "pocket-id";
+                port = config.my.monitoring.exporters.nginxVts.port;
+                path = "/pocket-id";
+                openFirewall = false;
+              }
             ];
           };
 
@@ -236,6 +242,10 @@ in
                   };
                   "= /oauth2-proxy" = {
                     proxyPass = "http://127.0.0.1:44180/metrics";
+                    extraConfig = "access_log off;";
+                  };
+                  "= /pocket-id" = {
+                    proxyPass = "http://127.0.0.1:${toString config.services.pocket-id.settings.OTEL_EXPORTER_PROMETHEUS_PORT}/metrics";
                     extraConfig = "access_log off;";
                   };
                 };

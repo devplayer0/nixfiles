@@ -148,12 +148,21 @@ in
                       module = "icmp";
                       scrapeInterval = "30s";
                       targets = [
-                        allAssignments.estuary.mesh.ipv4.address
-                        allAssignments.river.mesh.ipv4.address
-                        allAssignments.stream.mesh.ipv4.address
-                        allAssignments.britway.mesh.ipv4.address
-                        (net.cidr.host 0 prefixes.mail.v4)
+                        {
+                          target = net.cidr.host 0 prefixes.mail.v4;
+                          labels.target_name = "mail-vm";
+                        }
                       ];
+                    };
+                    icmp-mesh = {
+                      module = "icmp";
+                      scrapeInterval = "30s";
+                      targets = lib.my.c.monitoring.interSiteProbeTargets allAssignments;
+                    };
+                    icmp-internet = {
+                      module = "icmp";
+                      scrapeInterval = "30s";
+                      targets = lib.my.c.monitoring.internetProbeTargets;
                     };
                   };
                 };

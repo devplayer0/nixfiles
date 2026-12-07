@@ -241,13 +241,23 @@ in
                   module = "icmp";
                   scrapeInterval = "30s";
                   targets = [
-                    "jim.${domain}"
-                    "dave.${domain}"
-                    "vibe.${domain}"
-                    "wave.${domain}"
-                    "ups.${domain}"
-                    "palace-kvm.${domain}"
+                    { target = "jim.${domain}"; labels.target_name = "jim"; }
+                    { target = "dave.${domain}"; labels.target_name = "dave"; }
+                    { target = "vibe.${domain}"; labels.target_name = "vibe"; }
+                    { target = "wave.${domain}"; labels.target_name = "wave"; }
+                    { target = "ups.${domain}"; labels.target_name = "ups"; }
+                    { target = "palace-kvm.${domain}"; labels.target_name = "palace-kvm"; }
                   ];
+                };
+                icmp-mesh = {
+                  module = "icmp";
+                  scrapeInterval = "30s";
+                  targets = lib.my.c.monitoring.interSiteProbeTargets allAssignments;
+                };
+                icmp-internet = {
+                  module = "icmp";
+                  scrapeInterval = "30s";
+                  targets = lib.my.c.monitoring.internetProbeTargets;
                 };
               };
             };

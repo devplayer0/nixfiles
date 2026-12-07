@@ -618,27 +618,95 @@ rec {
   };
 
   # Site topology and ingest endpoints consumed by `nixos/modules/monitoring`
-  monitoring = {
-    sites = {
-      colony = {
-        domain = colony.domain;
-        scraper = aa: aa.heimdall.internal;
-        scrapeAssignments = [ "ctrs" "base" "vms" "routing" "internal" ];
+  monitoring =
+    let
+      siteCodeOf = domain: lib.head (lib.splitString "." domain);
+    in
+    rec {
+      sites = {
+        colony = {
+          domain = colony.domain;
+          siteCode = siteCodeOf colony.domain;
+          scraper = aa: aa.heimdall.internal;
+          scrapeAssignments = [ "ctrs" "base" "vms" "routing" "internal" ];
+        };
+        home = {
+          domain = home.domain;
+          siteCode = "dub1";
+          scraper = aa: aa.sfh.hi;
+          scrapeAssignments = [ "hi" "untrusted" "internal" ];
+          directRemoteWrite = true;
+        };
       };
-      home = {
-        domain = home.domain;
-        scraper = aa: aa.sfh.hi;
-        scrapeAssignments = [ "hi" "untrusted" "internal" ];
-        directRemoteWrite = true;
-      };
+      ingestHost = "heimdall";
+      ingestPasswordSecret = "heimdall/ingest-password.txt";
+      directRemoteWriteUrl = aa: "http://${aa.heimdall.internal.ipv4.address}:8428/api/v1/write";
+      publicRemoteWriteUrl = "https://graphs.${pubDomain}/vm/api/v1/write";
+      directRemoteWriteAssignments = [ "mesh" ];
+      probeEhloHost = "probe.${pubDomain}";
+      internetProbeTargets = [
+        { target = "1.1.1.1"; labels = { target_name = "Cloudflare IPv4"; ip_version = "4"; }; }
+        { target = "8.8.8.8"; labels = { target_name = "Google IPv4"; ip_version = "4"; }; }
+        { target = "2606:4700:4700::1111"; labels = { target_name = "Cloudflare IPv6"; ip_version = "6"; }; }
+        { target = "2001:4860:4860::8888"; labels = { target_name = "Google IPv6"; ip_version = "6"; }; }
+      ];
+      # Dynamically derive AS211024 mesh probe targets from every peer's `mesh` assignment.
+      meshProbeTargets = aa:
+        lib.mapAttrsToList
+          (name: a:
+            let code = siteCodeOf a.mesh.domain; in
+            {
+              target = a.mesh.ipv4.address;
+              labels = {
+                target_name = "${name} (${code})";
+                target_site = code;
+              };
+            })
+          (lib.filterAttrs
+            (name: a:
+              !(lib.hasPrefix "router-" name)
+              && (a ? mesh)
+              && (a.mesh.ipv4.address or null) != null
+              && (a.mesh.domain or "") != "")
+            aa);
+      # Non-mesh remote site target (`britnet` in `bhx1`), derived from its assignment domain.
+      remoteSiteProbeTargets = aa:
+        let code = siteCodeOf aa.britnet.allhost.domain; in
+        [
+          {
+            target = aa.britnet.allhost.ipv4.address;
+            labels = {
+              target_name = "britnet (${code})";
+              target_site = code;
+            };
+          }
+        ];
+      interSiteProbeTargets = aa: meshProbeTargets aa ++ remoteSiteProbeTargets aa;
+      # Public edge targets for non-mesh remote boxes (e.g. `britnet`) to probe the other sites.
+      publicSiteProbeTargets = aa: [
+        {
+          target = aa.estuary.internal.ipv4.address;
+          labels = {
+            target_name = "estuary (${siteCodeOf aa.estuary.mesh.domain})";
+            target_site = siteCodeOf aa.estuary.mesh.domain;
+          };
+        }
+        {
+          target = aa.britway.vultr.ipv4.address;
+          labels = {
+            target_name = "britway (${siteCodeOf aa.britway.mesh.domain})";
+            target_site = siteCodeOf aa.britway.mesh.domain;
+          };
+        }
+        {
+          target = lib.head home.routersPubV4;
+          labels = {
+            target_name = "river (${siteCodeOf aa.river.mesh.domain})";
+            target_site = siteCodeOf aa.river.mesh.domain;
+          };
+        }
+      ];
     };
-    ingestHost = "heimdall";
-    ingestPasswordSecret = "heimdall/ingest-password.txt";
-    directRemoteWriteUrl = aa: "http://${aa.heimdall.internal.ipv4.address}:8428/api/v1/write";
-    publicRemoteWriteUrl = "https://graphs.${pubDomain}/vm/api/v1/write";
-    directRemoteWriteAssignments = [ "mesh" ];
-    probeEhloHost = "probe.${pubDomain}";
-  };
 
   sshKeyFiles = {
     me = ../.keys/me.pub;

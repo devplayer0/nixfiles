@@ -89,6 +89,9 @@ in
         PORT = 1411;
         TRUST_PROXY = true;
         ANALYTICS_DISABLED = true;
+        OTEL_METRICS_EXPORTER = "prometheus";
+        OTEL_EXPORTER_PROMETHEUS_HOST = "127.0.0.1";
+        OTEL_EXPORTER_PROMETHEUS_PORT = 9464;
       };
       credentials.ENCRYPTION_KEY = config.age.secrets."middleman/pocket-id-encryption-key".path;
     };

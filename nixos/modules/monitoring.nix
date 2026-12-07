@@ -1,9 +1,9 @@
 { lib, pkgs, config, systems, assignments, allAssignments, ... }:
 let
-  inherit (builtins) attrNames attrValues any head filter length;
+  inherit (builtins) attrNames attrValues any head filter isString length;
   inherit (lib)
-    mkIf mkMerge mkForce mkOption optional optionalAttrs filterAttrs mapAttrsToList
-    flatten unique groupBy concatMapStringsSep findFirst;
+    mkIf mkMerge mkForce mkOption optional optionalAttrs filterAttrs mapAttrs' mapAttrsToList
+    nameValuePair flatten unique groupBy concatMapStringsSep findFirst splitString;
   inherit (lib.my) mkOpt' mkBoolOpt';
   inherit (lib.my.nft) matchSaddr;
 
@@ -33,6 +33,10 @@ let
   hasWireguard = any (nd: (nd.netdevConfig.Kind or null) == "wireguard")
     (attrValues config.systemd.network.netdevs);
 
+  anubisUnixInstances = filterAttrs
+    (_: i: (i.enable or false) && (i.settings.METRICS_BIND_NETWORK or null) == "unix" && (i.settings.METRICS_BIND or null) != null)
+    (config.services.anubis.instances or { });
+
   # PowerDNS binds dual-stack `::`; include IPv4-mapped forms so `allow-from` accepts IPv4 scrapes.
   scraperAllowFrom =
     if scraperAssignment == null then [ ]
@@ -53,10 +57,18 @@ let
     };
   };
 
+  blackboxTargetOpts = with lib.types; {
+    options = {
+      target = mkOpt' str null "Target address or URL to probe.";
+      labels = mkOpt' (attrsOf str) { } "Extra Prometheus labels attached to this probe target.";
+    };
+  };
+
   blackboxProbeOpts = with lib.types; {
     options = {
       module = mkOpt' str null "Blackbox exporter module name for this probe job.";
-      targets = mkOpt' (listOf str) [ ] "Targets to probe with this module.";
+      targets = mkOpt' (listOf (either str (submodule blackboxTargetOpts))) [ ]
+        "Targets to probe with this module (strings or `{ target; labels; }` entries).";
       scrapeInterval = mkOpt' (nullOr str) null "Optional scrape interval override for this probe job.";
     };
   };
@@ -148,7 +160,18 @@ let
     ++ optional cfg.exporters.ipmi.enable (mkTarget {
       job = "ipmi";
       port = config.services.prometheus.exporters.ipmi.port;
-    });
+    })
+    ++ (if cfg.exporters.anubis.enable && cfg.exporters.nginxVts.enable then
+      mapAttrsToList
+        (name: _: mkTarget {
+          job = "anubis";
+          port = cfg.exporters.nginxVts.port;
+          path = "/anubis/${name}";
+          openFirewall = false;
+          labels.anubis_instance = name;
+        })
+        anubisUnixInstances
+    else [ ]);
 
   allTargets = builtinTargets ++ cfg.extraTargets;
   exposedPorts = unique (map (t: t.port) (filter (t: t.openFirewall && t.address != "127.0.0.1") allTargets));
@@ -206,18 +229,33 @@ let
 
   scrapeConfigs = mapAttrsToList
     (job: targets:
-      let first = head targets; in
+      let
+        first = head targets;
+        uniformPath = length (unique (map (t: t.path) targets)) == 1;
+      in
       {
         job_name = job;
-        metrics_path = first.path;
         static_configs = map (t: {
           targets = [ "${t.address}:${toString t.port}" ];
-          inherit (t) labels;
+          labels = t.labels // optionalAttrs (!uniformPath) {
+            __metrics_path__ = t.path;
+          };
         }) targets;
+      } // optionalAttrs uniformPath {
+        metrics_path = first.path;
       } // optionalAttrs (first.scheme != "http") {
         inherit (first) scheme;
       })
     groupedTargets;
+
+  sourceSite =
+    let
+      domainAssigned = filter (a: (a.domain or "") != "") (attrValues assignments);
+    in
+    if (siteDef.siteCode or null) != null then siteDef.siteCode
+    else if (assignments.mesh.domain or "") != "" then head (splitString "." assignments.mesh.domain)
+    else if domainAssigned != [ ] then head (splitString "." (head domainAssigned).domain)
+    else cfg.site;
 
   blackboxPort = config.services.prometheus.exporters.blackbox.port;
   blackboxScrapeConfigs =
@@ -225,19 +263,32 @@ let
     else
       mapAttrsToList
         (name: probe:
+          let
+            baseLabels = {
+              probe_module = probe.module;
+              source = config.system.name;
+              source_site = sourceSite;
+              inherit (cfg) site;
+            };
+            plainTargets = filter isString probe.targets;
+            labeledTargets = filter (t: !isString t) probe.targets;
+            staticConfigs =
+              optional (plainTargets != [ ]) {
+                targets = plainTargets;
+                labels = baseLabels;
+              }
+              ++ map
+                (t: {
+                  targets = [ t.target ];
+                  labels = baseLabels // t.labels;
+                })
+                labeledTargets;
+          in
           {
             job_name = "blackbox-${name}";
             metrics_path = "/probe";
             params.module = [ probe.module ];
-            static_configs = [
-              {
-                inherit (probe) targets;
-                labels = {
-                  probe_module = probe.module;
-                  inherit (cfg) site;
-                };
-              }
-            ];
+            static_configs = staticConfigs;
             relabel_configs = [
               {
                 source_labels = [ "__address__" ];
@@ -347,6 +398,11 @@ in
           "Whether to run `prometheus-ipmi-exporter` against local `/dev/ipmi0`.";
         excludeSensorIds = mkOpt' (listOf ints.unsigned) [ ]
           "Numeric FreeIPMI sensor IDs to exclude from collection.";
+      };
+
+      anubis = {
+        enable = mkOpt' bool (anubisUnixInstances != { })
+          "Whether to proxy enabled Anubis Unix metrics sockets through `_monitoring_vts` for scraping.";
       };
     };
 
@@ -520,11 +576,23 @@ in
               { addr = "0.0.0.0"; port = cfg.exporters.nginxVts.port; }
               { addr = "[::]"; port = cfg.exporters.nginxVts.port; }
             ];
-          locations."= /metrics".extraConfig = ''
-            access_log off;
-            vhost_traffic_status_display;
-            vhost_traffic_status_display_format prometheus;
-          '';
+          locations = mkMerge [
+            {
+              "= /metrics".extraConfig = ''
+                access_log off;
+                vhost_traffic_status_display;
+                vhost_traffic_status_display_format prometheus;
+              '';
+            }
+            (mkIf cfg.exporters.anubis.enable (mapAttrs'
+              (name: inst: nameValuePair "= /anubis/${name}" {
+                extraConfig = ''
+                  access_log off;
+                  proxy_pass http://unix:${inst.settings.METRICS_BIND}:/metrics;
+                '';
+              })
+              anubisUnixInstances))
+          ];
         };
       };
 
@@ -545,8 +613,8 @@ in
     (mkIf cfg.scraper.enable {
       assertions = mapAttrsToList
         (job: targets: {
-          assertion = length (unique (map (t: "${t.scheme}:${t.path}") targets)) == 1;
-          message = "my.monitoring scrape job `${job}` has targets with mismatched `scheme` or `path`";
+          assertion = length (unique (map (t: t.scheme) targets)) == 1;
+          message = "my.monitoring scrape job `${job}` has targets with mismatched `scheme`";
         })
         groupedTargets;
 

@@ -382,10 +382,16 @@ in
 
           server.enable = true;
 
-          monitoring.exporters.ipmi = {
-            enable = true;
-            # Ignore the VCCM sensor (RAM voltage reads 1.35V with XMP enabled)
-            excludeSensorIds = [ 5 ];
+          monitoring = {
+            labels = {
+              role = "hypervisor";
+              hardware = "physical";
+            };
+            exporters.ipmi = {
+              enable = true;
+              # Ignore the VCCM sensor (RAM voltage reads 1.35V with XMP enabled)
+              excludeSensorIds = [ 5 ];
+            };
           };
 
           firewall = {

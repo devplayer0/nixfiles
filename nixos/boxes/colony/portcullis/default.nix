@@ -189,6 +189,7 @@ in
           server.enable = true;
 
           monitoring = {
+            labels.hardware = "physical";
             exporters.smartctl.enable = true;
             extraTargets = [
               {

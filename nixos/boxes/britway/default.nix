@@ -150,6 +150,23 @@ in
 
             my = {
               server.enable = true;
+              monitoring.scraper.blackbox = {
+                enable = true;
+                probes = {
+                  icmp-mesh = {
+                    module = "icmp";
+                    scrapeInterval = "30s";
+                    targets = lib.filter
+                      (t: t.target != assignments.mesh.ipv4.address)
+                      (lib.my.c.monitoring.interSiteProbeTargets allAssignments);
+                  };
+                  icmp-internet = {
+                    module = "icmp";
+                    scrapeInterval = "30s";
+                    targets = lib.my.c.monitoring.internetProbeTargets;
+                  };
+                };
+              };
               secrets = {
                 key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAmXC9egI46Qtaiifhq2I+rv2s1yPyzTlO4BHzUb+3Su";
                 files = {

@@ -269,6 +269,10 @@ in
           };
 
           server.enable = true;
+          monitoring.labels = {
+            role = "hypervisor";
+            hardware = "physical";
+          };
           deploy.node.hostname = "192.168.68.22";
 
           # Host NQN for guest disks on `cellar`; nothing on `palace` itself boots from it
