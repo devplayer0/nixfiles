@@ -23,14 +23,16 @@ rec {
   };
 
   # `my.bgp.ibgp` settings for router `name` on the L2 mesh: sessions with the other routers in
-  # `c.as211024.ibgp`, between `mesh` addresses, accepting only our own space
-  meshIbgp = { name, allAssignments }:
+  # `c.as211024.ibgp` (less `exclude`), between `mesh` addresses, accepting only our own space
+  meshIbgp = { name, allAssignments, exclude ? [ ] }:
     let
       addresses = r: {
         ipv4 = allAssignments.${r}.mesh.ipv4.address;
         ipv6 = allAssignments.${r}.mesh.ipv6.address;
       };
-      peers = builtins.filter (r: r != name && allAssignments.${r} ? mesh) c.as211024.ibgp;
+      peers = builtins.filter
+        (r: r != name && !(builtins.elem r exclude) && allAssignments.${r} ? mesh)
+        c.as211024.ibgp;
     in
     {
       peers = builtins.listToAttrs (map
@@ -47,9 +49,5 @@ rec {
   # TODO: Replace with iBGP (#35)
   meshStatics = {
     ${aggregates.v6.internal}.interface = "mesh";
-    ${aggregates.v6.home} = {
-      gateway = c.home.vips.mesh.v6;
-      install = true;
-    };
   };
 }

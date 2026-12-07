@@ -534,9 +534,9 @@ as noted in [`routing-common/dns.nix`](../nixos/boxes/home/routing-common/dns.ni
 snippet in `lib.my.c.as211024` admits trusted colony, home, mesh and Tailscale prefixes at the edge
 firewalls.
 
-These routes are moving from statics to [iBGP](#ibgp-over-the-mesh). Between routers in
-`lib.my.c.as211024.ibgp`, iBGP carries them, and the networkd statics over the mesh stay as a
-fallback at a higher metric (`meshStaticMetric`).
+[iBGP](#ibgp-over-the-mesh) between all four routers now carries these routes. The networkd
+statics over the mesh stay as a fallback at a higher metric (`meshStaticMetric`) until they're
+removed.
 
 ### Changing the mesh
 
@@ -567,11 +567,12 @@ the counters show nothing legitimate arrives that way.
 
 ## BGP
 
-Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on `estuary`);
+Both edge routers speak BGP as AS211024. The home routers run `my.bgp` too, but only for
+[iBGP](#ibgp-over-the-mesh). `my.bgp` runs BIRD 3 by default (as on `estuary`);
 `britway` stays on BIRD 2 until BIRD 3 is shown to fit a full table in its 2 GiB.
 
 - **`my.bgp`:** [`nixos/modules/bgp`](../nixos/modules/bgp) generates the BIRD config
-  from structured options. Both `britway` and `estuary` use it.
+  from structured options. `britway`, `estuary` and the home routers use it.
   - **Sessions:** each has a role (`upstream`, `peer`, `routeServer` or `collector`), which sets
     its import policy and local preference. The [iBGP sessions](#ibgp-over-the-mesh) are generated
     separately. BIRD descriptions are generated from the session's
@@ -659,8 +660,14 @@ mesh, replacing the static routes between sites one router at a time (tracked in
 - **Our mesh:** the module knows nothing about it. `lib.my.bgp.meshIbgp` gives a router its
   peers (the other routers in `lib.my.c.as211024.ibgp`, at their `mesh` addresses), its own
   address and the space it accepts. A point-to-point mesh would only change this helper.
+  - The home routers pass `exclude` to leave each other out: they announce the same prefixes,
+    and each reaches the home networks directly.
 - **Announced:** only the prefixes in `my.bgp.ibgp.originate`, each from a static, with our own
   mesh address as next hop (or `ibgp.nextHop`).
+  - The home routers both announce the home prefixes with the mesh VIP as next hop, so traffic
+    follows keepalived to whichever is master.
+  - The edge routers have no static for the home /48, so `britway` announces it externally only
+    while it has the route from a home router.
 - **Accepted:** only routes within `ibgp.accept` (for our mesh, `own` and Tailscale's IPv4
   prefix), less any in `ibgp.ignore` (prefixes the router reaches some other way), tagged
   `211024:1:4`. They're installed in the kernel at BIRD's metric, which wins over the networkd
@@ -671,6 +678,7 @@ mesh, replacing the static routes between sites one router at a time (tracked in
 |---|---|
 | `estuary` | colony's private IPv4 (`10.100.0.0/16`) |
 | `britway` | Tailscale (IPv4 and IPv6) |
+| `river`, `stream` | home's private IPv4 (`192.168.64.0/18`) and IPv6 /48, via the mesh VIP |
 
 ### RIPE routing policy and peering records
 
