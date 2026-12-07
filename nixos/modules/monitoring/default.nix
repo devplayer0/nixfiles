@@ -116,6 +116,9 @@ let
     inherit job port path scheme address openFirewall labels;
   };
 
+  lvmMetricsCollector = pkgs.writers.writePython3 "lvm-metrics" { }
+    (builtins.readFile ./lvm-metrics.py);
+
   builtinTargets =
     optional cfg.exporters.node.enable (mkTarget {
       job = "node";
@@ -404,6 +407,11 @@ in
         enable = mkOpt' bool (anubisUnixInstances != { })
           "Whether to proxy enabled Anubis Unix metrics sockets through `_monitoring_vts` for scraping.";
       };
+
+      lvm = {
+        enable = mkOpt' bool (config.services.lvm.boot.thin.enable || config.services.lvm.dmeventd.enable)
+          "Whether to run the LVM thin-pool and RAID textfile collector for `node_exporter`.";
+      };
     };
 
     extraTargets = mkOpt' (listOf (submodule targetOpts)) [ ]
@@ -521,6 +529,24 @@ in
           PrivateDevices = mkForce false;
           DeviceAllow = mkForce [ "/dev/ipmi0 rw" ];
           CapabilityBoundingSet = mkForce [ "CAP_SYS_RAWIO" ];
+        };
+      };
+
+      systemd.services.prometheus-lvm-metrics = mkIf (cfg.exporters.node.enable && cfg.exporters.lvm.enable) {
+        description = "Export LVM thin-pool and RAID metrics for node_exporter";
+        path = [ pkgs.lvm2.bin ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${lvmMetricsCollector} /run/prometheus-node-exporter/textfile/lvm.prom";
+        };
+      };
+
+      systemd.timers.prometheus-lvm-metrics = mkIf (cfg.exporters.node.enable && cfg.exporters.lvm.enable) {
+        description = "Periodically export LVM thin-pool and RAID metrics";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnBootSec = "30s";
+          OnUnitActiveSec = "60s";
         };
       };
 

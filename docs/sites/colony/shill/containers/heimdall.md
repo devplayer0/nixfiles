@@ -42,7 +42,7 @@ VictoriaMetrics (`/var/lib/private/victoriametrics`), Grafana (`/var/lib/grafana
 
 When adding or changing a box or service:
 
-1. **Metrics:** check whether [`my.monitoring`](../../../../../nixos/modules/monitoring.nix)
+1. **Metrics:** check whether [`my.monitoring`](../../../../../nixos/modules/monitoring/default.nix)
    already auto-enables an exporter for the service; otherwise declare `my.monitoring.extraTargets`
    (or a blackbox probe on `heimdall` / `sfh`) and ensure any non-local port is firewalled to the
    site's scraper.
@@ -57,4 +57,4 @@ When adding or changing a box or service:
 - [`nixos/boxes/colony/vms/shill/containers/heimdall/default.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/default.nix) — container config, VictoriaMetrics, Grafana and OIDC wiring.
 - [`nixos/boxes/colony/vms/shill/containers/heimdall/dashboards.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/dashboards.nix) — pinned Grafana.com dashboards (`Standard` folder), patched by `patch-dashboard.py`.
 - [`nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards/`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards) — tailored dashboards (`Custom` folder) for the landing overview and NixOS services.
-- [`nixos/modules/monitoring.nix`](../../../../../nixos/modules/monitoring.nix) — shared `my.monitoring` exporter and `vmagent` scraper module.
+- [`nixos/modules/monitoring/`](../../../../../nixos/modules/monitoring) — shared `my.monitoring` exporter and `vmagent` scraper module.

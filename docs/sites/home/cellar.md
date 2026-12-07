@@ -30,7 +30,8 @@ it, and `slop-cannon`'s and `nix-meister`'s disks live on it.
   consumer's disk away, so restart it by hand when they can do without.
 - `spdk-tgt` is ordered after `lan-hi` is online; the RDMA listener binds the `hi` assignment on
   port 4420. The VM itself is pinned to NUMA node 1 on `palace` and gets SR-IOV VF 0.
-- `fstrim` and `my.monitoring` metrics.
+- `fstrim` and `my.monitoring` metrics (including an SPDK JSON-RPC textfile collector exporting
+  NVMe SMART health, bdev I/O stats and NVMe-oF subsystem counts).
 
 ## Network assignments
 

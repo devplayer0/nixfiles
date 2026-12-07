@@ -46,6 +46,10 @@ let
   });
 
   cfg' = config.my.borgthin;
+  monitoringEnabled = config.my.monitoring.enable && config.my.monitoring.exporters.node.enable;
+
+  borgthinMetrics = pkgs.writers.writePython3 "borgthin-metrics" { }
+    (builtins.readFile ./metrics.py);
 
   isLocalPath = x:
     substring 0 1 x == "/"      # absolute path
@@ -93,34 +97,45 @@ let
     concatStringsSep " "
       (mapAttrsToList (x: y: "--keep-${x}=${toString y}") keep);
 
-  mkService = name: cfg: nameValuePair "borgthin-job-${name}" {
-    description = "borgthin backup job ${name}";
-    serviceConfig = {
-      Type = "oneshot";
-      StateDirectory = "borgthin";
-      CacheDirectory = "borgthin";
+  mkJobScript = name: cfg: pkgs.writeShellScript "borgthin-job-${name}" (''
+    set -euo pipefail
+    extraArgs="${argStr cfg.extraArgs}"
+    borgthin $extraArgs tcreate \
+      --compression "${cfg.compression}" \
+      ${argStr cfg.extraCreateArgs} \
+      "${cfg.archivePrefix}$(date "${cfg.dateFormat}")" \
+      ${concatStringsSep " " cfg.lvs}
+  '' + optionalString (cfg.prune.keep != { }) ''
+    borgthin $extraArgs prune \
+      --match-archives "${cfg.prune.pattern}" \
+      ${mkKeepArgs cfg.prune.keep}
+    borgthin $extraArgs compact
+  '');
 
-      # Only run when no other process is using CPU or disk
-      CPUSchedulingPolicy = "idle";
-      IOSchedulingClass = "idle";
+  mkService = name: cfg:
+    let
+      jobScript = mkJobScript name cfg;
+    in
+    nameValuePair "borgthin-job-${name}" {
+      description = "borgthin backup job ${name}";
+      serviceConfig = {
+        Type = "oneshot";
+        StateDirectory = "borgthin";
+        CacheDirectory = "borgthin";
+
+        # Only run when no other process is using CPU or disk
+        CPUSchedulingPolicy = "idle";
+        IOSchedulingClass = "idle";
+
+        ExecStart =
+          if monitoringEnabled then
+            "${borgthinMetrics} run ${name} /var/lib/borgthin /run/prometheus-node-exporter/textfile -- ${jobScript}"
+          else
+            "${jobScript}";
+      };
+      environment = mkEnv name cfg;
+      path = [ cfg'.lvmPackage cfg'.thinToolsPackage cfg'.package pkgs.coreutils ];
     };
-    environment = mkEnv name cfg;
-
-    path = [ cfg'.lvmPackage cfg'.thinToolsPackage cfg'.package ];
-    script = ''
-      extraArgs="${argStr cfg.extraArgs}"
-      borgthin $extraArgs tcreate \
-        --compression "${cfg.compression}" \
-        ${argStr cfg.extraCreateArgs} \
-        "${cfg.archivePrefix}$(date "${cfg.dateFormat}")" \
-        ${concatStringsSep " " cfg.lvs}
-    '' + optionalString (cfg.prune.keep != { }) ''
-      borgthin $extraArgs prune \
-        --match-archives "${cfg.prune.pattern}" \
-        ${mkKeepArgs cfg.prune.keep}
-      borgthin $extraArgs compact
-    '';
-  };
 
   mkTimer = name: cfg: nameValuePair "borgthin-job-${name}" {
     description = "borgthin backup job ${name} timer";
@@ -154,7 +169,19 @@ in
       (mapAttrsToList mkBorgWrapper cfg'.jobs);
 
     systemd = {
-      services = mapAttrs' mkService cfg'.jobs;
+      services =
+        (mapAttrs' mkService cfg'.jobs)
+        // optionalAttrs monitoringEnabled {
+          borgthin-metrics-restore = {
+            description = "Restore persisted borgthin Prometheus metrics after boot";
+            wantedBy = [ "multi-user.target" ];
+            after = [ "systemd-tmpfiles-setup.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = "${borgthinMetrics} restore /var/lib/borgthin /run/prometheus-node-exporter/textfile";
+            };
+          };
+        };
       timers = mapAttrs' mkTimer cfg'.jobs;
     };
 
