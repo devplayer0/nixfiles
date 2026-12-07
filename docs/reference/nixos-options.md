@@ -69,7 +69,7 @@
 | `my.bgp.statics.<name>.interface` | null or string | `null` | Interface to route the prefix through. |
 | `my.bgp.statics.<name>.unreachable` | boolean | `false` | Whether the route is unreachable, so traffic to addresses without a more specific route is dropped. |
 
-## `borgthin` — [`nixos/modules/borgthin.nix`](../../nixos/modules/borgthin.nix)
+## `borgthin` — [`nixos/modules/borgthin`](../../nixos/modules/borgthin)
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -205,16 +205,18 @@
 | `my.librespeed.frontend.servers` | list of attribute set of unspecified value | `{ }` | Server configs. |
 | `my.librespeed.frontend.webroot` | package | — | Frontend webroot. |
 
-## `monitoring` — [`nixos/modules/monitoring.nix`](../../nixos/modules/monitoring.nix)
+## `monitoring` — [`nixos/modules/monitoring`](../../nixos/modules/monitoring)
 
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `my.monitoring.enable` | boolean | `false` | Whether to export Prometheus metrics from this box. |
+| `my.monitoring.exporters.anubis.enable` | boolean | `false` | Whether to proxy enabled Anubis Unix metrics sockets through `_monitoring_vts` for scraping. |
 | `my.monitoring.exporters.bird.enable` | boolean | `false` | Whether to run `prometheus-bird-exporter`. |
 | `my.monitoring.exporters.ipmi.enable` | boolean | `false` | Whether to run `prometheus-ipmi-exporter` against local `/dev/ipmi0`. |
 | `my.monitoring.exporters.ipmi.excludeSensorIds` | list of (unsigned integer, meaning >=0) | `[ ]` | Numeric FreeIPMI sensor IDs to exclude from collection. |
 | `my.monitoring.exporters.kea.enable` | boolean | `false` | Whether to run `prometheus-kea-exporter` against Kea DHCP4's control socket. |
 | `my.monitoring.exporters.kea.socketPath` | string | `"/run/kea/kea-dhcp4.socket"` | Unix control socket path shared between Kea DHCP4 and `kea-exporter`. |
+| `my.monitoring.exporters.lvm.enable` | boolean | `false` | Whether to run the LVM thin-pool and RAID textfile collector for `node_exporter`. |
 | `my.monitoring.exporters.nginxVts.enable` | boolean | `false` | Whether to expose nginx VTS Prometheus metrics on a dedicated internal listener. |
 | `my.monitoring.exporters.nginxVts.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `9913` | TCP port for the internal nginx VTS metrics listener. |
 | `my.monitoring.exporters.node.enable` | boolean | `true` | Whether to run `prometheus-node-exporter`. |
@@ -243,7 +245,7 @@
 | `my.monitoring.scraper.blackbox.probes` | attribute set of (submodule) | `{ }` | Probe jobs scraped through local `blackbox_exporter`. |
 | `my.monitoring.scraper.blackbox.probes.<name>.module` | string | `null` | Blackbox exporter module name for this probe job. |
 | `my.monitoring.scraper.blackbox.probes.<name>.scrapeInterval` | null or string | `null` | Optional scrape interval override for this probe job. |
-| `my.monitoring.scraper.blackbox.probes.<name>.targets` | list of string | `[ ]` | Targets to probe with this module. |
+| `my.monitoring.scraper.blackbox.probes.<name>.targets` | list of (string or (submodule)) | `[ ]` | Targets to probe with this module (strings or `{ target; labels; }` entries). |
 | `my.monitoring.scraper.credentials` | attribute set of absolute path | `{ }` | Credential files loaded into `vmagent` via systemd `LoadCredential` (available under `/run/credentials/vmagent.service/<name>`). |
 | `my.monitoring.scraper.enable` | boolean | `false` | Whether this box runs `vmagent` to scrape its site (or itself on remote boxes) and remote-write to VictoriaMetrics. |
 | `my.monitoring.scraper.extraScrapeConfigs` | list of (attribute set) | `[ ]` | Additional raw Prometheus `scrape_configs` entries merged into `vmagent`. |
@@ -350,7 +352,7 @@
 |---|---|---|---|
 | `my.server.enable` | boolean | `false` | Whether to enable common configuration for servers. |
 
-## `spdk` — [`nixos/modules/spdk.nix`](../../nixos/modules/spdk.nix)
+## `spdk` — [`nixos/modules/spdk`](../../nixos/modules/spdk)
 
 | Option | Type | Default | Description |
 |---|---|---|---|
