@@ -188,6 +188,13 @@ change, and keep the documented layout and `lib.my.c.home.vlans` in sync.
 These APs are not managed by the flake; only their DNS records are. Read and update
 `docs/sites/home/aps.md` when changing an AP or its VLAN layout.
 
+### Monitoring & dashboards (`heimdall`)
+When adding or changing a box or service, check whether it should expose metrics via `my.monitoring`
+(auto-enabled exporters, `my.monitoring.extraTargets` or blackbox probes) and whether its Grafana
+dashboards in `nixos/boxes/colony/vms/shill/containers/heimdall/` (`dashboards.nix` or
+`custom-dashboards/`, including `overview.nix`) should be added or updated. See
+`docs/sites/colony/shill/containers/heimdall.md#adding-monitoring-and-dashboards`.
+
 ## Working from `slop-cannon`
 
 Agents on `slop-cannon` have no deploy or SSH keys, so `deploy` and `ssh-machine` don't work there.

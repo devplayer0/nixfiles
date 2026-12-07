@@ -28,7 +28,7 @@ in
       inherit (lib.my) networkdAssignment;
       inherit (lib.my.nft) matchSaddr;
 
-      dashboardsDir = import ./dashboards.nix { inherit pkgs; };
+      dashboards = import ./dashboards.nix { inherit pkgs; };
       vmPort = 8428;
       grafanaPort = 3000;
     in
@@ -255,6 +255,10 @@ in
                 metrics = {
                   enabled = true;
                 };
+
+                dashboards = {
+                  default_home_dashboard_path = "${dashboards.custom}/overview.json";
+                };
               };
 
               provision = {
@@ -293,7 +297,17 @@ in
                       disableDeletion = false;
                       allowUiUpdates = false;
                       options = {
-                        path = dashboardsDir;
+                        path = dashboards.standard;
+                      };
+                    }
+                    {
+                      name = "custom";
+                      folder = "Custom";
+                      type = "file";
+                      disableDeletion = false;
+                      allowUiUpdates = false;
+                      options = {
+                        path = dashboards.custom;
                       };
                     }
                   ];

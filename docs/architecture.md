@@ -218,6 +218,10 @@ home (including the per-user homes attached to systems via `my.user.homeConfig`)
 3. Give the box an `internal` assignment (name/domain) if it gets one — `hostName`/`domain`
    default from it — and declare `my.secrets.key` if it has secrets.
 4. Evaluate it with `check-system <name>` (cheap) before `build-system <name>`.
+5. Check its monitoring coverage: `my.monitoring` auto-enables `node_exporter` and several common
+   service exporters, but custom services may need `my.monitoring.extraTargets`, blackbox probes,
+   and a new or updated Grafana dashboard on
+   [`heimdall`](sites/colony/shill/containers/heimdall.md#adding-monitoring-and-dashboards).
 
 ## Adding a shared module
 

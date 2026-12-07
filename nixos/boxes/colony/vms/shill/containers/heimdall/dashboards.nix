@@ -141,4 +141,7 @@ let
     })
   ];
 in
-pkgs.linkFarm "heimdall-grafana-dashboards" upstreamDashboards
+{
+  standard = pkgs.linkFarm "heimdall-grafana-dashboards" upstreamDashboards;
+  custom = import ./custom-dashboards { inherit pkgs; };
+}

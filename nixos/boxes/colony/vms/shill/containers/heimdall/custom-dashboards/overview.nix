@@ -1,0 +1,270 @@
+{ mkDashboard, queryVar, row, stat, timeseries, table, upDownMappings, upDownThresholds, okWarnCrit, ... }:
+mkDashboard {
+  uid = "nixfiles-overview";
+  title = "Infrastructure Overview";
+  tags = [ "overview" "home" ];
+  panels = [
+    (row "Global Health")
+    (stat {
+      title = "Targets Up";
+      expr = "count(up{role!=\"workstation\"} == 1)";
+      w = 4;
+      thresholds = { mode = "absolute"; steps = [ { color = "green"; value = null; } ]; };
+    })
+    (stat {
+      title = "Targets Down";
+      expr = "count(up{role!=\"workstation\"} == 0) or vector(0)";
+      w = 4;
+      thresholds = okWarnCrit 1 1;
+    })
+    (stat {
+      title = "Probes Failing";
+      expr = "count(probe_success == 0) or vector(0)";
+      w = 4;
+      thresholds = okWarnCrit 1 1;
+    })
+    (stat {
+      title = "Disk / NVMe Warnings";
+      expr = "(count(smartctl_device_smart_status == 0) or vector(0)) + (count(smartctl_device_critical_warning > 0) or vector(0))";
+      w = 4;
+      thresholds = okWarnCrit 1 1;
+    })
+    (stat {
+      title = "BGP Peers Down";
+      expr = "count(bird_protocol_up{proto=\"BGP\"} == 0) or vector(0)";
+      w = 4;
+      thresholds = okWarnCrit 1 1;
+    })
+    (stat {
+      title = "VMs Running";
+      expr = "count(node_systemd_unit_state{role=\"hypervisor\", name=~\"vm@.*\", state=\"active\"} == 1)";
+      w = 4;
+    })
+
+    (row "Physical Hosts & Hypervisors")
+    (timeseries {
+      title = "Physical Hosts — CPU Utilization (%)";
+      unit = "percent";
+      w = 8;
+      h = 7;
+      min = 0;
+      max = 100;
+      targets = [
+        {
+          expr = "100 - avg by (instance) (rate(node_cpu_seconds_total{hardware=\"physical\", role!=\"workstation\", mode=\"idle\"}[5m])) * 100";
+          legend = "{{instance}}";
+        }
+      ];
+    })
+    (timeseries {
+      title = "Physical Hosts — Memory Used (%)";
+      unit = "percent";
+      w = 8;
+      h = 7;
+      min = 0;
+      max = 100;
+      targets = [
+        {
+          expr = "(1 - node_memory_MemAvailable_bytes{hardware=\"physical\", role!=\"workstation\"} / node_memory_MemTotal_bytes{hardware=\"physical\", role!=\"workstation\"}) * 100";
+          legend = "{{instance}}";
+        }
+      ];
+    })
+    (timeseries {
+      title = "Physical Hosts — CPU & Drive Thermals";
+      unit = "celsius";
+      w = 8;
+      h = 7;
+      targets = [
+        {
+          expr = "max by (instance) (node_hwmon_temp_celsius{hardware=\"physical\", role!=\"workstation\"} > 0)";
+          legend = "{{instance}} host max";
+        }
+        {
+          expr = "max by (instance) (smartctl_device_temperature{hardware=\"physical\", role!=\"workstation\", temperature_type=\"current\"})";
+          legend = "{{instance}} drive max";
+        }
+      ];
+    })
+    (table {
+      title = "Hypervisor VMs (colony & palace)";
+      w = 12;
+      h = 7;
+      sortBy = [ { displayName = "Active"; desc = false; } ];
+      targets = [
+        { expr = "node_systemd_unit_state{role=\"hypervisor\", name=~\"vm@.*\", state=\"active\"}"; }
+      ];
+      transformations = [
+        {
+          id = "organize";
+          options = {
+            excludeByName = { Time = true; __name__ = true; job = true; role = true; hardware = true; state = true; type = true; };
+            renameByName = { instance = "Hypervisor"; name = "VM Unit"; site = "Site"; Value = "Active"; };
+          };
+        }
+      ];
+      overrides = [
+        {
+          matcher = { id = "byName"; options = "Active"; };
+          properties = [
+            { id = "mappings"; value = upDownMappings; }
+            { id = "custom.cellOptions"; value = { type = "color-background"; }; }
+          ];
+        }
+      ];
+    })
+    (timeseries {
+      title = "Storage Throughput: Hypervisors vs Garage";
+      unit = "Bps";
+      w = 12;
+      h = 7;
+      targets = [
+        {
+          expr = "sum by (instance) (rate(node_disk_read_bytes_total{role=\"hypervisor\"}[5m]) + rate(node_disk_written_bytes_total{role=\"hypervisor\"}[5m]))";
+          legend = "{{instance}} disk";
+        }
+        {
+          expr = "rate(block_bytes_read{job=\"garage\"}[5m]) + rate(block_bytes_written{job=\"garage\"}[5m])";
+          legend = "object Garage";
+        }
+      ];
+    })
+
+    (row "Compute & Capacity Across All Boxes")
+    (timeseries {
+      title = "CPU Utilization (%) — Top 8 Boxes";
+      unit = "percent";
+      w = 8;
+      h = 8;
+      min = 0;
+      max = 100;
+      targets = [
+        {
+          expr = "topk(8, 100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)";
+          legend = "{{instance}}";
+        }
+      ];
+    })
+    (timeseries {
+      title = "Memory Used (%) — Top 8 Boxes";
+      unit = "percent";
+      w = 8;
+      h = 8;
+      min = 0;
+      max = 100;
+      targets = [
+        {
+          expr = "topk(8, (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100)";
+          legend = "{{instance}}";
+        }
+      ];
+    })
+    (timeseries {
+      title = "Disk Used (%) — Top 8 Boxes";
+      unit = "percent";
+      w = 8;
+      h = 8;
+      min = 0;
+      max = 100;
+      targets = [
+        {
+          expr = "topk(8, max by (instance) ((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|ramfs|squashfs|vfat\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|ramfs|squashfs|vfat\"}) * 100))";
+          legend = "{{instance}} fs";
+        }
+      ];
+    })
+
+    (row "Network, Mesh & Latency")
+    (timeseries {
+      title = "Inter-Site Mesh Latency (source → target)";
+      unit = "s";
+      w = 12;
+      h = 8;
+      targets = [
+        {
+          expr = "probe_duration_seconds{job=\"blackbox-icmp-mesh\"}";
+          legend = "{{source}} ({{source_site}}) → {{target_name}}";
+        }
+      ];
+    })
+    (timeseries {
+      title = "Edge & Mesh Demand: Nginx, DNS, Mesh & WireGuard";
+      unit = "reqps";
+      w = 12;
+      h = 8;
+      targets = [
+        {
+          expr = "sum(rate(nginx_vts_server_requests_total{host!=\"*\"}[5m]))";
+          legend = "Nginx RPS";
+        }
+        {
+          expr = "sum(rate(pdns_recursor_questions[5m]) + rate(pdns_recursor_ipv6_questions[5m]))";
+          legend = "DNS Recursor QPS";
+        }
+        {
+          expr = "sum(rate(pdns_auth_udp_queries[5m]) + rate(pdns_auth_tcp_queries[5m]))";
+          legend = "DNS Auth QPS";
+        }
+        {
+          expr = "sum(rate(node_network_receive_bytes_total{device=\"mesh\"}[5m]) + rate(node_network_transmit_bytes_total{device=\"mesh\"}[5m])) / 2";
+          legend = "Mesh VXLAN B/s";
+        }
+        {
+          expr = "sum(rate(wireguard_received_bytes_total[5m]) + rate(wireguard_sent_bytes_total[5m]))";
+          legend = "WireGuard B/s";
+        }
+      ];
+      overrides = [
+        {
+          matcher = { id = "byRegexp"; options = "/B\\/s$/"; };
+          properties = [
+            { id = "custom.axisPlacement"; value = "right"; }
+            { id = "unit"; value = "Bps"; }
+          ];
+        }
+      ];
+    })
+
+    (row "Services & Exceptions")
+    (timeseries {
+      title = "Core Application Activity";
+      unit = "ops";
+      w = 12;
+      h = 8;
+      targets = [
+        { expr = "sum(rate(pg_stat_database_xact_commit[5m]))"; legend = "PostgreSQL commits/s"; }
+        { expr = "sum(rate(synapse_http_server_response_count_total{job=\"synapse\"}[5m]))"; legend = "Synapse HTTP/s"; }
+        { expr = "sum(rate(api_s3_request_counter{job=\"garage\"}[5m]))"; legend = "Garage S3/s"; }
+        { expr = "sum(rate(homeassistant_state_change_total{job=\"home-assistant\"}[5m]))"; legend = "Home Assistant events/s"; }
+        { expr = "sum(rate(anubis_policy_results[5m]))"; legend = "Anubis checks/s"; }
+      ];
+    })
+    (table {
+      title = "Down Targets & Failing Probes (Excl. Workstations)";
+      w = 12;
+      h = 8;
+      sortBy = [ { displayName = "job"; desc = false; } ];
+      targets = [
+        { expr = "(up{role!=\"workstation\"} == 0) or (probe_success == 0)"; }
+      ];
+      transformations = [
+        {
+          id = "organize";
+          options = {
+            excludeByName = { Time = true; __name__ = true; };
+            renameByName = { Value = "Status"; };
+          };
+        }
+      ];
+      overrides = [
+        {
+          matcher = { id = "byName"; options = "Status"; };
+          properties = [
+            { id = "mappings"; value = upDownMappings; }
+            { id = "custom.cellOptions"; value = { type = "color-background"; }; }
+          ];
+        }
+      ];
+    })
+  ];
+}
