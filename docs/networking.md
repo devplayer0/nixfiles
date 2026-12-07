@@ -80,12 +80,6 @@ edit prose there, never the other generated cells.
 | [`waffletail`](sites/colony/shill/containers/waffletail.md) | `10.100.2.9/24 gw 10.100.2.1` | `2a0e:97c0:4d2:12::9/64` | ams1.int.nul.ie |  |
 | [`whale2`](sites/colony/whale2.md) | `94.142.241.226/32` | `2a0e:97c0:4d2:11::3/64` | ams1.int.nul.ie |  |
 
-#### `as211024`
-
-| Box | IPv4 | IPv6 | Domain | Notes |
-|---|---|---|---|---|
-| [`estuary`](sites/colony/estuary.md) | `145.11.157.241/28` | `2a0e:97c0:4df::1/64` | ams1.as211024.net |  |
-
 #### `base`
 
 | Box | IPv4 | IPv6 | Domain | Notes |
@@ -97,6 +91,12 @@ edit prose there, never the other generated cells.
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
 | [`shill`](sites/colony/shill/README.md) | `10.100.2.1/24` | `2a0e:97c0:4d2:12::1/64` | ams1.int.nul.ie |  |
+
+#### `mesh`
+
+| Box | IPv4 | IPv6 | Domain | Notes |
+|---|---|---|---|---|
+| [`estuary`](sites/colony/estuary.md) | `145.11.157.241/28` | `2a0e:97c0:4df::1/64` | ams1.as211024.net |  |
 
 #### `oci`
 
@@ -141,6 +141,8 @@ edit prose there, never the other generated cells.
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
 | [`palace`](sites/home/palace.md) | `192.168.64.20/24` | — | h.nul.ie |  |
+| [`river`](sites/home/river.md) | `192.168.64.1/24` | — | h.nul.ie |  |
+| [`stream`](sites/home/stream.md) | `192.168.64.2/24` | — | h.nul.ie |  |
 | [`unifi`](sites/home/sfh/containers/unifi.md) | `192.168.64.21/24` | — | h.nul.ie |  |
 
 #### `hi`
@@ -152,8 +154,10 @@ edit prose there, never the other generated cells.
 | [`hass`](sites/home/sfh/containers/hass.md) | `192.168.68.103/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::5:3/64` | h.nul.ie |  |
 | [`palace`](sites/home/palace.md) | `192.168.68.22/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::2:1/64` | h.nul.ie |  |
 | [`portcullis`](sites/colony/portcullis.md) | `192.168.68.41/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::6:1/64` | h.nul.ie |  |
+| [`river`](sites/home/river.md) | `192.168.68.1/22` | `2a0e:97c0:4d0:1::1/64` | h.nul.ie |  |
 | `router-hi` | `192.168.71.254/22 gw 192.168.68.1` | `2a0e:97c0:4d0:1::ffff/64` | h.nul.ie | Floating VIP shared by [`river`](sites/home/river.md) and [`stream`](sites/home/stream.md) |
 | [`sfh`](sites/home/sfh/README.md) | `192.168.68.81/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::4:2/64` | h.nul.ie |  |
+| [`stream`](sites/home/stream.md) | `192.168.68.2/22` | `2a0e:97c0:4d0:1::2/64` | h.nul.ie |  |
 | [`unifi`](sites/home/sfh/containers/unifi.md) | `192.168.68.100/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::5:1/64` | h.nul.ie |  |
 
 #### `lo`
@@ -161,15 +165,32 @@ edit prose there, never the other generated cells.
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
 | [`hass`](sites/home/sfh/containers/hass.md) | `192.168.72.103/21` | `2a0e:97c0:4d0:2::5:3/64` | h.nul.ie |  |
+| [`river`](sites/home/river.md) | `192.168.72.1/21` | `2a0e:97c0:4d0:2::1/64` | h.nul.ie |  |
 | `router-lo` | `192.168.79.254/21 gw 192.168.72.1` | `2a0e:97c0:4d0:2::ffff/64` | h.nul.ie | Floating VIP shared by [`river`](sites/home/river.md) and [`stream`](sites/home/stream.md) |
+| [`stream`](sites/home/stream.md) | `192.168.72.2/21` | `2a0e:97c0:4d0:2::2/64` | h.nul.ie |  |
+
+#### `mesh`
+
+| Box | IPv4 | IPv6 | Domain | Notes |
+|---|---|---|---|---|
+| [`river`](sites/home/river.md) | `145.11.157.242/28` | `2a0e:97c0:4df:0:1::1/64 gw 2a0e:97c0:4df:0:2::1` | dub1.as211024.net |  |
+| [`stream`](sites/home/stream.md) | `145.11.157.243/28` | `2a0e:97c0:4df:0:1::2/64 gw 2a0e:97c0:4df:0:2::1` | dub1.as211024.net |  |
+
+#### `rdma`
+
+| Box | IPv4 | IPv6 | Domain | Notes |
+|---|---|---|---|---|
+| [`river`](sites/home/river.md) | `192.168.68.3/32` | — | h.nul.ie |  |
 
 #### `untrusted`
 
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
 | [`nix-meister`](sites/home/nix-meister.md) | `192.168.80.6/24 gw 192.168.80.254` | `2a0e:97c0:4d0:3::6/64` | h.nul.ie |  |
+| [`river`](sites/home/river.md) | `192.168.80.1/24` | `2a0e:97c0:4d0:3::1/64` | h.nul.ie |  |
 | `router-ut` | `192.168.80.254/24 gw 192.168.80.1` | `2a0e:97c0:4d0:3::ffff/64` | h.nul.ie | Floating VIP shared by [`river`](sites/home/river.md) and [`stream`](sites/home/stream.md) |
 | [`slop-cannon`](sites/home/slop-cannon.md) | `192.168.80.5/24 gw 192.168.80.254` | `2a0e:97c0:4d0:3::5/64` | h.nul.ie |  |
+| [`stream`](sites/home/stream.md) | `192.168.80.2/24` | `2a0e:97c0:4d0:3::2/64` | h.nul.ie |  |
 <!-- assignments-end -->
 
 ### remote
