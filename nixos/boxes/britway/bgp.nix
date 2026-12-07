@@ -2,6 +2,7 @@
 let
   inherit (lib.my.c.britway) assignedV6;
   inherit (lib.my.c.as211024.aggregates) v6;
+  tailscale = lib.my.c.tailscale.prefix;
   inherit (lib.my.bgp) upstream;
 
   vultrPassword = config.age.secrets."britway/bgp-password-vultr.conf".path;
@@ -36,7 +37,14 @@ in
           ${v6.colony} = { };
           ${v6.home} = { };
         };
-        statics = lib.my.bgp.meshStatics;
+        statics = lib.my.bgp.meshStatics // {
+          ${tailscale.v4}.interface = "tailscale0";
+          ${tailscale.v6}.interface = "tailscale0";
+        };
+        ibgp = lib.my.bgp.meshIbgp { name = "britway"; inherit allAssignments; } // {
+          enable = true;
+          originate = [ tailscale.v4 tailscale.v6 ];
+        };
         directInterfaces = [ "veth0" ];
 
         # estuary's Routinator, over the mesh (britway has no memory to spare for one)

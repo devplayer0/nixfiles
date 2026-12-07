@@ -55,7 +55,9 @@ See the consolidated [network assignments](../networking.md#box-assignments) tab
 - Two assignments: `vultr` on the provider interface `veth0` (renamed by MAC), and `mesh`
   on the `l2mesh` VXLAN interface (`my.vpns.l2`) — member of the shared mesh (see
   [The AS211024 L2 mesh](../networking.md#the-as211024-l2-mesh)).
-- Static routes steer colony/home v4 traffic over the `mesh` interface. A separate `ts-extra`
+- Static routes steer colony/home v4 traffic over the `mesh` interface; colony's now comes from
+  [iBGP](../networking.md#ibgp-over-the-mesh) with `estuary`, which `britway` sends Tailscale's
+  prefixes, with the static as a fallback. A separate `ts-extra`
   routing table with a policy rule on `tailscale0` ingress sends Tailscale-sourced v6
   traffic for colony via `estuary`, while the box's own v6 uses WAN.
 - The firewall trusts the `mesh` prefixes (`lib.my.c.as211024.nftTrust`) and

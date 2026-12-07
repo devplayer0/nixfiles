@@ -22,6 +22,27 @@ rec {
     multihop = true;
   };
 
+  # `my.bgp.ibgp` settings for router `name` on the L2 mesh: sessions with the other routers in
+  # `c.as211024.ibgp`, between `mesh` addresses, accepting only our own space
+  meshIbgp = { name, allAssignments }:
+    let
+      addresses = r: {
+        ipv4 = allAssignments.${r}.mesh.ipv4.address;
+        ipv6 = allAssignments.${r}.mesh.ipv6.address;
+      };
+      peers = builtins.filter (r: r != name && allAssignments.${r} ? mesh) c.as211024.ibgp;
+    in
+    {
+      peers = builtins.listToAttrs (map
+        (r: { name = r; value = { neighbor = addresses r; interface = "mesh"; }; })
+        peers);
+      localAddress = addresses name;
+      accept = {
+        ipv4 = c.as211024.own.v4 ++ [ c.tailscale.prefix.v4 ];
+        ipv6 = c.as211024.own.v6;
+      };
+    };
+
   # Statics for internal next hops that the edge routers route for over the mesh
   # TODO: Replace with iBGP (#35)
   meshStatics = {

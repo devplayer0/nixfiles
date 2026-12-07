@@ -534,6 +534,10 @@ as noted in [`routing-common/dns.nix`](../nixos/boxes/home/routing-common/dns.ni
 snippet in `lib.my.c.as211024` admits trusted colony, home, mesh and Tailscale prefixes at the edge
 firewalls.
 
+These routes are moving from statics to [iBGP](#ibgp-over-the-mesh). Between routers in
+`lib.my.c.as211024.ibgp`, iBGP carries them, and the networkd statics over the mesh stay as a
+fallback at a higher metric (`meshStaticMetric`).
+
 ### Changing the mesh
 
 Deploys from home reach colony and `britway` over IPv6, and home IPv6 leaves through `britway`
@@ -569,7 +573,8 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
 - **`my.bgp`:** [`nixos/modules/bgp`](../nixos/modules/bgp) generates the BIRD config
   from structured options. Both `britway` and `estuary` use it.
   - **Sessions:** each has a role (`upstream`, `peer`, `routeServer` or `collector`), which sets
-    its import policy and local preference. BIRD descriptions are generated from the session's
+    its import policy and local preference. The [iBGP sessions](#ibgp-over-the-mesh) are generated
+    separately. BIRD descriptions are generated from the session's
     `label`, its `ixp` and, for single-family sessions, the family.
   - **Prefixes:** our own are never accepted from outside. Those marked to announce go out to
     external sessions exactly as listed, either to all of them or to a named subset.
@@ -587,8 +592,8 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
     each session keeps an `import table` so the filter re-runs when the validated data changes.
   - **BIRD versions:** the build parses the generated config with both BIRD 2 and BIRD 3.
   - **Shared pieces:** our aggregates are in `lib.my.c.as211024.aggregates`, and
-    [`lib/bgp.nix`](../lib/bgp.nix) (`lib.my.bgp`) has session helpers, the bgp.tools collector
-    session and the mesh statics both edges carry.
+    [`lib/bgp.nix`](../lib/bgp.nix) (`lib.my.bgp`) has session helpers, the iBGP settings for our
+    mesh, the bgp.tools collector session and the mesh statics both edges carry.
   - **Import limits:** upstreams warn above a full table with room to grow. Peers and route
     servers restart when they exceed their limit: by default the network's PeeringDB value plus
     a fifth, since several send close to it.
@@ -636,8 +641,35 @@ only ours mean anything.
 | `211024:2:<site>` | Originated | Our prefix, originated at the site numbered in `lib.my.c.as211024.bgpSites` |
 | `211024:3:1` | Imported | Outside the neighbor's IRR prefix list, on a session that tags rather than rejects |
 
-Prefixes go out to external sessions only when they're both listed as announced and carry an
-origin community.
+| `211024:1:4` | Imported | Learned over iBGP from another of our routers |
+
+Prefixes go out to external sessions only when they're both listed as announced and carry the
+origin community of the router's own site, so a route learned over iBGP is never re-announced.
+
+### iBGP over the mesh
+
+The routers listed in `lib.my.c.as211024.ibgp` run full-mesh iBGP with each other over the
+mesh, replacing the static routes between sites one router at a time (tracked in
+[#35](https://git.nul.ie/dev/nixfiles/issues/35)).
+
+- **Sessions:** one per family with each router in `my.bgp.ibgp.peers` (`ibgp4_<peer>`,
+  `ibgp6_<peer>`), directly connected, with BGP allowed in from the peer's addresses on its
+  interface.
+- **Our mesh:** the module knows nothing about it. `lib.my.bgp.meshIbgp` gives a router its
+  peers (the other routers in `lib.my.c.as211024.ibgp`, at their `mesh` addresses), its own
+  address and the space it accepts. A point-to-point mesh would only change this helper.
+- **Announced:** only the prefixes in `my.bgp.ibgp.originate`, each from a static, with our own
+  mesh address as next hop (or `ibgp.nextHop`).
+- **Accepted:** only routes within `ibgp.accept` (for our mesh, `own` and Tailscale's IPv4
+  prefix), less any in `ibgp.ignore` (prefixes the router reaches some other way), tagged
+  `211024:1:4`. They're installed in the kernel at BIRD's metric, which wins over the networkd
+  statics, and are left out of the bgp.tools feed along with the prefixes announced only over
+  iBGP.
+
+| Router | Announces |
+|---|---|
+| `estuary` | colony's private IPv4 (`10.100.0.0/16`) |
+| `britway` | Tailscale (IPv4 and IPv6) |
 
 ### RIPE routing policy and peering records
 

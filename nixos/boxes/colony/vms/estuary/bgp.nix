@@ -1,6 +1,6 @@
-{ lib, assignments, ... }:
+{ lib, assignments, allAssignments, ... }:
 let
-  inherit (lib.my.c.colony.prefixes) vip1 vip2 vip3;
+  inherit (lib.my.c.colony.prefixes) vip1 vip2 vip3 all;
   inherit (lib.my.c.as211024.aggregates) v4 v6;
   inherit (lib.my.bgp) upstream routeServer peer;
 
@@ -73,6 +73,15 @@ in
         ${vip2} = { interface = "base"; install = true; };
         ${vip3} = { interface = "base"; install = true; };
         ${v6.colony}.interface = "base";
+
+        # For iBGP: the routes within it are more specific
+        ${all.v4}.unreachable = true;
+      };
+      ibgp = lib.my.bgp.meshIbgp { name = "estuary"; inherit allAssignments; } // {
+        enable = true;
+        originate = [ all.v4 ];
+        # Colony has its own Tailscale node (`waffletail`)
+        ignore = [ lib.my.c.tailscale.prefix.v4 lib.my.c.tailscale.prefix.v6 ];
       };
       directInterfaces = [ "wan" "clue-ix" "frys-ix" "nl-ix" "fogixp" "ifog-transit" ];
       kernel = {

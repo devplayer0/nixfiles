@@ -141,6 +141,10 @@ Statics originate the site prefixes: the `vip*` ranges via `base`, the
 ams1/internal v6 prefixes via `base`/`mesh`, and the home /48 towards the
 home routers' `mesh` VIP.
 
+- **iBGP:** sessions with `britway` over the mesh announce colony's private IPv4 (see
+  [iBGP over the mesh](../../networking.md#ibgp-over-the-mesh)). They ignore `britway`'s
+  Tailscale routes, as colony reaches the tailnet through its own node,
+  [`waffletail`](shill/containers/waffletail.md).
 - **Announcements:** the `vip*` ranges go only to ColoClue. The home /48 isn't announced from
   here.
 - **NL-ix:** sessions there sit one below the normal preference for their role, for direct

@@ -508,6 +508,11 @@ rec {
       home = 2;
       britway = 3;
     };
+    # Mesh routers that run iBGP with each other; the rest still rely on static routes
+    ibgp = [ "estuary" "britway" ];
+    # Metric for static routes over the mesh, above BIRD's kernel routes (32), so routes learned
+    # over iBGP win and the statics are only a fallback
+    meshStaticMetric = 1024;
 
     trusted = {
       v4 = [

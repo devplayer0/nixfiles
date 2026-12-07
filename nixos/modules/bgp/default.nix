@@ -3,7 +3,7 @@ let
   inherit (lib)
     attrNames concatLists concatMap concatMapStringsSep concatStringsSep filter filterAttrs
     genAttrs head length literalMD mapAttrsToList mkDefault mkIf mkMerge mkOption optional
-    optionalString
+    optionals optionalString
     splitString;
   inherit (lib.my) mkOpt' mkBoolOpt' nullOrOpt';
 
@@ -40,6 +40,10 @@ let
     # Monitoring sessions (e.g. bgp.tools): we send everything and accept nothing
     collector = { };
   };
+
+  # iBGP with the other mesh routers: below statics (200), above every external session
+  ibgpPreference = 150;
+  ibgpLearned = 4;
 
   prefixOpts = with lib.types; {
     options = {
@@ -160,6 +164,15 @@ let
 
   rpkiEnabled = cfg.rpki.validators != { };
 
+  ibgpEnabled = cfg.ibgp.enable && cfg.ibgp.peers != { };
+  # Sessions by peer and family, for each family the peer has an address in
+  ibgpSessions = concatLists (mapAttrsToList
+    (name: peer: map (family: { inherit name peer family; })
+      (filter (family: peer.neighbor.${family} != null) families))
+    cfg.ibgp.peers);
+  originatedIn = family: filter (p: familyOf p == family) cfg.ibgp.originate;
+  internalOnly = family: filter (p: !(cfg.prefixes ? ${p})) (originatedIn family);
+
   # Our routing policy for the RIPE Database: per neighbor network, the group it's listed under and
   # an import filter per family. Upstream sessions accept anything, others the neighbor's AS-set.
   rpslRank = [ "upstream" "routeServer" "peer" ];
@@ -206,11 +219,13 @@ let
     block "protocol static static${short family}" (
       mapAttrsToList route statics
       ++ block' family (
-        (if cfg.site == null then [ "import all;" ] else block' "import filter" [
-          "# Mark our own prefixes as originated here"
-          "if net ~ ${ownSet family} then bgp_large_community.add((${toString cfg.asn}, 2, ${toString cfg.site}));"
-          "accept;"
-        ])
+        (if cfg.site == null then [ "import all;" ] else block' "import filter" (
+          [ "# Mark our own prefixes, and ones we announce over iBGP, as originated here" ]
+          ++ map
+            (set: "if net ~ ${set} then bgp_large_community.add((${toString cfg.asn}, 2, ${toString cfg.site}));")
+            ([ (ownSet family) ] ++ optional (originatedIn family != [ ]) (prefixSet (originatedIn family)))
+          ++ [ "accept;" ]
+        ))
         ++ [ "export none;" ]
       )
     );
@@ -225,6 +240,9 @@ let
       ++ block' "export filter" (
         optionalLines (kernelStatics != [ ]) [
           "if source = RTS_STATIC && net ~ ${prefixSet kernelStatics} then accept;"
+        ]
+        ++ optionalLines (ibgpEnabled && cfg.ibgp.install) [
+          "if source = RTS_BGP && bgp_large_community ~ [(${asn'}, 1, ${toString ibgpLearned})] then accept;"
         ]
         ++ optionalLines kcfg.installBgp (block "if source = RTS_BGP then" (
           optionalLines (kcfg.sourceAddress != null) [
@@ -244,13 +262,17 @@ let
       preference = if s.preference != null then s.preference else role.preference;
       maxPrefix = if s.maxPrefix.${family} != null then s.maxPrefix.${family} else role.maxPrefix.${family} or null;
       limitAction = if s.limitAction != null then s.limitAction else role.limitAction;
-      # With an origin site set, external export also needs our origin community
+      # With an origin site set, external export also needs the community saying it was originated
+      # here, not learned from another site over iBGP
       exportCond = "net ~ ${prefixSet announced}"
-        + optionalString (cfg.site != null) " && bgp_large_community ~ [(${toString cfg.asn}, 2, *)]";
+        + optionalString (cfg.site != null) " && bgp_large_community ~ [(${asn'}, 2, ${toString cfg.site})]";
     in
     block' family (if s.role == "collector" then [
       "import none;"
-      "export all;"
+      # Everything but the internal routes iBGP carries
+      ("export where !(bgp_large_community ~ [(${asn'}, 1, ${toString ibgpLearned})])"
+        + optionalString (internalOnly family != [ ]) " && !(net ~ ${prefixSet (internalOnly family)})"
+        + ";")
       "add paths tx;"
     ] else [
       "import keep filtered;"
@@ -297,6 +319,48 @@ let
     ++ concatMap (channel name s) s.families
     ++ optionalLines (s.extraConfig != "") (splitString "\n" s.extraConfig)
   );
+
+  # Routes from other mesh routers keep their origin community, and are marked as learned over iBGP
+  ibgpImport = block "filter ibgp_import" (
+    block "case net.type" (map
+      (family: let accept = cfg.ibgp.accept.${family}; in
+        "NET_IP${short family}: "
+        + (if accept == [ ] then "reject;" else "if !(${inSpace accept}) then reject;"))
+      families)
+    ++ optionalLines (cfg.ibgp.ignore != [ ]) [
+      "# Reached some other way from here"
+      "if ${inSpace cfg.ibgp.ignore} then reject;"
+    ]
+    ++ [
+      "bgp_large_community.add((${asn'}, 1, ${toString ibgpLearned}));"
+      "accept;"
+    ]
+  );
+
+  # One session per family with each peer
+  ibgpProtocol = { name, peer, family }:
+    let
+      originated = originatedIn family;
+      nextHop = cfg.ibgp.nextHop.${family};
+      localAddress = cfg.ibgp.localAddress.${family};
+    in
+    block "protocol bgp ibgp${short family}_${name}" (
+      [
+        ''description "${name} (iBGP, ${familyLabels.${family}})";''
+        "local ${optionalString (localAddress != null) "${localAddress} "}as ${asn'};"
+        "neighbor ${peer.neighbor.${family}} as ${asn'};"
+        ''interface "${peer.interface}";''
+        "direct;"
+      ]
+      ++ block' family [
+        "gateway direct;"
+        "import filter ibgp_import;"
+        (if originated == [ ] then "export none;"
+        else "export where source = RTS_STATIC && net ~ ${prefixSet originated};")
+        (if nextHop == null then "next hop self;" else "next hop address ${nextHop};")
+        "preference ${toString ibgpPreference};"
+      ]
+    );
 
   rpkiConfig = [
     "roa4 table rpki4;"
@@ -456,6 +520,7 @@ let
     irrIncludes
   ]
   ++ importFilters
+  ++ optional ibgpEnabled ibgpImport
   ++ [
     ([ "protocol device {}" ] ++ block "protocol direct" [
       "interface ${concatMapStringsSep ", " (i: ''"${i}"'') cfg.directInterfaces};"
@@ -465,7 +530,8 @@ let
   ]
   ++ map staticProtocol families
   ++ map kernelProtocol families
-  ++ mapAttrsToList sessionProtocol enabledSessions;
+  ++ mapAttrsToList sessionProtocol enabledSessions
+  ++ optionals ibgpEnabled (map ibgpProtocol ibgpSessions);
 
   birdConfig = concatMapStringsSep "\n\n" (concatStringsSep "\n") (filter (l: l != [ ]) sections)
     + "\n" + optionalString (cfg.extraConfig != "") "\n${cfg.extraConfig}";
@@ -510,6 +576,40 @@ in
       to external sessions, exactly as listed, when there's a route for them.
     '';
     statics = mkOpt' (attrsOf (submodule staticOpts)) { } "Static routes, by CIDR.";
+
+    ibgp = {
+      enable = mkBoolOpt' false "Whether to run iBGP with our other routers.";
+      peers = mkOption {
+        type = attrsOf (submodule {
+          options = {
+            neighbor = genAttrs families (family: nullOrOpt' str
+              "Peer's ${family} address, for a session carrying ${family} routes.");
+            interface = mkOpt' str null "Interface the peer is directly connected on.";
+          };
+        });
+        default = { };
+        description = ''
+          Routers to run iBGP with, by name: one session per family each. `lib.my.bgp.meshIbgp`
+          gives the settings for our L2 mesh.
+        '';
+      };
+      localAddress = genAttrs families (family: nullOrOpt' str "Our ${family} address for iBGP sessions.");
+      accept = genAttrs families (family: mkOpt' (listOf str) [ ] ''
+        Prefixes ${family} routes from iBGP must fall within; anything else is rejected.
+      '');
+      originate = mkOpt' (listOf str) [ ] ''
+        Prefixes to announce to the other mesh routers, each with a route in `statics`. They only
+        go to external sessions if they're also in `prefixes`.
+      '';
+      nextHop = genAttrs families (family: nullOrOpt' str ''
+        Next hop to announce over iBGP for ${family} routes, rather than our own address.
+      '');
+      install = mkBoolOpt' true "Whether to install routes learned over iBGP into the kernel's routing table.";
+      ignore = mkOpt' (listOf str) [ ] ''
+        Prefixes (and anything within them) to reject from iBGP, for ones this router reaches
+        some other way.
+      '';
+    };
     directInterfaces = mkOpt' (listOf str) [ ] "Interfaces to import connected routes from.";
 
     kernel = genAttrs families (_: {
@@ -551,6 +651,18 @@ in
         message = "my.bgp.statics.\"${prefix}\" needs exactly one of `interface`, `gateway` and `unreachable`";
       })
       cfg.statics
+    ++ map
+      (prefix: {
+        assertion = cfg.statics ? ${prefix};
+        message = "my.bgp.ibgp.originate has ${prefix}, which needs a route in my.bgp.statics";
+      })
+      cfg.ibgp.originate
+    ++ map
+      ({ name, family, ... }: {
+        assertion = cfg.ibgp.localAddress.${family} != null;
+        message = "my.bgp.ibgp.peers.${name} has a ${family} neighbor, which needs my.bgp.ibgp.localAddress.${family}";
+      })
+      (optionals cfg.ibgp.enable ibgpSessions)
     ++ mapAttrsToList
       (name: s: {
         assertion = s.asSet != null;
@@ -579,6 +691,17 @@ in
     };
 
     my.bgp.rpsl = rpsl;
+
+    my.firewall.extraRules = mkIf ibgpEnabled ''
+      table inet filter {
+        chain input {
+          ${concatStringsSep "\n" (mapAttrsToList
+            (_: peer: lib.my.nft.matchSaddr { v4 = peer.neighbor.ipv4; v6 = peer.neighbor.ipv6; }
+              "iifname ${peer.interface} tcp dport bgp accept")
+            cfg.ibgp.peers)}
+        }
+      }
+    '';
 
     systemd = mkIf (irrNetworks != { }) {
       # BIRD doesn't wait for IRR servers: it starts with the last lists, or placeholders
