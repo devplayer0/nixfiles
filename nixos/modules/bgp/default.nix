@@ -157,6 +157,8 @@ let
   prefixSet = ps: "[ ${concatStringsSep ", " ps} ]";
 
   ownSet = family: prefixSet (prefixesOf family cfg.prefixes);
+  # Families we have prefixes in (BIRD rejects empty sets)
+  ownFamilies = filter (family: prefixesOf family cfg.prefixes != [ ]) families;
 
   announcedTo = name: family: prefixesOf family (filterAttrs
     (_: p: p.announce && (p.announceTo == null || builtins.elem name p.announceTo))
@@ -222,8 +224,8 @@ let
         (if cfg.site == null then [ "import all;" ] else block' "import filter" (
           [ "# Mark our own prefixes, and ones we announce over iBGP, as originated here" ]
           ++ map
-            (set: "if net ~ ${set} then bgp_large_community.add((${toString cfg.asn}, 2, ${toString cfg.site}));")
-            ([ (ownSet family) ] ++ optional (originatedIn family != [ ]) (prefixSet (originatedIn family)))
+            (ps: "if net ~ ${prefixSet ps} then bgp_large_community.add((${toString cfg.asn}, 2, ${toString cfg.site}));")
+            (filter (ps: ps != [ ]) [ (prefixesOf family cfg.prefixes) (originatedIn family) ])
           ++ [ "accept;" ]
         ))
         ++ [ "export none;" ]
@@ -397,7 +399,9 @@ let
     "define BOGON_PREFIXES_6 = ${prefixSet bogonPrefixes.ipv6};"
     ""
   ] ++ block "function bgp_unwanted() -> bool" (
-    [ "if net ~ ${ownSet "ipv4"} || net ~ ${ownSet "ipv6"} then return true;" ]
+    optionalLines (ownFamilies != [ ]) [
+      "if ${concatMapStringsSep " || " (family: "net ~ ${ownSet family}") ownFamilies} then return true;"
+    ]
     ++ block "case net.type" [
       "NET_IP4: if net ~ BOGON_PREFIXES_4 then return true;"
       "NET_IP6: if !(net ~ [ 2000::/3+ ]) || net ~ BOGON_PREFIXES_6 then return true;"
@@ -522,11 +526,11 @@ let
   ++ importFilters
   ++ optional ibgpEnabled ibgpImport
   ++ [
-    ([ "protocol device {}" ] ++ block "protocol direct" [
+    ([ "protocol device {}" ] ++ optionals (cfg.directInterfaces != [ ]) (block "protocol direct" [
       "interface ${concatMapStringsSep ", " (i: ''"${i}"'') cfg.directInterfaces};"
       "ipv4;"
       "ipv6;"
-    ])
+    ]))
   ]
   ++ map staticProtocol families
   ++ map kernelProtocol families
