@@ -142,6 +142,14 @@ let
     ++ optional cfg.exporters.pdnsRecursor.enable (mkTarget {
       job = "pdns-recursor";
       port = cfg.exporters.pdnsRecursor.port;
+    })
+    ++ optional cfg.exporters.smartctl.enable (mkTarget {
+      job = "smartctl";
+      port = config.services.prometheus.exporters.smartctl.port;
+    })
+    ++ optional cfg.exporters.ipmi.enable (mkTarget {
+      job = "ipmi";
+      port = config.services.prometheus.exporters.ipmi.port;
     });
 
   allTargets = builtinTargets ++ cfg.extraTargets;
@@ -331,6 +339,20 @@ in
         port = mkOpt' port 8082
           "PowerDNS Recursor webserver TCP port.";
       };
+
+      smartctl = {
+        enable = mkOpt' bool config.services.smartd.enable
+          "Whether to run `prometheus-smartctl-exporter`.";
+        devices = mkOpt' (listOf str) [ ]
+          "Explicit list of disk device paths to monitor (autodiscovered when empty).";
+      };
+
+      ipmi = {
+        enable = mkBoolOpt' false
+          "Whether to run `prometheus-ipmi-exporter` against local `/dev/ipmi0`.";
+        excludeSensorIds = mkOpt' (listOf ints.unsigned) [ ]
+          "Numeric FreeIPMI sensor IDs to exclude from collection.";
+      };
     };
 
     extraTargets = mkOpt' (listOf (submodule targetOpts)) [ ]
@@ -418,6 +440,37 @@ in
           group = "kea";
           targets = [ cfg.exporters.kea.socketPath ];
         };
+
+        smartctl = mkIf cfg.exporters.smartctl.enable {
+          enable = true;
+          listenAddress = exporterListenAddr;
+          inherit (cfg.exporters.smartctl) devices;
+        };
+
+        ipmi = mkIf cfg.exporters.ipmi.enable {
+          enable = true;
+          listenAddress = exporterListenAddr;
+          configFile = (pkgs.formats.yaml { }).generate "ipmi-exporter.yml" {
+            modules.default = {
+              collectors = [ "bmc" "ipmi" "chassis" "dcmi" "sel" ];
+            } // optionalAttrs (cfg.exporters.ipmi.excludeSensorIds != [ ]) {
+              exclude_sensor_ids = cfg.exporters.ipmi.excludeSensorIds;
+            };
+          };
+        };
+      };
+
+      boot.kernelModules = mkIf cfg.exporters.ipmi.enable [ "ipmi_devintf" "ipmi_si" ];
+
+      systemd.services.prometheus-ipmi-exporter = mkIf cfg.exporters.ipmi.enable {
+        serviceConfig = {
+          DynamicUser = mkForce false;
+          User = mkForce "root";
+          Group = mkForce "root";
+          PrivateDevices = mkForce false;
+          DeviceAllow = mkForce [ "/dev/ipmi0 rw" ];
+          CapabilityBoundingSet = mkForce [ "CAP_SYS_RAWIO" ];
+        };
       };
 
       services.kea.dhcp4.settings = mkIf cfg.exporters.kea.enable {
@@ -435,6 +488,20 @@ in
           RuntimeDirectoryMode = "0750";
           RestartSec = 5;
         };
+      };
+
+      # Upstream's smartctl udev rule only runs on `ACTION=="add"`, so grant the ACL on
+      # existing `/dev/nvme*` character devices before starting the exporter on live switches.
+      systemd.services.prometheus-smartctl-exporter = mkIf cfg.exporters.smartctl.enable {
+        serviceConfig.ExecStartPre = [
+          "+${pkgs.writeShellScript "smartctl-nvme-acl" ''
+            for dev in /dev/nvme[0-9]*; do
+              if [ -c "$dev" ]; then
+                ${pkgs.acl}/bin/setfacl -m g:smartctl-exporter-access:rw "$dev"
+              fi
+            done
+          ''}"
+        ];
       };
 
       my.pdns.auth.settings = mkIf (cfg.exporters.pdnsAuth.enable && scraperAllowFrom != [ ]) {

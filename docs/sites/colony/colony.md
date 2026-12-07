@@ -60,8 +60,9 @@ LVM metadata; both run at idle priority after the Borg job.
 
 ### Monitoring
 
-The box exports metrics via `my.monitoring` and runs `smartd` with logs under `/var/log/smartd`,
-`rasdaemon`, and `fstrim` before the backup job.
+The box exports metrics via `my.monitoring` (including `smartctl_exporter` and in-band
+`ipmi_exporter` excluding sensor 5 for XMP RAM voltage) and runs `smartd` with logs under
+`/var/log/smartd`, `rasdaemon`, and `fstrim` before the backup job.
 
 ## Network assignments
 

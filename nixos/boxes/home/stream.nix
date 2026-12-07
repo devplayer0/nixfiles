@@ -202,6 +202,7 @@
             key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPYTB4zeAqotrEJ8M+AiGm/s9PFsWlAodz3hYSROGuDb";
           };
           server.enable = true;
+          monitoring.exporters.smartctl.enable = true;
           # The modem's management subnet shares the `wan` interface: skip its address when
           # picking our own wan A record
           homeRouter.dns.wanSkipBroadcasts = [ (lib.my.netBroadcast prefixes.modem.v4) ];
