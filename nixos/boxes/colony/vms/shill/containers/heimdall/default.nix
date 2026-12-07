@@ -281,7 +281,7 @@ in
                       name = "standard";
                       folder = "Standard";
                       type = "file";
-                      disableDeletion = true;
+                      disableDeletion = false;
                       allowUiUpdates = false;
                       options = {
                         path = dashboardsDir;

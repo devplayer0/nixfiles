@@ -1,24 +1,27 @@
 { pkgs }:
 let
-  fetchDashboard = { name, id, revision, hash }:
+  inherit (pkgs.lib) optionalString;
+
+  patchDashboard = pkgs.writers.writePython3 "patch-dashboard" { }
+    (builtins.readFile ./patch-dashboard.py);
+
+  fetchDashboard = { name, id, revision, hash, patch ? null }:
     let
       raw = pkgs.fetchurl {
         url = "https://grafana.com/api/dashboards/${toString id}/revisions/${toString revision}/download";
         inherit hash;
       };
+      patchArg = optionalString (patch != null)
+        "--patch ${pkgs.writeText "${name}-patch.py" patch}";
     in
     {
       inherit name;
-      # Grafana's file provisioner does not substitute Grafana.com `${DS_*}` import placeholders.
       path = pkgs.runCommand name { } ''
-        ${pkgs.gnused}/bin/sed -E \
-          -e 's/"datasource":[[:space:]]*"\$\{DS_[A-Z0-9_]+\}"/"datasource": {"type": "prometheus", "uid": "victoriametrics"}/g' \
-          -e 's/\$\{DS_[A-Z0-9_]+\}/victoriametrics/g' \
-          ${raw} > "$out"
+        ${patchDashboard} ${patchArg} ${name} ${raw} "$out"
       '';
     };
 
-  dashboards = [
+  upstreamDashboards = [
     (fetchDashboard {
       name = "node-exporter-full.json";
       id = 1860;
@@ -30,42 +33,35 @@ let
       id = 10229;
       revision = 62;
       hash = "sha256-JM6yha2ypGDhMD99vsuH37tYlO3f5jqDIQwztrsUTDA=";
+      # Nixpkgs builds VictoriaMetrics with a bare semver `version` label rather than
+      # `victoria-metrics-*`.
+      patch = ''
+        def patch(data, map_strings):
+            return map_strings(
+                data,
+                lambda s: s.replace('version=~"victoria-metrics-.*"', 'job="victoria-metrics"'),
+            )
+      '';
     })
     (fetchDashboard {
       name = "victoriametrics-vmagent.json";
       id = 12683;
       revision = 44;
       hash = "sha256-UKfH5GRGY6OMhgfRtHL9pydhRyOg+vgYPwTkkoF32WY=";
-    })
-    (fetchDashboard {
-      name = "postgresql.json";
-      id = 9628;
-      revision = 8;
-      hash = "sha256-UhusNAZbyt7fJV/DhFUK4FKOmnTpG0R15YO2r+nDnMc=";
-    })
-    (fetchDashboard {
-      name = "nginx-vts.json";
-      id = 20043;
-      revision = 1;
-      hash = "sha256-j3ILtMkHHYaloISpDfnfXoXiRzgDAV7r4AB5M3bReeQ=";
-    })
-    (fetchDashboard {
-      name = "synapse.json";
-      id = 10046;
-      revision = 1;
-      hash = "sha256-Gg88QD5DtjlzZX+5IBvyGANWWWpgI5RY0Yb+QuVoPrc=";
+      # Nixpkgs builds vmagent with a bare semver `version` label rather than `vmagent-*`.
+      patch = ''
+        def patch(data, map_strings):
+            return map_strings(
+                data,
+                lambda s: s.replace('version=~"^vmagent.*"', 'job="vmagent"'),
+            )
+      '';
     })
     (fetchDashboard {
       name = "podman.json";
       id = 17639;
       revision = 1;
       hash = "sha256-6GMhl5OJ4EqR4Jmdq1SdD2Srsdzz6Jclo8YIQjZU90g=";
-    })
-    (fetchDashboard {
-      name = "gitea.json";
-      id = 17802;
-      revision = 3;
-      hash = "sha256-qZTa0R7JpVsGALw9mlRK5Y5WcII+B5u5qqjJOlwe9CE=";
     })
     (fetchDashboard {
       name = "blackbox-exporter.json";
@@ -90,12 +86,40 @@ let
       id = 20445;
       revision = 3;
       hash = "sha256-29DbfcClJ+RrtH8tzRwCdaWE4sdTt8Zk+KrNKoOl1v8=";
+      # Targets carry `instance` rather than a custom `host` label.
+      patch = ''
+        def patch(data, map_strings):
+            return map_strings(
+                data,
+                lambda s: (
+                    s.replace('host=~"$host"', 'instance=~"$host"')
+                    .replace("pdns_auth_cache_latency,host)", "pdns_auth_cache_latency,instance)")
+                ),
+            )
+      '';
     })
     (fetchDashboard {
       name = "powerdns-recursor.json";
       id = 12404;
       revision = 3;
       hash = "sha256-Q2CLcKkHD5A0jpoBNm+S6S0bhcukZ1Ffy3jxSDaD1uk=";
+      # Match our `pdns-recursor` job name and bare box-name `instance` label (no `:port`).
+      patch = ''
+        def patch(data, map_strings):
+            data = map_strings(
+                data,
+                lambda s: (
+                    s.replace('job="pdns-rec"', 'job="pdns-recursor"')
+                    .replace('instance=~"($recursor).+"', 'instance=~"$recursor"')
+                ),
+            )
+            for var in data.get("templating", {}).get("list", []):
+                if var.get("name") == "recursor":
+                    var["query"] = "label_values(pdns_recursor_uptime, instance)"
+                    var["definition"] = var["query"]
+                    var["regex"] = ""
+            return data
+      '';
     })
     (fetchDashboard {
       name = "bird.json";
@@ -117,4 +141,4 @@ let
     })
   ];
 in
-pkgs.linkFarm "heimdall-grafana-dashboards" dashboards
+pkgs.linkFarm "heimdall-grafana-dashboards" upstreamDashboards
