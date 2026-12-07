@@ -534,6 +534,13 @@ as noted in [`routing-common/dns.nix`](../nixos/boxes/home/routing-common/dns.ni
 snippet in `lib.my.c.as211024` admits trusted colony, home, mesh and Tailscale prefixes at the edge
 firewalls.
 
+### Changing the mesh
+
+Deploys from home reach colony and `britway` over IPv6, and home IPv6 leaves through `britway`
+over the mesh. A change that takes the mesh down (such as renaming its interface) drops the
+deploy's connection midway, so magic rollback can't be relied on. Stage it with `--boot` and
+reboot, or switch and clean up locally on each router.
+
 ### Spoofed sources
 
 Because `nftTrust` accepts mesh traffic by source address, a packet from outside claiming one of our
