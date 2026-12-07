@@ -210,27 +210,55 @@
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `my.monitoring.enable` | boolean | `false` | Whether to export Prometheus metrics from this box. |
+| `my.monitoring.exporters.bird.enable` | boolean | `false` | Whether to run `prometheus-bird-exporter`. |
+| `my.monitoring.exporters.ipmi.enable` | boolean | `false` | Whether to run `prometheus-ipmi-exporter` against local `/dev/ipmi0`. |
+| `my.monitoring.exporters.ipmi.excludeSensorIds` | list of (unsigned integer, meaning >=0) | `[ ]` | Numeric FreeIPMI sensor IDs to exclude from collection. |
+| `my.monitoring.exporters.kea.enable` | boolean | `false` | Whether to run `prometheus-kea-exporter` against Kea DHCP4's control socket. |
+| `my.monitoring.exporters.kea.socketPath` | string | `"/run/kea/kea-dhcp4.socket"` | Unix control socket path shared between Kea DHCP4 and `kea-exporter`. |
+| `my.monitoring.exporters.nginxVts.enable` | boolean | `false` | Whether to expose nginx VTS Prometheus metrics on a dedicated internal listener. |
+| `my.monitoring.exporters.nginxVts.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `9913` | TCP port for the internal nginx VTS metrics listener. |
 | `my.monitoring.exporters.node.enable` | boolean | `true` | Whether to run `prometheus-node-exporter`. |
 | `my.monitoring.exporters.node.enabledCollectors` | list of string | `[ "systemd" "processes" "tcpstat" "ethtool" ]` | Extra `node_exporter` collectors to enable. |
+| `my.monitoring.exporters.pdnsAuth.enable` | boolean | `false` | Whether to expose PowerDNS Authoritative `/metrics` to the site scraper. |
+| `my.monitoring.exporters.pdnsAuth.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `8081` | PowerDNS Authoritative webserver TCP port. |
+| `my.monitoring.exporters.pdnsRecursor.enable` | boolean | `false` | Whether to expose PowerDNS Recursor `/metrics` to the site scraper. |
+| `my.monitoring.exporters.pdnsRecursor.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `8082` | PowerDNS Recursor webserver TCP port. |
+| `my.monitoring.exporters.podman.enable` | boolean | `false` | Whether to run `prometheus-podman-exporter`. |
+| `my.monitoring.exporters.postgres.enable` | boolean | `false` | Whether to run `prometheus-postgres-exporter`. |
+| `my.monitoring.exporters.smartctl.devices` | list of string | `[ ]` | Explicit list of disk device paths to monitor (autodiscovered when empty). |
+| `my.monitoring.exporters.smartctl.enable` | boolean | `false` | Whether to run `prometheus-smartctl-exporter`. |
+| `my.monitoring.exporters.wireguard.enable` | boolean | `false` | Whether to run `prometheus-wireguard-exporter`. |
 | `my.monitoring.extraTargets` | list of (submodule) | `[ ]` | Additional Prometheus targets exposed by this box. |
 | `my.monitoring.extraTargets.*.address` | null or string | `null` | Override target host/IP (defaults to the box's `scrapeAddress`). |
 | `my.monitoring.extraTargets.*.job` | string | `null` | Prometheus scrape job name. |
 | `my.monitoring.extraTargets.*.labels` | attribute set of string | `{ }` | Extra Prometheus labels for this target. |
+| `my.monitoring.extraTargets.*.openFirewall` | boolean | `true` | Whether to allow the site scraper through the firewall to `port`. |
 | `my.monitoring.extraTargets.*.path` | string | `"/metrics"` | HTTP path for metrics. |
 | `my.monitoring.extraTargets.*.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `null` | TCP port to scrape. |
+| `my.monitoring.extraTargets.*.scheme` | one of "http", "https" | `"http"` | HTTP scheme for scraping. |
 | `my.monitoring.labels` | attribute set of string | `{ }` | Extra Prometheus labels attached to every target scraped from this box. |
 | `my.monitoring.scrapeAddress` | string | `"127.0.0.1"` | Address the site's `vmagent` uses to scrape this box. |
+| `my.monitoring.scraper.blackbox.enable` | boolean | `false` | Whether to run `prometheus-blackbox-exporter` locally on this scraper. |
+| `my.monitoring.scraper.blackbox.modules` | attribute set of (attribute set) | `{ }` | Additional or overridden blackbox exporter probe modules merged with the built-in defaults. |
+| `my.monitoring.scraper.blackbox.probes` | attribute set of (submodule) | `{ }` | Probe jobs scraped through local `blackbox_exporter`. |
+| `my.monitoring.scraper.blackbox.probes.<name>.module` | string | `null` | Blackbox exporter module name for this probe job. |
+| `my.monitoring.scraper.blackbox.probes.<name>.scrapeInterval` | null or string | `null` | Optional scrape interval override for this probe job. |
+| `my.monitoring.scraper.blackbox.probes.<name>.targets` | list of string | `[ ]` | Targets to probe with this module. |
+| `my.monitoring.scraper.credentials` | attribute set of absolute path | `{ }` | Credential files loaded into `vmagent` via systemd `LoadCredential` (available under `/run/credentials/vmagent.service/<name>`). |
 | `my.monitoring.scraper.enable` | boolean | `false` | Whether this box runs `vmagent` to scrape its site (or itself on remote boxes) and remote-write to VictoriaMetrics. |
+| `my.monitoring.scraper.extraScrapeConfigs` | list of (attribute set) | `[ ]` | Additional raw Prometheus `scrape_configs` entries merged into `vmagent`. |
 | `my.monitoring.scraper.maxDiskUsage` | string | `"512MB"` | Maximum on-disk buffer size for `vmagent` when the remote-write target is unreachable. |
 | `my.monitoring.scraper.remoteWriteUrl` | string | `"https://graphs.nul.ie/vm/api/v1/write"` | VictoriaMetrics remote-write endpoint URL. |
 | `my.monitoring.scraper.scrapeInterval` | string | `"15s"` | Default `vmagent` scrape interval. |
 | `my.monitoring.site` | one of "colony", "home", "remote" | `"remote"` | Site this box belongs to; determines which `vmagent` scrapes it. |
-| `my.monitoring.targets` | list of (submodule) | `[ { address = null; job = "node"; labels = { }; path = "/metrics"; port = 9100; } ]` | Resolved list of Prometheus targets exposed by this box. |
+| `my.monitoring.targets` | list of (submodule) | `[ { address = null; job = "node"; labels = { }; openFirewall = true; path = "/metrics"; port = 9100; scheme = "http"; } ]` | Resolved list of Prometheus targets exposed by this box. |
 | `my.monitoring.targets.*.address` | null or string | `null` | Override target host/IP (defaults to the box's `scrapeAddress`). |
 | `my.monitoring.targets.*.job` | string | `null` | Prometheus scrape job name. |
 | `my.monitoring.targets.*.labels` | attribute set of string | `{ }` | Extra Prometheus labels for this target. |
+| `my.monitoring.targets.*.openFirewall` | boolean | `true` | Whether to allow the site scraper through the firewall to `port`. |
 | `my.monitoring.targets.*.path` | string | `"/metrics"` | HTTP path for metrics. |
 | `my.monitoring.targets.*.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `null` | TCP port to scrape. |
+| `my.monitoring.targets.*.scheme` | one of "http", "https" | `"http"` | HTTP scheme for scraping. |
 
 ## `netboot` — [`nixos/modules/netboot`](../../nixos/modules/netboot)
 
