@@ -224,6 +224,33 @@ let
     ];
   };
 
+  # Encodes active home router mastership: 0=NONE, 1=river, 2=stream, 3=SPLIT-BRAIN.
+  vrrpMasterExpr = family:
+    "(max(keepalived_vrrp_master{instance=\"river\", exported_instance=\"${family}\"}) or vector(0))"
+    + " + 2 * (max(keepalived_vrrp_master{instance=\"stream\", exported_instance=\"${family}\"}) or vector(0))";
+
+  vrrpMasterMappings = [
+    {
+      type = "value";
+      options = {
+        "0" = { text = "NONE"; color = "red"; };
+        "1" = { text = "river"; color = "green"; };
+        "2" = { text = "stream"; color = "blue"; };
+        "3" = { text = "SPLIT-BRAIN"; color = "red"; };
+      };
+    }
+  ];
+
+  vrrpMasterThresholds = {
+    mode = "absolute";
+    steps = [
+      { color = "red"; value = null; }
+      { color = "green"; value = 1; }
+      { color = "blue"; value = 2; }
+      { color = "red"; value = 3; }
+    ];
+  };
+
   mkDashboard = { uid, title, tags ? [ ], vars ? [ ], panels, timeFrom ? "now-6h" }:
     pkgs.writeText "${uid}.json" (toJSON {
       inherit uid title tags;
@@ -252,5 +279,8 @@ in
     upDownMappings
     upDownThresholds
     okWarnCrit
+    vrrpMasterExpr
+    vrrpMasterMappings
+    vrrpMasterThresholds
     mkDashboard;
 }

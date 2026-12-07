@@ -1,4 +1,4 @@
-{ mkDashboard, queryVar, row, stat, timeseries, table, upDownMappings, upDownThresholds, okWarnCrit, ... }:
+{ mkDashboard, row, stat, timeseries, table, upDownMappings, okWarnCrit, vrrpMasterExpr, vrrpMasterMappings, vrrpMasterThresholds, ... }:
 mkDashboard {
   uid = "nixfiles-overview";
   title = "Infrastructure Overview";
@@ -8,37 +8,53 @@ mkDashboard {
     (stat {
       title = "Targets Up";
       expr = "count(up{role!=\"workstation\"} == 1)";
-      w = 4;
+      w = 3;
       thresholds = { mode = "absolute"; steps = [ { color = "green"; value = null; } ]; };
     })
     (stat {
       title = "Targets Down";
       expr = "count(up{role!=\"workstation\"} == 0) or vector(0)";
-      w = 4;
+      w = 3;
       thresholds = okWarnCrit 1 1;
     })
     (stat {
       title = "Probes Failing";
       expr = "count(probe_success == 0) or vector(0)";
-      w = 4;
+      w = 3;
       thresholds = okWarnCrit 1 1;
     })
     (stat {
       title = "Disk / NVMe Warnings";
-      expr = "(count(smartctl_device_smart_status == 0) or vector(0)) + (count(smartctl_device_critical_warning > 0) or vector(0))";
-      w = 4;
+      expr = "(count(smartctl_device_smart_status == 0) or vector(0)) + (count(smartctl_device_critical_warning > 0) or vector(0)) + (count(spdk_nvme_critical_warning > 0) or vector(0))";
+      w = 3;
       thresholds = okWarnCrit 1 1;
+    })
+    (stat {
+      title = "Home IPv4 Master";
+      expr = vrrpMasterExpr "v4";
+      w = 3;
+      colorMode = "background";
+      mappings = vrrpMasterMappings;
+      thresholds = vrrpMasterThresholds;
+    })
+    (stat {
+      title = "Home IPv6 Master";
+      expr = vrrpMasterExpr "v6";
+      w = 3;
+      colorMode = "background";
+      mappings = vrrpMasterMappings;
+      thresholds = vrrpMasterThresholds;
     })
     (stat {
       title = "BGP Peers Down";
       expr = "count(bird_protocol_up{proto=\"BGP\"} == 0) or vector(0)";
-      w = 4;
+      w = 3;
       thresholds = okWarnCrit 1 1;
     })
     (stat {
       title = "VMs Running";
       expr = "count(node_systemd_unit_state{role=\"hypervisor\", name=~\"vm@.*\", state=\"active\"} == 1)";
-      w = 4;
+      w = 3;
     })
 
     (row "Physical Hosts & Hypervisors")
@@ -84,6 +100,10 @@ mkDashboard {
           expr = "max by (instance) (smartctl_device_temperature{hardware=\"physical\", role!=\"workstation\", temperature_type=\"current\"})";
           legend = "{{instance}} drive max";
         }
+        {
+          expr = "max(spdk_nvme_temperature_celsius)";
+          legend = "cellar SPDK max";
+        }
       ];
     })
     (table {
@@ -114,11 +134,15 @@ mkDashboard {
       ];
     })
     (timeseries {
-      title = "Storage Throughput: Hypervisors vs Garage";
+      title = "Storage Throughput: SPDK vs Hypervisors vs Garage";
       unit = "Bps";
       w = 12;
       h = 7;
       targets = [
+        {
+          expr = "sum(rate(spdk_bdev_bytes_read_total[5m]) + rate(spdk_bdev_bytes_written_total[5m]))";
+          legend = "cellar SPDK";
+        }
         {
           expr = "sum by (instance) (rate(node_disk_read_bytes_total{role=\"hypervisor\"}[5m]) + rate(node_disk_written_bytes_total{role=\"hypervisor\"}[5m]))";
           legend = "{{instance}} disk";
@@ -160,7 +184,7 @@ mkDashboard {
       ];
     })
     (timeseries {
-      title = "Disk Used (%) — Top 8 Boxes";
+      title = "Disk & Thin-Pool Used (%) — Top 8";
       unit = "percent";
       w = 8;
       h = 8;
@@ -168,8 +192,12 @@ mkDashboard {
       max = 100;
       targets = [
         {
-          expr = "topk(8, max by (instance) ((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|ramfs|squashfs|vfat\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|ramfs|squashfs|vfat\"}) * 100))";
+          expr = "topk(5, max by (instance) ((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|ramfs|squashfs|vfat\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|ramfs|squashfs|vfat\"}) * 100))";
           legend = "{{instance}} fs";
+        }
+        {
+          expr = "lvm_thin_pool_data_percent";
+          legend = "{{instance}} {{vg}}/{{lv}} thin";
         }
       ];
     })

@@ -16,8 +16,9 @@ Central monitoring container running VictoriaMetrics, Grafana and `vmagent`, pub
   datasource alongside two read-only dashboard folders: `Standard` (patched Grafana.com dashboards
   for node, VictoriaMetrics, `vmagent`, Podman, blackbox probes, BIRD, WireGuard, Kea, PowerDNS,
   SMART and IPMI) and `Custom` (tailored dashboards for the default landing `Infrastructure
-  Overview`, `BGP & Routing`, `Mesh & Site Latency`, nginx VTS, PostgreSQL, Synapse, Gitea,
-  Garage, Routinator, Pocket ID/Anubis/`oauth2-proxy`/Headscale/Paseo relay, and Home Assistant).
+  Overview`, LVM/SPDK/borgthin storage & backups, home router HA, `BGP & Routing`, `Mesh & Site
+  Latency`, nginx VTS, PostgreSQL, Synapse, Gitea, Garage, Routinator, Pocket
+  ID/Anubis/`oauth2-proxy`/Headscale/Paseo relay, and Home Assistant).
   `default_home_dashboard_path` points Grafana's landing view at `Custom/Infrastructure Overview`.
 - **`vmagent` & `blackbox_exporter`** — enabled via `my.monitoring.scraper`; scrapes all `colony`
   boxes and service exporters derived from `systems` plus local Grafana, `vmagent`, and blackbox
@@ -56,5 +57,5 @@ When adding or changing a box or service:
 
 - [`nixos/boxes/colony/vms/shill/containers/heimdall/default.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/default.nix) — container config, VictoriaMetrics, Grafana and OIDC wiring.
 - [`nixos/boxes/colony/vms/shill/containers/heimdall/dashboards.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/dashboards.nix) — pinned Grafana.com dashboards (`Standard` folder), patched by `patch-dashboard.py`.
-- [`nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards/`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards) — tailored dashboards (`Custom` folder) for the landing overview and NixOS services.
+- [`nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards/`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards) — tailored dashboards (`Custom` folder) for the landing overview, routing, mesh latency, NixOS services, storage, backups and router HA.
 - [`nixos/modules/monitoring/`](../../../../../nixos/modules/monitoring) — shared `my.monitoring` exporter and `vmagent` scraper module.

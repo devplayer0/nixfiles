@@ -4,6 +4,8 @@ let
 
   dashboards = {
     "overview.json" = import ./overview.nix dashLib;
+    "storage-backups.json" = import ./storage-backups.nix dashLib;
+    "home-router-ha.json" = import ./home-router-ha.nix dashLib;
     "bgp-routing.json" = import ./bgp-routing.nix dashLib;
     "mesh-latency.json" = import ./mesh-latency.nix dashLib;
     "nginx-vts.json" = import ./nginx-vts.nix dashLib;
