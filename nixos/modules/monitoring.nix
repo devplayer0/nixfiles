@@ -1,39 +1,37 @@
 { lib, pkgs, config, systems, assignments, allAssignments, ... }:
 let
-  inherit (builtins) attrValues any head filter length;
+  inherit (builtins) attrNames attrValues any head filter length;
   inherit (lib)
     mkIf mkMerge mkForce mkOption optional optionalAttrs filterAttrs mapAttrsToList
-    flatten unique groupBy concatMapStringsSep;
+    flatten unique groupBy concatMapStringsSep findFirst;
   inherit (lib.my) mkOpt' mkBoolOpt';
   inherit (lib.my.nft) matchSaddr;
 
   cfg = config.my.monitoring;
+  monCfg = lib.my.c.monitoring;
+  siteNames = attrNames monCfg.sites;
 
   hasDomain = d: a: any (x: x.domain == d) (attrValues a);
 
   inferSite = a:
-    if hasDomain lib.my.c.colony.domain a then "colony"
-    else if hasDomain lib.my.c.home.domain a then "home"
-    else "remote";
+    findFirst (s: hasDomain monCfg.sites.${s}.domain a) "remote" siteNames;
+
+  siteDef = monCfg.sites.${cfg.site} or null;
 
   pickAddress = a:
     let
-      candidates = [ "ctrs" "base" "vms" "routing" "hi" "untrusted" "internal" ];
+      candidates = if siteDef != null then siteDef.scrapeAssignments else [ "internal" ];
       present = filter (k: (a ? ${k}) && (a.${k}.ipv4.address or null) != null) candidates;
     in
     if present != [ ] then a.${head present}.ipv4.address else "127.0.0.1";
 
-  scraperAssignmentForSite = site:
-    if site == "colony" then allAssignments.heimdall.internal
-    else if site == "home" then allAssignments.sfh.hi
-    else null;
+  scraperAssignment =
+    if siteDef != null then siteDef.scraper allAssignments else null;
 
   exporterListenAddr = if cfg.scraper.enable then "127.0.0.1" else "0.0.0.0";
 
   hasWireguard = any (nd: (nd.netdevConfig.Kind or null) == "wireguard")
     (attrValues config.systemd.network.netdevs);
-
-  scraperAssignment = scraperAssignmentForSite cfg.site;
 
   # PowerDNS binds dual-stack `::`; include IPv4-mapped forms so `allow-from` accepts IPv4 scrapes.
   scraperAllowFrom =
@@ -86,12 +84,12 @@ let
       timeout = "5s";
       tcp.query_response = [
         { expect = "^220 "; }
-        { send = "EHLO probe.${lib.my.c.pubDomain}"; }
+        { send = "EHLO ${monCfg.probeEhloHost}"; }
         { expect = "^250[- ]STARTTLS"; }
         { send = "STARTTLS"; }
         { expect = "^220 "; }
         { starttls = true; }
-        { send = "EHLO probe.${lib.my.c.pubDomain}"; }
+        { send = "EHLO ${monCfg.probeEhloHost}"; }
         { expect = "^250 "; }
         { send = "QUIT"; }
       ];
@@ -155,13 +153,9 @@ let
   allTargets = builtinTargets ++ cfg.extraTargets;
   exposedPorts = unique (map (t: t.port) (filter (t: t.openFirewall && t.address != "127.0.0.1") allTargets));
 
-  # Scrape targets for a site scraper (`heimdall` for colony, `sfh` for home) or a
-  # standalone remote box (`britway`, `britnet`). Pre-filtering by `assignments` domain
-  # keeps single-box evaluation fast and avoids cross-site recursion.
-  siteDomain =
-    if cfg.site == "colony" then lib.my.c.colony.domain
-    else if cfg.site == "home" then lib.my.c.home.domain
-    else null;
+  # Scrape targets for a site scraper or a standalone remote box. Pre-filtering by
+  # `assignments` domain keeps single-box evaluation fast and avoids cross-site recursion.
+  siteDomain = if siteDef != null then siteDef.domain else null;
 
   peerSystems =
     if cfg.site == "remote" || siteDomain == null then { }
@@ -264,19 +258,20 @@ let
         cfg.scraper.blackbox.probes;
 
   defaultRemoteWriteUrl =
-    if config.system.name == "heimdall" then
+    if config.system.name == monCfg.ingestHost then
       "http://127.0.0.1:8428/api/v1/write"
-    else if cfg.site == "home" || (assignments ? mesh) then
-      "http://${allAssignments.heimdall.internal.ipv4.address}:8428/api/v1/write"
+    else if (siteDef.directRemoteWrite or false)
+      || any (k: assignments ? ${k}) monCfg.directRemoteWriteAssignments then
+      monCfg.directRemoteWriteUrl allAssignments
     else
-      "https://graphs.${lib.my.c.pubDomain}/vm/api/v1/write";
+      monCfg.publicRemoteWriteUrl;
 in
 {
   options.my.monitoring = with lib.types; {
     enable = mkOpt' bool (config.my.server.enable && !config.my.build.isDevVM)
       "Whether to export Prometheus metrics from this box.";
 
-    site = mkOpt' (enum [ "colony" "home" "remote" ]) (inferSite assignments)
+    site = mkOpt' (enum (siteNames ++ [ "remote" ])) (inferSite assignments)
       "Site this box belongs to; determines which `vmagent` scrapes it.";
 
     scrapeAddress = mkOpt' str (if cfg.site == "remote" then "127.0.0.1" else pickAddress assignments)
@@ -555,7 +550,7 @@ in
         })
         groupedTargets;
 
-      my.secrets.files."heimdall/ingest-password.txt" = { };
+      my.secrets.files.${monCfg.ingestPasswordSecret} = { };
 
       services.prometheus.exporters.blackbox = mkIf cfg.scraper.blackbox.enable {
         enable = true;
@@ -577,7 +572,7 @@ in
         remoteWrite = {
           url = cfg.scraper.remoteWriteUrl;
           basicAuthUsername = "metrics";
-          basicAuthPasswordFile = config.age.secrets."heimdall/ingest-password.txt".path;
+          basicAuthPasswordFile = config.age.secrets.${monCfg.ingestPasswordSecret}.path;
         };
 
         extraArgs = [

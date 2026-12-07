@@ -617,6 +617,29 @@ rec {
     vpn.port = 51823;
   };
 
+  # Site topology and ingest endpoints consumed by `nixos/modules/monitoring`
+  monitoring = {
+    sites = {
+      colony = {
+        domain = colony.domain;
+        scraper = aa: aa.heimdall.internal;
+        scrapeAssignments = [ "ctrs" "base" "vms" "routing" "internal" ];
+      };
+      home = {
+        domain = home.domain;
+        scraper = aa: aa.sfh.hi;
+        scrapeAssignments = [ "hi" "untrusted" "internal" ];
+        directRemoteWrite = true;
+      };
+    };
+    ingestHost = "heimdall";
+    ingestPasswordSecret = "heimdall/ingest-password.txt";
+    directRemoteWriteUrl = aa: "http://${aa.heimdall.internal.ipv4.address}:8428/api/v1/write";
+    publicRemoteWriteUrl = "https://graphs.${pubDomain}/vm/api/v1/write";
+    directRemoteWriteAssignments = [ "mesh" ];
+    probeEhloHost = "probe.${pubDomain}";
+  };
+
   sshKeyFiles = {
     me = ../.keys/me.pub;
     deploy = ../.keys/deploy.pub;
