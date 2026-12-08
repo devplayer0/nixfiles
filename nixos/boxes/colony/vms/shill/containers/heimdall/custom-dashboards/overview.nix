@@ -93,16 +93,16 @@ mkDashboard {
       h = 7;
       targets = [
         {
-          expr = "max by (instance) (node_hwmon_temp_celsius{hardware=\"physical\", role!=\"workstation\"} > 0)";
-          legend = "{{instance}} host max";
+          expr = "topk by (instance) (1, (node_hwmon_temp_celsius{hardware=\"physical\", role!=\"workstation\", chip!~\"nvme_.*|ctl_nvme.*\"} > 0) * on(instance, chip) group_left(chip_name) node_hwmon_chip_names * on(instance, chip, sensor) group_left(label) node_hwmon_sensor_label)";
+          legend = "{{instance}} {{chip_name}} ({{label}})";
         }
         {
-          expr = "max by (instance) (smartctl_device_temperature{hardware=\"physical\", role!=\"workstation\", temperature_type=\"current\"})";
-          legend = "{{instance}} drive max";
+          expr = "topk by (instance) (1, smartctl_device_temperature{hardware=\"physical\", role!=\"workstation\", temperature_type=\"current\"})";
+          legend = "{{instance}} /dev/{{device}}";
         }
         {
-          expr = "max(spdk_nvme_temperature_celsius)";
-          legend = "cellar SPDK max";
+          expr = "topk(1, spdk_nvme_temperature_celsius)";
+          legend = "cellar SPDK {{controller}}";
         }
       ];
     })
@@ -192,8 +192,8 @@ mkDashboard {
       max = 100;
       targets = [
         {
-          expr = "topk(5, max by (instance) ((1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|ramfs|squashfs|vfat\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|ramfs|squashfs|vfat\"}) * 100))";
-          legend = "{{instance}} fs";
+          expr = "topk(5, topk by (instance, device) (1, (1 - node_filesystem_avail_bytes{container!=\"true\", fstype!~\"tmpfs|overlay|ramfs|squashfs|vfat|nfs.*\", mountpoint!~\"^/(etc|var|run|nix/store|nix/var).*\"} / node_filesystem_size_bytes{container!=\"true\", fstype!~\"tmpfs|overlay|ramfs|squashfs|vfat|nfs.*\", mountpoint!~\"^/(etc|var|run|nix/store|nix/var).*\"}) * 100))";
+          legend = "{{instance}} ({{mountpoint}})";
         }
         {
           expr = "lvm_thin_pool_data_percent";
@@ -210,7 +210,7 @@ mkDashboard {
       h = 8;
       targets = [
         {
-          expr = "probe_duration_seconds{job=\"blackbox-icmp-mesh\"}";
+          expr = "probe_duration_seconds{job=\"blackbox-icmp-mesh\"} and probe_success{job=\"blackbox-icmp-mesh\"} == 1";
           legend = "{{source}} ({{source_site}}) → {{target_name}}";
         }
       ];

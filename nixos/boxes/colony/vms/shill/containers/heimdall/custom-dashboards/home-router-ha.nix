@@ -202,7 +202,7 @@ mkDashboard {
       unit = "s";
       targets = [
         {
-          expr = "probe_duration_seconds{job=\"blackbox-dns-recursive\", source=\"sfh\"}";
+          expr = "probe_duration_seconds{job=\"blackbox-dns-recursive\", site=\"home\"} and probe_success{job=\"blackbox-dns-recursive\", site=\"home\"} == 1";
           legend = "{{instance}}";
         }
       ];
