@@ -2,7 +2,7 @@
 let
   inherit (builtins) attrNames attrValues any head filter isString length;
   inherit (lib)
-    mkIf mkMerge mkForce mkOption optional optionalAttrs filterAttrs mapAttrs' mapAttrsToList
+    mkIf mkMerge mkForce mkDefault mkOption optional optionalAttrs filterAttrs mapAttrs' mapAttrsToList
     nameValuePair flatten unique groupBy concatMapStringsSep findFirst splitString;
   inherit (lib.my) mkOpt' mkBoolOpt';
   inherit (lib.my.nft) matchSaddr;
@@ -190,8 +190,8 @@ let
         (name: sys:
           name != config.system.name
           && hasDomain siteDomain sys.assignments
-          && sys.configuration.config.my.monitoring.enable
-          && sys.configuration.config.my.monitoring.site == cfg.site)
+          && sys.rendered.config.my.monitoring.enable
+          && sys.rendered.config.my.monitoring.site == cfg.site)
         systems;
 
   renderTarget = instance: site: boxLabels: defaultAddr: t: {
@@ -222,7 +222,7 @@ let
   peerTargets = flatten (
     mapAttrsToList
       (name: sys:
-        let m = sys.configuration.config.my.monitoring; in
+        let m = sys.rendered.config.my.monitoring; in
         map (renderTarget name m.site m.labels m.scrapeAddress) m.targets)
       peerSystems
   );
@@ -454,6 +454,10 @@ in
   };
 
   config = mkMerge [
+    (mkIf (cfg.enable && config.boot.isContainer) {
+      my.monitoring.labels.container = mkDefault "true";
+    })
+
     (mkIf cfg.enable {
       services.prometheus.exporters = {
         node = mkIf cfg.exporters.node.enable {

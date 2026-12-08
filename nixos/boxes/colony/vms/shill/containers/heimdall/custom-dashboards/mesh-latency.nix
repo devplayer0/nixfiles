@@ -18,8 +18,8 @@ mkDashboard {
       h = 10;
       sortBy = [ { displayName = "Avg RTT"; desc = true; } ];
       targets = [
-        { expr = "avg by (source, source_site, target_name, job) (avg_over_time(probe_duration_seconds{job=~\"blackbox-icmp-mesh|blackbox-icmp-internet\", source=~\"$source\"}[15m]))"; }
-        { expr = "avg by (source, source_site, target_name, job) (quantile_over_time(0.95, probe_duration_seconds{job=~\"blackbox-icmp-mesh|blackbox-icmp-internet\", source=~\"$source\"}[15m]))"; }
+        { expr = "avg by (source, source_site, target_name, job) (avg_over_time((probe_duration_seconds{job=~\"blackbox-icmp-mesh|blackbox-icmp-internet\", source=~\"$source\"} and probe_success{job=~\"blackbox-icmp-mesh|blackbox-icmp-internet\", source=~\"$source\"} == 1)[15m:30s]))"; }
+        { expr = "avg by (source, source_site, target_name, job) (quantile_over_time(0.95, (probe_duration_seconds{job=~\"blackbox-icmp-mesh|blackbox-icmp-internet\", source=~\"$source\"} and probe_success{job=~\"blackbox-icmp-mesh|blackbox-icmp-internet\", source=~\"$source\"} == 1)[15m:30s]))"; }
         { expr = "avg by (source, source_site, target_name, job) (avg_over_time(probe_success{job=~\"blackbox-icmp-mesh|blackbox-icmp-internet\", source=~\"$source\"}[15m]))"; }
       ];
       transformations = [
@@ -76,7 +76,7 @@ mkDashboard {
       unit = "s";
       targets = [
         {
-          expr = "probe_duration_seconds{job=\"blackbox-icmp-mesh\", source=~\"$source\"}";
+          expr = "probe_duration_seconds{job=\"blackbox-icmp-mesh\", source=~\"$source\"} and probe_success{job=\"blackbox-icmp-mesh\", source=~\"$source\"} == 1";
           legend = "{{source}} ({{source_site}}) → {{target_name}}";
         }
       ];
@@ -86,7 +86,7 @@ mkDashboard {
       unit = "s";
       targets = [
         {
-          expr = "probe_duration_seconds{job=\"blackbox-icmp-internet\", ip_version=\"4\", source=~\"$source\"}";
+          expr = "probe_duration_seconds{job=\"blackbox-icmp-internet\", ip_version=\"4\", source=~\"$source\"} and probe_success{job=\"blackbox-icmp-internet\", ip_version=\"4\", source=~\"$source\"} == 1";
           legend = "{{source}} ({{source_site}}) → {{target_name}}";
         }
       ];
@@ -96,7 +96,7 @@ mkDashboard {
       unit = "s";
       targets = [
         {
-          expr = "probe_duration_seconds{job=\"blackbox-icmp-internet\", ip_version=\"6\", source=~\"$source\"}";
+          expr = "probe_duration_seconds{job=\"blackbox-icmp-internet\", ip_version=\"6\", source=~\"$source\"} and probe_success{job=\"blackbox-icmp-internet\", ip_version=\"6\", source=~\"$source\"} == 1";
           legend = "{{source}} ({{source_site}}) → {{target_name}}";
         }
       ];
@@ -106,7 +106,7 @@ mkDashboard {
       unit = "s";
       targets = [
         {
-          expr = "topk(10, probe_duration_seconds{job=\"blackbox-http\"})";
+          expr = "topk(10, probe_duration_seconds{job=\"blackbox-http\"} and probe_success{job=\"blackbox-http\"} == 1)";
           legend = "{{instance}}";
         }
       ];

@@ -151,10 +151,10 @@ mkDashboard {
       ];
     })
     (timeseries {
-      title = "Exported Prefixes by Peer";
+      title = "Exported Prefixes by Peer (excl. bgptools)";
       targets = [
         {
-          expr = "bird_protocol_prefix_export_count{instance=~\"$instance\", proto=\"BGP\"}";
+          expr = "bird_protocol_prefix_export_count{instance=~\"$instance\", proto=\"BGP\", name!=\"bgptools\"}";
           legend = "{{instance}} {{name}} v{{ip_version}}";
         }
       ];
