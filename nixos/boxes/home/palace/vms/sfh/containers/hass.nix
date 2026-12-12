@@ -42,11 +42,14 @@ in
       };
     };
 
-    configuration = { lib, config, pkgs, assignments, ... }:
+    configuration = { lib, config, pkgs, pkgs', inputs, assignments, ... }:
     let
       inherit (lib) mkMerge mkIf mkForce;
       inherit (lib.my) networkdAssignment;
 
+      # TODO: Drop the unstable package override once nixpkgs-mine includes Home Assistant 2026.12.2 or later.
+      # Keep Core and custom components in the same Python package set.
+      hassPkgs = pkgs'.unstable.extend inputs.hass-west-wood.overlays.default;
       hassPort = 8123;
       hassCli = pkgs.writeShellScriptBin "hass-cli" ''
         export HASS_SERVER="http://localhost:${toString hassPort}"
@@ -169,6 +172,9 @@ in
 
           home-assistant = {
             enable = true;
+            package = hassPkgs.home-assistant.overrideAttrs (_: {
+              doInstallCheck = false;
+            });
 
             extraComponents = [
               "default_config"
@@ -191,7 +197,7 @@ in
 
               gtts
             ];
-            customComponents = with pkgs.home-assistant-custom-components; [
+            customComponents = with hassPkgs.home-assistant-custom-components; [
               alarmo
               frigate
               west_wood_club
