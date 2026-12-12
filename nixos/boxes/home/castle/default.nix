@@ -48,6 +48,12 @@ in
             timeout = 10;
           };
           kernelPackages = lib.my.c.kernel.latest pkgs;
+          extraModulePackages = [
+            (config.boot.kernelPackages.callPackage ./igc-wol.nix { })
+          ];
+          extraModprobeConfig = ''
+            options igc wol_allow_100mbps=1
+          '';
           kernelModules = [ "kvm-amd" "dm-snapshot" ];
           kernelParams = [ "amd_iommu=on" "amd_pstate=passive" ];
           kernelPatches = [

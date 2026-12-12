@@ -21,9 +21,9 @@
         "socket": "2",
         "interface": "Port 2",
         "label": "castle",
-        "role": "Configured port label",
+        "role": "Netboot / Wake-on-LAN, normally down",
         "peer": "castle",
-        "peer_port": null
+        "peer_port": "et2.5g"
       },
       {
         "socket": "3",
@@ -180,9 +180,9 @@
         "interface": "castle",
         "default_name": "ether10",
         "label": "castle",
-        "role": "Backup attachment, normally down",
-        "peer": "castle",
-        "peer_port": "et2.5g"
+        "role": "Unoccupied (configured label)",
+        "peer": null,
+        "peer_port": null
       },
       {
         "socket": "11",

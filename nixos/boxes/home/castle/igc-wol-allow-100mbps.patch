@@ -1,0 +1,84 @@
+diff -ruN a/drivers/net/ethernet/intel/igc/igc_defines.h b/drivers/net/ethernet/intel/igc/igc_defines.h
+--- a/drivers/net/ethernet/intel/igc/igc_defines.h
++++ b/drivers/net/ethernet/intel/igc/igc_defines.h
+@@ -688,6 +688,7 @@
+ #define MII_SR_LINK_STATUS	0x0004 /* Link Status 1 = link */
+ #define MII_SR_AUTONEG_COMPLETE	0x0020 /* Auto Neg Complete */
+ #define IGC_PHY_RST_COMP	0x0100 /* Internal PHY reset completion */
++#define IGC_PHPM_DIS_100_D3	0x0200 /* Disable 100Mb/s in D3 */
+ 
+ /* PHY 1000 MII Register/Bit Definitions */
+ /* PHY Registers defined by IEEE */
+diff -ruN a/drivers/net/ethernet/intel/igc/igc.h b/drivers/net/ethernet/intel/igc/igc.h
+--- a/drivers/net/ethernet/intel/igc/igc.h
++++ b/drivers/net/ethernet/intel/igc/igc.h
+@@ -233,6 +233,7 @@
+ 	struct hrtimer hrtimer;
+ 
+ 	u32 wol;
++	bool wol_restore_dis_100_d3;
+ 	u32 en_mng_pt;
+ 	u16 link_speed;
+ 	u16 link_duplex;
+diff -ruN a/drivers/net/ethernet/intel/igc/igc_main.c b/drivers/net/ethernet/intel/igc/igc_main.c
+--- a/drivers/net/ethernet/intel/igc/igc_main.c
++++ b/drivers/net/ethernet/intel/igc/igc_main.c
+@@ -31,11 +31,15 @@
+ #define IGC_XDP_REDIRECT	BIT(2)
+ 
+ static int debug = -1;
++static bool wol_allow_100mbps;
+ 
+ MODULE_DESCRIPTION(DRV_SUMMARY);
+ MODULE_LICENSE("GPL v2");
+ module_param(debug, int, 0);
+ MODULE_PARM_DESC(debug, "Debug level (0=none,...,16=all)");
++module_param(wol_allow_100mbps, bool, 0444);
++MODULE_PARM_DESC(wol_allow_100mbps,
++		 "Allow 100 Mbps in D3 when magic packet WoL is enabled");
+ 
+ char igc_driver_name[] = "igc";
+ static const char igc_driver_string[] = DRV_SUMMARY;
+@@ -7488,6 +7492,22 @@
+ 	else
+ 		igc_power_up_link(adapter);
+ 
++	if (wol_allow_100mbps && !runtime &&
++	    hw->mac.type == igc_i225 &&
++	    (wufc & IGC_WUFC_MAG)) {
++		u32 phpm = rd32(IGC_I225_PHPM);
++
++		if (phpm != U32_MAX && (phpm & IGC_PHPM_DIS_100_D3)) {
++			adapter->wol_restore_dis_100_d3 = true;
++			wr32(IGC_I225_PHPM, phpm & ~IGC_PHPM_DIS_100_D3);
++			wrfl();
++			netdev_info(netdev,
++				    "WoL D3: cleared DIS_100_D3 (PHPM %#010x -> %#010x, WUC=%#010x, WUFC=%#010x)\n",
++				    phpm, rd32(IGC_I225_PHPM), rd32(IGC_WUC),
++				    rd32(IGC_WUFC));
++		}
++	}
++
+ 	if (enable_wake)
+ 		*enable_wake = wake;
+ 
+@@ -7574,6 +7594,19 @@
+ 	 */
+ 	igc_get_hw_control(adapter);
+ 
++	if (adapter->wol_restore_dis_100_d3) {
++		u32 phpm = rd32(IGC_I225_PHPM);
++
++		if (phpm != U32_MAX) {
++			wr32(IGC_I225_PHPM, phpm | IGC_PHPM_DIS_100_D3);
++			wrfl();
++			netdev_info(netdev,
++				    "WoL resume: restored DIS_100_D3 (PHPM %#010x -> %#010x)\n",
++				    phpm, rd32(IGC_I225_PHPM));
++		}
++		adapter->wol_restore_dis_100_d3 = false;
++	}
++
+ 	val = rd32(IGC_WUS);
+ 	if (val & WAKE_PKT_WUS)
+ 		igc_deliver_wake_packet(netdev);

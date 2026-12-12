@@ -112,7 +112,8 @@ Notes:
 ### `castle` storage dependency
 
 `castle` is dual-homed without STP: its primary link is dave's 100G `castle` port (`et100g`), while
-the backup NIC (`et2.5g`) connects at 1G to jim and is normally down, providing no live failover.
+the secondary NIC (`et2.5g`) connects at 2.5G to brian port 2 for netboot and Wake-on-LAN and is
+normally down in Linux, providing no live failover.
 Its root disk is NVMe-oF over `et100g` and dave, so interrupting either freezes `castle` mid-I/O.
 Do dave maintenance from a box that does not depend on it, or power `castle` off cleanly first.
 

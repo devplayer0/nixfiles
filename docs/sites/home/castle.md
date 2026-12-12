@@ -58,9 +58,26 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
   reservation on its MAC) and `lan-lo`.
 - `lan-lo` is a secondary network attachment: DHCPv4 with `UseGateway`/`UseDNS` off and RAs
   accepted with gateway/DNS use off — present for reaching `lo` devices, never a default route.
-- `et2.5g` (netboot) and `et10g` are renamed but carry no network config.
+- `et2.5g` connects to `brian` port 2 for netboot and Wake-on-LAN; it carries no Linux network
+  config and stays down while running. `et10g` is renamed and unused.
+
+### Wake-on-LAN
+
+The onboard Intel I225-V's NVM sets `DIS_1000_D3`, `DIS_100_D3` and `DIS_2500_D3` in
+`IGC_I225_PHPM`, leaving only 10 Mbps available in D3. Because `brian` (`USW-Pro-XG-8-PoE`) does
+not support 10 Mbps, the link drops on shutdown and suspend.
+
+To avoid a full custom kernel build, `castle` overrides the in-tree `igc` driver with an
+out-of-tree module (`igc-wol.nix`) built from the running kernel's source with
+`igc-wol-allow-100mbps.patch` and enables `options igc wol_allow_100mbps=1`. When magic-packet WoL
+is armed, the patched driver clears `IGC_PHPM_DIS_100_D3` on suspend/shutdown so the NIC holds a
+100 Mbps link on `brian`, and restores the bit on resume.
 
 ## Notable config files
 
 - [`nixos/boxes/home/castle/default.nix`](../../../nixos/boxes/home/castle/default.nix) — box
   config: netboot/NVMe-oF boot, 100G networking, GUI/audio, virtualisation.
+- [`nixos/boxes/home/castle/igc-wol.nix`](../../../nixos/boxes/home/castle/igc-wol.nix) —
+  out-of-tree `igc` module override installed under `updates/`.
+- [`nixos/boxes/home/castle/igc-wol-allow-100mbps.patch`](../../../nixos/boxes/home/castle/igc-wol-allow-100mbps.patch)
+  — opt-in `wol_allow_100mbps` module parameter clearing `DIS_100_D3` in D3.

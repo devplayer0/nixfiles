@@ -205,7 +205,7 @@
 <text x="320" y="165" class="port mono" text-anchor="middle">1</text>
 <text x="320" y="216" class="small" text-anchor="middle">fort</text>
 </g>
-<g><title>brian 2: Port 2 — Configured port label</title>
+<g><title>brian 2: Port 2 — Netboot / Wake-on-LAN, normally down</title>
 <rect x="371.0" y="174" width="48" height="27" rx="3" fill="#fff" stroke="#64748b"/>
 <rect x="377.0" y="179" width="36" height="17" rx="1" fill="#28364a" stroke="none"/>
 <text x="395" y="165" class="port mono" text-anchor="middle">2</text>
@@ -333,7 +333,7 @@
 <text x="538" y="467" class="port mono" text-anchor="middle">9</text>
 <text x="538" y="515" class="small" text-anchor="middle">spare</text>
 </g>
-<g><title>jim 10: castle — Backup attachment, normally down</title>
+<g><title>jim 10: castle — Unoccupied (configured label)</title>
 <rect x="516.5" y="402" width="43" height="24" rx="3" fill="#fff" stroke="#64748b"/>
 <rect x="522.5" y="407" width="31" height="14" rx="1" fill="#28364a" stroke="none"/>
 <text x="538" y="393" class="port mono" text-anchor="middle">10</text>
