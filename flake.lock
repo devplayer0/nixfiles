@@ -1080,11 +1080,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796153583,
-        "narHash": "sha256-LvJ6AkD2p7yTH/VVxLL2rhDOwZGyslxqlSA+NtJUacQ=",
+        "lastModified": 1797170947,
+        "narHash": "sha256-reKi0ryLLCp1yhQvxvNHmPqCxkQVdgcv0xwrDcVdK7g=",
         "owner": "devplayer0",
         "repo": "openwrt-feeds",
-        "rev": "e1f14e36727a781c43fba2b433f4bf32ccaa78b3",
+        "rev": "3fe7333fb0273eafe94e211f41ca3f866c4b96ab",
         "type": "github"
       },
       "original": {
