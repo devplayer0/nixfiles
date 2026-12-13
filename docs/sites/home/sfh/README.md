@@ -22,11 +22,6 @@ from `river` and runs its root off NVMe-oF from `cellar`.
 - **Frigate footage disk**: palace passes the `hdds/frigate` LVM LV through as a virtio disk;
   sfh mounts it at `/mnt/frigate` (by label) and bind-mounts it into the `hass` container at
   `/var/lib/frigate`.
-- **Monitoring scraper** (`my.monitoring.scraper`): runs `vmagent` and `blackbox_exporter` to
-  scrape the `home` boxes (including `slop-cannon` and `nix-meister` on `untrusted`, plus Home
-  Assistant's `/api/prometheus` endpoint using the shared `hass/cli-token.txt` secret) and probe
-  home DNS VIPs, routers, switches and APs, remote-writing to
-  [`heimdall`](../../colony/shill/containers/heimdall.md) over `mesh`.
 - USB: two host ports are passed to the VM (qemu flags) for the Zigbee coordinator and webcam used
   by `hass`; the nspawn unit gets `DeviceAllow` for `char-ttyUSB` and `char-video4linux`.
 
@@ -40,7 +35,7 @@ See the consolidated [network assignments](../../../networking.md#box-assignment
 |---|---|---|
 | `lan-hi` | `sfh-hi` SR-IOV VF 2 | Box's `hi` assignment and NVMe/RDMA root path; MTU 9000 |
 | `ctrs-hi` | `sfh-ctrs` SR-IOV VF 3 | L3-less MACVLAN parent for each container's `host0`; MTU 9000 |
-| `ctrs-core` | Virtio via `sfh-core-tap`, `lan-core` and `host-jim` | L3-less MACVLAN parent for UniFi's `lan-core` management attachment |
+| `ctrs-core` | Virtio via `sfh-core-tap`, `lan-core` and `host-jim` | L3-less MACVLAN parent for `unifi` and `huginn` `lan-core` management attachments |
 | `ctrs-lo` | Virtio via `sfh-lo-tap`, `lan-lo` and `host-jim` | L3-less MACVLAN parent for `hass`'s `lan-lo` and the VM's PXE path |
 
 The two VFs separate the box's RDMA root traffic from container `hi` traffic; they do not provide
@@ -57,6 +52,7 @@ back through the VM handoffs to the physical switch connections.
 | Container | Role |
 |---|---|
 | [`hass`](containers/hass.md) | Home Assistant + Frigate + MQTT |
+| [`huginn`](containers/huginn.md) | Home monitoring scraper (`vmagent`, `blackbox_exporter`, `snmp_exporter`) |
 | [`unifi`](containers/unifi.md) | UniFi controller |
 
 ## Notable config files

@@ -633,7 +633,7 @@ rec {
         home = {
           domain = home.domain;
           siteCode = "dub1";
-          scraper = aa: aa.sfh.hi;
+          scraper = aa: aa.huginn.hi;
           scrapeAssignments = [ "hi" "untrusted" "internal" ];
           directRemoteWrite = true;
         };

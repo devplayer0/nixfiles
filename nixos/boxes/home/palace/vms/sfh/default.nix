@@ -168,6 +168,11 @@ in
               MACVLAN = mkForce "ctrs-hi:host0 ctrs-core:lan-core";
             };
           };
+          huginn = {
+            settings.Network = {
+              MACVLAN = mkForce "ctrs-hi:host0 ctrs-core:lan-core";
+            };
+          };
         };
 
         systemd.services = {
@@ -185,99 +190,9 @@ in
         my = {
           secrets = {
             key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAaav5Se1E/AbqEXmADryVszYfNDscyP6jrWioN57R7";
-            files = {
-              # Shared with `hass` so `vmagent` can authenticate to `/api/prometheus`
-              "hass/cli-token.txt" = { };
-            };
+            files = { };
           };
           server.enable = true;
-          monitoring.scraper = {
-            enable = true;
-            credentials."hass-token" = config.age.secrets."hass/cli-token.txt".path;
-            blackbox = {
-              enable = true;
-              modules = {
-                dns_recursive = {
-                  prober = "dns";
-                  timeout = "5s";
-                  dns = {
-                    transport_protocol = "udp";
-                    query_name = lib.my.c.pubDomain;
-                    query_type = "A";
-                    valid_rcodes = [ "NOERROR" ];
-                  };
-                };
-                dns_auth_home = {
-                  prober = "dns";
-                  timeout = "5s";
-                  dns = {
-                    transport_protocol = "udp";
-                    query_name = domain;
-                    query_type = "SOA";
-                    valid_rcodes = [ "NOERROR" ];
-                  };
-                };
-              };
-              probes = {
-                dns-recursive = {
-                  module = "dns_recursive";
-                  scrapeInterval = "30s";
-                  targets = [
-                    "${vips.hi.v4}:53"
-                    "${vips.lo.v4}:53"
-                    "${allAssignments.river.hi.ipv4.address}:53"
-                    "${allAssignments.stream.hi.ipv4.address}:53"
-                  ];
-                };
-                dns-auth = {
-                  module = "dns_auth_home";
-                  scrapeInterval = "30s";
-                  targets = [
-                    "${allAssignments.river.hi.ipv4.address}:5353"
-                    "${allAssignments.stream.hi.ipv4.address}:5353"
-                  ];
-                };
-                icmp = {
-                  module = "icmp";
-                  scrapeInterval = "30s";
-                  targets = [
-                    { target = "jim.${domain}"; labels.target_name = "jim"; }
-                    { target = "dave.${domain}"; labels.target_name = "dave"; }
-                    { target = "vibe.${domain}"; labels.target_name = "vibe"; }
-                    { target = "wave.${domain}"; labels.target_name = "wave"; }
-                    { target = "ups.${domain}"; labels.target_name = "ups"; }
-                    { target = "palace-kvm.${domain}"; labels.target_name = "palace-kvm"; }
-                  ];
-                };
-                icmp-mesh = {
-                  module = "icmp";
-                  scrapeInterval = "30s";
-                  targets = lib.my.c.monitoring.interSiteProbeTargets allAssignments;
-                };
-                icmp-internet = {
-                  module = "icmp";
-                  scrapeInterval = "30s";
-                  targets = lib.my.c.monitoring.internetProbeTargets;
-                };
-              };
-            };
-            extraScrapeConfigs = [
-              {
-                job_name = "home-assistant";
-                metrics_path = "/api/prometheus";
-                bearer_token_file = "/run/credentials/vmagent.service/hass-token";
-                static_configs = [
-                  {
-                    targets = [ "${allAssignments.hass.hi.ipv4.address}:8123" ];
-                    labels = {
-                      instance = "hass";
-                      site = "home";
-                    };
-                  }
-                ];
-              }
-            ];
-          };
 
           netboot.client = {
             enable = true;
@@ -294,6 +209,7 @@ in
           let
             instances = {
               unifi = {};
+              huginn = {};
               hass = {
                 bindMounts = {
                   "/mnt/frigate" = {

@@ -30,7 +30,7 @@ Central monitoring container running VictoriaMetrics, Grafana and `vmagent`, pub
 See the consolidated [network assignments](../../../../networking.md#box-assignments) table (this box: `heimdall`).
 
 The firewall restricts `:3000` to `middleman` and `:8428` to `middleman` (for remote boxes pushing
-through `https://graphs.nul.ie/vm/api/v1/write`), `sfh` (the `home` site scraper over `mesh`)
+through `https://graphs.nul.ie/vm/api/v1/write`), [`huginn`](../../../home/sfh/containers/huginn.md) (the `home` site scraper over `mesh`)
 and `britway` (over `mesh`).
 
 ## Persistence
@@ -45,7 +45,7 @@ When adding or changing a box or service:
 
 1. **Metrics:** check whether [`my.monitoring`](../../../../../nixos/modules/monitoring/default.nix)
    already auto-enables an exporter for the service; otherwise declare `my.monitoring.extraTargets`
-   (or a blackbox probe on `heimdall` / `sfh`) and ensure any non-local port is firewalled to the
+   (or a blackbox probe on `heimdall` / `huginn`) and ensure any non-local port is firewalled to the
    site's scraper.
 2. **Dashboards:** prefer pinning a clean upstream dashboard in `dashboards.nix` (patched via
    `patch-dashboard.py`) if one works cleanly with NixOS labels; otherwise add or update a
