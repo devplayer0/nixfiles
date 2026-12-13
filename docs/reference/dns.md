@@ -338,6 +338,7 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `2a0e:97c0:4d0:1::4:2` | `sfh.h.nul.ie.` |
 | `2a0e:97c0:4d0:1::5:1` | `unifi-ctr.h.nul.ie.` |
 | `2a0e:97c0:4d0:1::5:3` | `hass-ctr.h.nul.ie.` |
+| `2a0e:97c0:4d0:1::5:4` | `huginn-ctr.h.nul.ie.` |
 | `2a0e:97c0:4d0:1::6:1` | `portcullis.h.nul.ie.` |
 | `2a0e:97c0:4d0:2::1` | `river-lo.h.nul.ie.` |
 | `2a0e:97c0:4d0:2::2` | `stream-lo.h.nul.ie.` |
