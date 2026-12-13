@@ -224,8 +224,8 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
 - Requesters and approvers on other boxes log in over SSH as `slop`, whose keys can only run the
   broker's forced command (see
   [Other requesters and approvers](../../slop-broker.md#other-requesters-and-approvers)). The
-  agents on `castle` are the requester `castle`, with the same policy as `slop-cannon`, and
-  `castle` also has an approver key (`sshApprovers.castle`).
+  requesters `castle` and `tower` share the `agent` policy with `slop-cannon`. `castle` also has
+  an approver key (`sshApprovers.castle`).
 
 ## Notable config files
 

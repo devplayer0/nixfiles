@@ -18,6 +18,7 @@ it; for how it works, read the repository's
 | [`nix-meister`](sites/home/nix-meister.md) | Runs the builder (`services.slop-broker-builder`) on `untrusted` with its own store on `cellar` |
 | [`slop-cannon`](sites/home/slop-cannon.md) | The agents' VM; reaches the broker over vsock |
 | [`castle`](sites/home/castle.md) | Agents there are a requester over SSH; Dev also approves from it over SSH |
+| [`tower`](mobile/tower.md) | Submits requests over SSH |
 | [`object`](sites/colony/shill/containers/object.md) | The binary cache that `slop build` pushes to |
 | [`middleman`](sites/colony/shill/containers/middleman.md) | Publishes the approvals web app at `approve.slop.nul.ie`, Pocket ID at `id.nul.ie` and Paseo's web app at `slop.nul.ie` |
 
@@ -33,7 +34,7 @@ target once it's merged.
   effect: `doas systemctl --no-block restart slop-broker` on `palace`. A restart drops pending
   requests and leases.
 - **Deploy every requester with it** when `slop`'s protocol version changes, or their requests fail
-  with a protocol version error: `slop-cannon`, and `castle` over SSH.
+  with a protocol version error. Update `slop-cannon`, `castle` and `tower`.
 
 ## In this flake
 
@@ -57,9 +58,9 @@ target once it's merged.
 
 ## Other requesters and approvers
 
-`castle` uses [`programs.slop`](https://git.nul.ie/dev/slop-broker/src/branch/main/docs/design.md#other-requesters-and-approvers):
-its agents are the requester `castle` (same policy as `slop-cannon`), and Dev's approver key is
-`sshApprovers.castle`. Both log in to `palace` as `slop`.
+`castle` and `tower` use [`programs.slop`](https://git.nul.ie/dev/slop-broker/src/branch/main/docs/design.md#other-requesters-and-approvers)
+to log in to `palace` as `slop` with separate requester keys. Both use the same `agent` policy as
+`slop-cannon`. Dev also approves from `castle` using the key registered under `sshApprovers.castle`.
 
 ## Deploys
 

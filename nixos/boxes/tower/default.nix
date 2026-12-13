@@ -163,6 +163,14 @@
               };
 
               programs = {
+                slop = {
+                  host = "palace.${lib.my.c.home.domain}";
+                  request = {
+                    enable = true;
+                    keyFile = "~/.ssh/slop-tower-request";
+                  };
+                };
+
                 fish = {
                   shellAbbrs = {
                     tsup = "doas tailscale up --login-server=https://hs.nul.ie --accept-routes";

@@ -52,6 +52,12 @@ over Tailscale.
 `my.agents.antigravity.enable` installs Google's `agy` CLI for local checkouts; it asks for a
 Google sign-in on first run.
 
+## Slop
+
+`slop` submits requests to [the broker on `palace`](../slop-broker.md#other-requesters-and-approvers)
+over SSH. Home-manager configures the client to use the locally generated key
+`~/.ssh/slop-tower-request`. Run `slop requests` to check the connection.
+
 ## Notable config files
 
 - [`nixos/boxes/tower/default.nix`](../../nixos/boxes/tower/default.nix) — the whole box (single file).

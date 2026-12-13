@@ -149,6 +149,13 @@
         policy = "agent";
       };
 
+      requesters.tower = {
+        sshKeys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINtM3h6//Qbhr0yUhMNc6B4K83AFM1d39waP6PMpLUUH slop requester (tower)"
+        ];
+        policy = "agent";
+      };
+
       # Answering requests from `castle` over SSH
       sshApprovers.castle = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAnv2y4uuABxHtk2iXhKe67W8jRIJcLrDVt9/LQaG14l slop approver (castle)" ];
 
