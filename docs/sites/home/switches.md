@@ -354,6 +354,9 @@ sshpass -p admin ssh -o IdentityAgent=none -o PubkeyAuthentication=no \
 `/proc/board`, `fw_printenv`). `shytzel` is an L2 managed switch whose management interface is
 reachable only through `core`.
 
+`jim`, `dave` and `shytzel` are scraped over SNMPv3 `authPriv` (`huginn` user, `SHA`/`AES`) by
+[`huginn`](sfh/containers/huginn.md).
+
 ## Management IPs
 
 | | core (`192.168.64.0/24`) | hi (`192.168.68.0/22`) | lo (`192.168.72.0/21`) |

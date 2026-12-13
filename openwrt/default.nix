@@ -13,16 +13,27 @@ let
   # `openwrt-feeds`, so neither moves until that input is updated.
   release = "25.12.5";
 
-  mkImage = args: openwrt-feeds.lib.build (args // {
+  mkImage = args: openwrt-feeds.lib.build ({
     inherit pkgs;
-  });
+    files = ./files;
+  } // args);
 
   # fergal, the 8-port SFP+ switch (XikeStor SKS8300-8X, board-branded ONTi ONT-S508CL-8S)
   fergal = {
     target = "realtek";
     variant = "rtl930x";
     profile = "xikestor_sks8300-8x";
-    packages = [ "luci" "ip-full" "ip-bridge" "ethtool-full" ];
+    packages = [
+      "luci"
+      "ip-full"
+      "ip-bridge"
+      "ethtool-full"
+      "prometheus-node-exporter-lua"
+      "prometheus-node-exporter-lua-ethtool"
+      "prometheus-node-exporter-lua-hwmon"
+      "prometheus-node-exporter-lua-netstat"
+      "prometheus-node-exporter-lua-openwrt"
+    ];
   };
 in
 {

@@ -12,7 +12,8 @@ home NixOS boxes and network gear and remote-writes metrics to
 
 - **Home monitoring scraper** (`my.monitoring.scraper`): runs `vmagent`, `blackbox_exporter`, and
   `snmp_exporter`, scraping all `home` boxes (including `slop-cannon` and `nix-meister` on
-  `untrusted`, plus Home Assistant `/api/prometheus` using the shared `hass/cli-token.txt` secret)
+  `untrusted`, Home Assistant `/api/prometheus` using the shared `hass/cli-token.txt` secret,
+  SNMPv3 gear `jim`/`dave`/`vibe`/`ups`/`shytzel`, and OpenWrt exporters on `wave` and `fergal`)
   and remote-writing to `heimdall` over `mesh` with local disk buffering.
 - **Blackbox probes:** probes home DNS VIPs/routers, switches, APs, `ups`, `palace-kvm`, `fergal`,
   inter-site mesh peers, and public internet endpoints.

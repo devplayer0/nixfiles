@@ -67,7 +67,11 @@ drops frames above the port MTU, so a port left at the default passes nothing la
 ## Firmware
 
 The image is built by this flake — see [OpenWrt images](../../deployment.md#openwrt-images) for the
-outputs and the feed pin. Packages are baked into the image, so adding tooling means editing
+outputs and the feed pin. Packages are baked into the image (including
+`prometheus-node-exporter-lua` with its `ethtool`/`hwmon`/`netstat`/`openwrt` collectors plus a
+custom `hwmon_extra.lua` collector under [`openwrt/files/`](../../../openwrt/files) for SFP+
+optical DOM power/voltage/bias/alarms, bound to `lan` at `192.168.64.30:9100` and scraped by
+[`huginn`](../home/sfh/containers/huginn.md)), so adding tooling means editing
 [`openwrt/default.nix`](../../../openwrt/default.nix) and reflashing rather than installing on the
 box.
 

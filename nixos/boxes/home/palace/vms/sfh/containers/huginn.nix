@@ -35,10 +35,61 @@ in
       };
     };
 
-    configuration = { lib, config, assignments, allAssignments, ... }:
+    configuration = { lib, pkgs, config, assignments, allAssignments, ... }:
     let
       inherit (lib) mkMerge;
       inherit (lib.my) networkdAssignment;
+
+      snmpPort = config.services.prometheus.exporters.snmp.port;
+      # Narrow `mikrotik` from the whole `1.3.6.1.4.1.14988` tree to health (`.1.1.3`),
+      # optics (`.1.1.19`), and RouterOS 7 wifi (`.1.1.21`): walking the 69-column
+      # `mtxrInterfaceStats` table times out on `dave`'s 650 MHz MIPS CPU, and `if_mib`
+      # already provides 64-bit interface counters and error/discard rates.
+      snmpModulesConfig = pkgs.runCommand "snmp-modules.yml" { } ''
+        ${pkgs.gnused}/bin/sed 's/^    - 1\.3\.6\.1\.4\.1\.14988$/    - 1.3.6.1.4.1.14988.1.1.3\n    - 1.3.6.1.4.1.14988.1.1.19\n    - 1.3.6.1.4.1.14988.1.1.21/' \
+          ${pkgs.prometheus-snmp-exporter.src}/snmp.yml > $out
+      '';
+      snmpAuthConfig = (pkgs.formats.yaml { }).generate "snmp-auth.yml" {
+        auths.huginn_v3 = {
+          version = 3;
+          security_level = "authPriv";
+          username = "huginn";
+          auth_protocol = "SHA";
+          password = "$SNMP_AUTH_PASSWORD";
+          priv_protocol = "AES";
+          priv_password = "$SNMP_PRIV_PASSWORD";
+        };
+      };
+
+      mkSnmpJob = { name, modules, targets, auth ? "huginn_v3", interval ? "30s", timeout ? "20s" }: {
+        job_name = name;
+        metrics_path = "/snmp";
+        scrape_interval = interval;
+        scrape_timeout = timeout;
+        params = {
+          module = modules;
+          auth = [ auth ];
+        };
+        static_configs = map
+          (t: {
+            targets = [ t.target ];
+            labels = {
+              instance = t.name;
+              site = "home";
+            } // (t.labels or { });
+          })
+          targets;
+        relabel_configs = [
+          {
+            source_labels = [ "__address__" ];
+            target_label = "__param_target";
+          }
+          {
+            target_label = "__address__";
+            replacement = "127.0.0.1:${toString snmpPort}";
+          }
+        ];
+      };
     in
     {
       config = {
@@ -51,6 +102,7 @@ in
             files = {
               # Shared with `hass` so `vmagent` can authenticate to `/api/prometheus`
               "hass/cli-token.txt" = { };
+              "huginn/snmp.env" = { };
             };
           };
 
@@ -142,8 +194,63 @@ in
                   }
                 ];
               }
+              (mkSnmpJob {
+                name = "snmp-mikrotik";
+                interval = "45s";
+                timeout = "35s";
+                modules = [ "mikrotik" "if_mib" "system" "hrSystem" "hrStorage" "hrDevice" ];
+                targets = [
+                  { name = "jim"; target = "jim.${domain}"; labels.role = "switch"; }
+                  { name = "dave"; target = "dave.${domain}"; labels.role = "switch"; }
+                  { name = "vibe"; target = "vibe.${domain}"; labels.role = "ap"; }
+                ];
+              })
+              (mkSnmpJob {
+                name = "snmp-ups";
+                modules = [ "apcups" "system" ];
+                targets = [
+                  { name = "ups"; target = "ups.${domain}"; labels.role = "ups"; }
+                ];
+              })
+              (mkSnmpJob {
+                name = "snmp-switch";
+                modules = [ "if_mib" "system" ];
+                targets = [
+                  { name = "shytzel"; target = "shytzel.${domain}"; labels.role = "switch"; }
+                ];
+              })
+              {
+                job_name = "openwrt";
+                scrape_interval = "30s";
+                static_configs = [
+                  {
+                    targets = [ "wave.${domain}:9100" ];
+                    labels = {
+                      instance = "wave";
+                      site = "home";
+                      role = "ap";
+                    };
+                  }
+                  {
+                    targets = [ "${net.cidr.host 30 prefixes.core.v4}:9100" ];
+                    labels = {
+                      instance = "fergal";
+                      site = "home";
+                      role = "switch";
+                    };
+                  }
+                ];
+              }
             ];
           };
+        };
+
+        services.prometheus.exporters.snmp = {
+          enable = true;
+          listenAddress = "127.0.0.1";
+          configurationPath = snmpModulesConfig;
+          environmentFile = config.age.secrets."huginn/snmp.env".path;
+          extraFlags = [ "--config.file=${snmpAuthConfig}" ];
         };
 
         systemd = {

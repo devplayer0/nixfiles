@@ -73,6 +73,8 @@ availability check can delay the 5 GHz radio after reboot while 2.4 GHz is alrea
 - **Roaming** — 802.11k/v via a `/interface wifi steering` profile (`rrm=yes wnm=yes`,
   `neighbor-group=home-aps`) assigned to `wifi1`/`wifi2`/`wifi3`.
 - **Resolver** — the hi VIP `192.168.71.254` / `2a0e:97c0:4d0:1::ffff`.
+- **Monitoring** — SNMPv3 `authPriv` (`huginn` user, `SHA`/`AES`), restricted to
+  [`huginn`](sfh/containers/huginn.md) (`192.168.68.104`).
 
 ### Management
 
@@ -155,6 +157,8 @@ the mac80211 interfaces in a start/teardown loop that reloads cannot recover; re
   (see Management addressing). Nothing on `wave` needs > 1500.
 - **LuCI:** enabled, login `root` / `admin`. **SSH:** key-only (`PasswordAuth`/`RootPasswordAuth off`).
 - `iperf3` installed for throughput testing.
+- **Monitoring:** `prometheus-node-exporter-lua` (+ `openwrt`, `netstat`, `wifi`, `wifi_stations`,
+  `hwmon`, `thermal`) bound to `lo:9100`, scraped by [`huginn`](sfh/containers/huginn.md).
 
 ### Access
 

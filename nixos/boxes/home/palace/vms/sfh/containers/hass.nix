@@ -75,6 +75,15 @@ in
           firewall = {
             tcp.allowed = [ "http" hassPort 1883 ];
           };
+
+          monitoring.extraTargets = [
+            {
+              job = "frigate";
+              port = config.my.monitoring.exporters.nginxVts.port;
+              path = "/frigate";
+              openFirewall = false;
+            }
+          ];
         };
 
         environment = {
@@ -95,6 +104,11 @@ in
         };
 
         services = {
+          nginx.virtualHosts."_monitoring_vts".locations."= /frigate".extraConfig = ''
+            access_log off;
+            proxy_pass http://127.0.0.1:5000/api/metrics;
+          '';
+
           mosquitto = {
             enable = true;
             listeners = [

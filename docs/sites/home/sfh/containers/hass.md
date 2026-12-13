@@ -21,7 +21,8 @@ integrations. A `hass-cli` wrapper uses a token from `my.secrets` to reach the l
   `lo` network) and the office USB webcam (`/dev/hass-webcam/video0` via ffmpeg).
 - **Frigate** (`services.frigate`, `frigate.h.nul.ie` — the `frigate` alt name on the `hi`
   assignment) — records both restreamed cameras with a short retention policy; detection is
-  disabled.
+  disabled. Its local Prometheus endpoint (`127.0.0.1:5000/api/metrics`) is proxied on
+  `_monitoring_vts` at `/frigate` and scraped by [`huginn`](huginn.md).
 - External access is via `https://hass.nul.ie` through the `middleman` reverse proxy;
   internally it's `hass-ctr.h.nul.ie`. Home Assistant's HTTP settings (port `8123`, forwarded
   headers and `middleman`'s addresses as trusted proxies) live in the UI under Settings › System
