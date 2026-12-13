@@ -34,9 +34,9 @@ See the consolidated [network assignments](../../../../networking.md#box-assignm
 [`networking.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/jackflix/networking.nix)
 defines a `vpn` WireGuard netdev to **AirVPN NL** using a key and PSK from age secrets:
 
-- Policy routing keeps colony traffic on the main table while everything else falls through to the
-  VPN's dedicated table, so the services stay reachable on the `ctrs` network while outbound
-  torrent traffic exits via AirVPN. `DNSDefaultRoute` is disabled on `host0`; the VPN provides DNS.
+- Policy routing keeps colony traffic (including the customer boxes such as darts) on the main
+  table while everything else falls through to the VPN's dedicated table, so the services stay
+  reachable on the `ctrs` network while outbound torrent traffic exits via AirVPN. `DNSDefaultRoute` is disabled on `host0`; the VPN provides DNS.
 - `transmission` and `jackett` `bindsTo` `systemd-networkd-wait-online@vpn.service` — they only
   run while the tunnel is up.
 - AirVPN forwards a peer port to Transmission (`peer-port`); the firewall accepts it and drops

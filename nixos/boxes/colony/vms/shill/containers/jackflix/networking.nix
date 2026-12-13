@@ -122,6 +122,18 @@ in
                   Priority = 100;
                 }
 
+                # Customer boxes on colony (such as darts) are local too
+                {
+                  To = prefixes.cust.v6;
+                  Table = "main";
+                  Priority = 100;
+                }
+                {
+                  To = prefixes.darts.v4;
+                  Table = "main";
+                  Priority = 100;
+                }
+
                 {
                   Family = "both";
                   InvertRule = true;
