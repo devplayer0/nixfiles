@@ -1,0 +1,48 @@
+#!/bin/sh /etc/rc.common
+
+# Upstream OpenWrt's hwmon_fancontrol has no entry for ubnt,usw-pro-xg-8-poe yet.
+# Put its ADT7475 controller into hardware closed-loop auto mode using the stock
+# PWM frequency (22500 Hz) and idle floor (~30% = 77/255) so fans track board
+# and SFP temperatures autonomously without a userspace PID loop.
+
+START=19
+
+find_adt7475_hwmon() {
+	local dev hwmon
+
+	for dev in /sys/bus/i2c/devices/*; do
+		[ "$(cat "$dev/name" 2>/dev/null)" = "adt7475" ] || continue
+		for hwmon in "$dev"/hwmon/hwmon*; do
+			[ -d "$hwmon" ] && echo "$hwmon" && return 0
+		done
+	done
+
+	return 1
+}
+
+boot() {
+	local hwmon i
+
+	hwmon="$(find_adt7475_hwmon)" || {
+		logger -t brian-fancontrol "adt7475 hwmon device not found"
+		return 1
+	}
+
+	# All three sensors (CPU/board + remote diodes incl. SFP) drive PWM1.
+	echo 7 > "$hwmon/pwm1_auto_channels_temp"
+	echo 77 > "$hwmon/pwm1_auto_point1_pwm"
+	echo 255 > "$hwmon/pwm1_auto_point2_pwm"
+	echo 22500 > "$hwmon/pwm1_freq"
+
+	# Ramp from 55 C (30% duty) to 85 C (100% duty), critical override at 100 C.
+	for i in 1 2 3; do
+		echo 100000 > "$hwmon/temp${i}_crit"
+		echo 95000 > "$hwmon/temp${i}_crit_hyst"
+		echo 55000 > "$hwmon/temp${i}_auto_point1_temp"
+		echo 85000 > "$hwmon/temp${i}_auto_point2_temp"
+	done
+
+	# Keep fans spinning at the 30% minimum below 55 C (matching stock idle RPM).
+	echo 1 > "$hwmon/pwm1_stall_disable"
+	echo 2 > "$hwmon/pwm1_enable"
+}

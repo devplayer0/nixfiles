@@ -24,6 +24,45 @@ let
     profile = "xikestor_sks8300-8x";
     packages = [ "luci" "ip-full" "ip-bridge" "ethtool-full" ];
   };
+
+  # brian, the 8-port 10G PoE++ + 2-port SFP+ switch (Ubiquiti USW-Pro-XG-8-PoE).
+  # Upstream profile `ubnt_usw-pro-xg-8-poe` is only on `snapshot` (`realtek/rtl931x`), and already
+  # includes `rtl826x-firmware`, `kmod-hwmon-adt7475`, and `kmod-pse-realtek-mcu-i2c` in its
+  # `device_packages`.
+  etherlight-traffic = import ./brian/etherlight-traffic { inherit pkgs; };
+
+  openwrt-brian-files = pkgs.runCommand "openwrt-brian-files" { } ''
+    mkdir -p "$out/usr/sbin"
+    cp -r ${./brian/files}/* "$out/"
+    chmod 755 "$out/etc/init.d/brian-fancontrol" "$out/etc/init.d/etherlight-traffic"
+    install -m755 ${etherlight-traffic}/bin/etherlight-traffic "$out/usr/sbin/etherlight-traffic"
+  '';
+
+  brian = {
+    target = "realtek";
+    variant = "rtl931x";
+    profile = "ubnt_usw-pro-xg-8-poe";
+    packages = [
+      "luci"
+      "luci-app-sfp-info"
+      "ip-full"
+      "ip-bridge"
+      "ethtool-full"
+      "ustp"
+      "kmod-bonding"
+      "lm-sensors"
+      "i2c-tools"
+      "uboot-envtools"
+    ];
+    files = openwrt-brian-files;
+    # `nix-openwrt-imagebuilder` copies `files` with `cp -r --no-preserve=all`, stripping `+x`.
+    postConfigure = ''
+      chmod 755 \
+        files/etc/init.d/brian-fancontrol \
+        files/etc/init.d/etherlight-traffic \
+        files/usr/sbin/etherlight-traffic
+    '';
+  };
 in
 {
   openwrt-fergal = mkImage (fergal // {
@@ -32,4 +71,7 @@ in
     packages = fergal.packages ++ [ "luci-app-sfp-info" ];
   });
   openwrt-fergal-release = mkImage (fergal // { inherit release; });
+
+  openwrt-brian = mkImage (brian // { release = "snapshot"; });
+  inherit openwrt-brian-files;
 }

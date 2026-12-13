@@ -1,0 +1,44 @@
+#!/bin/sh /etc/rc.common
+
+START=95
+STOP=10
+USE_PROCD=1
+
+PROG=/usr/sbin/etherlight-traffic
+
+start_service() {
+	local enabled i2c_dev brightness interval_ms behavior curve log_floor ema_alpha rate_mode ports
+
+	config_load etherlight
+	config_get_bool enabled main enabled 1
+	[ "$enabled" -eq 1 ] || return 0
+
+	config_get i2c_dev main i2c_dev ''
+	config_get brightness main brightness '50'
+	config_get interval_ms main interval_ms '250'
+	config_get behavior main behavior 'steady'
+	config_get curve main curve 'log'
+	config_get log_floor main log_floor '0.0001'
+	config_get ema_alpha main ema_alpha '0.35'
+	config_get rate_mode main rate_mode 'max'
+	config_get ports main ports 'lan1,lan2,lan3,lan4,lan5,lan6,lan7,lan8,lan9,lan10'
+
+	procd_open_instance
+	procd_set_param command "$PROG" \
+		-B "$brightness" \
+		-i "$interval_ms" \
+		-m "$behavior" \
+		-c "$curve" \
+		-f "$log_floor" \
+		-s "$ema_alpha" \
+		-r "$rate_mode" \
+		-p "$ports"
+	[ -n "$i2c_dev" ] && procd_append_param command -b "$i2c_dev"
+	procd_set_param respawn
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+service_triggers() {
+	procd_add_reload_trigger "etherlight"
+}
