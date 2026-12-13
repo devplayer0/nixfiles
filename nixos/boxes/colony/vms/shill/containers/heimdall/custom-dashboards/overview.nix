@@ -108,7 +108,7 @@ mkDashboard {
     })
     (table {
       title = "Hypervisor VMs (colony & palace)";
-      w = 12;
+      w = 8;
       h = 7;
       sortBy = [ { displayName = "Active"; desc = false; } ];
       targets = [
@@ -136,7 +136,7 @@ mkDashboard {
     (timeseries {
       title = "Storage Throughput: SPDK vs Hypervisors vs Garage";
       unit = "Bps";
-      w = 12;
+      w = 8;
       h = 7;
       targets = [
         {
@@ -150,6 +150,31 @@ mkDashboard {
         {
           expr = "rate(block_bytes_read{job=\"garage\"}[5m]) + rate(block_bytes_written{job=\"garage\"}[5m])";
           legend = "object Garage";
+        }
+      ];
+    })
+    (timeseries {
+      title = "Home UPS Power (W) & Load (%)";
+      unit = "watt";
+      w = 8;
+      h = 7;
+      targets = [
+        {
+          expr = "upsAdvOutputActivePower{job=\"snmp-ups\"}";
+          legend = "Power (W)";
+        }
+        {
+          expr = "upsAdvOutputLoad{job=\"snmp-ups\"}";
+          legend = "Load (%)";
+        }
+      ];
+      overrides = [
+        {
+          matcher = { id = "byName"; options = "Load (%)"; };
+          properties = [
+            { id = "custom.axisPlacement"; value = "right"; }
+            { id = "unit"; value = "percent"; }
+          ];
         }
       ];
     })

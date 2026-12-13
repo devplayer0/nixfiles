@@ -57,5 +57,5 @@ When adding or changing a box or service:
 
 - [`nixos/boxes/colony/vms/shill/containers/heimdall/default.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/default.nix) — container config, VictoriaMetrics, Grafana and OIDC wiring.
 - [`nixos/boxes/colony/vms/shill/containers/heimdall/dashboards.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/dashboards.nix) — pinned Grafana.com dashboards (`Standard` folder), patched by `patch-dashboard.py`.
-- [`nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards/`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards) — tailored dashboards (`Custom` folder) for the landing overview, routing, mesh latency, NixOS services, storage, backups and router HA.
+- [`nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards/`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards) — tailored dashboards (`Custom` folder) for the landing overview, routing, mesh latency, NixOS services, storage, backups, router HA, and home network gear / UPS / Frigate.
 - [`nixos/modules/monitoring/`](../../../../../nixos/modules/monitoring) — shared `my.monitoring` exporter and `vmagent` scraper module.
