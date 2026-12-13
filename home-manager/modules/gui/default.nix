@@ -6,10 +6,16 @@ let
 
   cfg = config.my.gui;
 
-  font = {
-    package = pkgs.monocraft;
-    name = "Monocraft";
-    size = 10;
+  monoFont = {
+    package = pkgs.jetbrains-mono;
+    name = "JetBrains Mono";
+    size = 11;
+  };
+
+  desktopFont = {
+    package = pkgs.ibm-plex.sans;
+    name = "IBM Plex Sans";
+    size = 11;
   };
 
   doomWad = pkgs.fetchurl {
@@ -79,7 +85,7 @@ in
           packages = (with pkgs; [
             xdg-utils
 
-            font.package
+            monoFont.package
             nerd-fonts.sauce-code-pro
             nerd-fonts.droid-sans-mono
             noto-fonts-color-emoji
@@ -135,9 +141,9 @@ in
               general.import = [ ./alacritty-xterm.toml ];
 
               font = {
-                size = font.size;
+                size = monoFont.size;
                 normal = {
-                  family = font.name;
+                  family = monoFont.name;
                   style = "Regular";
                 };
               };
@@ -146,12 +152,12 @@ in
 
           kitty = {
             enable = true;
-            inherit font;
+            font = monoFont;
             settings = {
               background_opacity = "0.65";
               tab_bar_edge = "top";
               shell_integration = "no-sudo";
-              font_features = "${font.name} -liga";
+              disable_ligatures = "always";
             };
           };
 
@@ -159,7 +165,7 @@ in
             enable = true;
             settings = {
               main = {
-                font = "${font.name}:size=${toString font.size}";
+                font = "${monoFont.name}:size=${toString monoFont.size}";
               };
               colors = {
                 alpha = 0.8;
@@ -347,6 +353,10 @@ in
                 set $mod ${mod}
               '';
               config = {
+                fonts = {
+                  names = [ monoFont.name ];
+                  size = toString monoFont.size;
+                };
                 input = {
                   "type:touchpad" = {
                     tap = "enabled";
@@ -464,6 +474,7 @@ in
 
               swaynag = {
                 enable = true;
+                settings."<config>".font = "${monoFont.name} ${toString monoFont.size}";
               };
             };
           };
@@ -483,8 +494,11 @@ in
             name = "Numix";
             package = pkgs.numix-icon-theme;
           };
-          font.name = font.name;
+          font = desktopFont;
         };
+
+        fonts.fontconfig.defaultFonts.sansSerif = [ desktopFont.name ];
+
         qt = {
           enable = true;
           platformTheme.name = "gtk3";
@@ -539,7 +553,7 @@ in
             userChrome = ./firefox-userChrome.css;
           };
 
-          waybar = import ./waybar.nix { inherit lib pkgs config font; };
+          waybar = import ./waybar.nix { inherit lib pkgs config monoFont; };
           rofi = {
             enable = true;
             plugins = with pkgs; [
@@ -547,7 +561,7 @@ in
               rofi-emoji
             ];
             settings = {
-              font = "${font.name} ${toString font.size}";
+              font = "${monoFont.name} ${toString monoFont.size}";
               modes = "window,run,ssh,filebrowser,calc,emoji";
               emoji-mode = "copy";
             };

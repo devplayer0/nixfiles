@@ -1,4 +1,4 @@
-{ lib, pkgs, config, font, ... }:
+{ lib, pkgs, config, monoFont, ... }:
 let
   inherit (lib) mkIf mkDefault mkMerge mkForce;
 
@@ -156,8 +156,7 @@ in
   style = ''
     * {
       font-size: 12px;
-      font-family: ${font.name};
-      /*font-family: monospace;*/
+      font-family: ${monoFont.name}, monospace;
     }
 
     window#waybar {
