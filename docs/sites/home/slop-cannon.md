@@ -82,8 +82,7 @@ Antigravity through `agy acp`.
 ### Service
 
 - The `services.paseo` module from our Paseo fork (flake input `paseo`, imported in
-  `nixos/modules/common.nix`), with a package override for the web UI bug
-  [getpaseo/paseo#7673](https://github.com/getpaseo/paseo/issues/7673).
+  `nixos/modules/common.nix`).
 - The fork, [`dev/paseo`](https://git.nul.ie/dev/paseo), adds support for colocated Jujutsu
   repositories: Jujutsu workspaces, change views and actions in the app, and
   `paseo workspace jj` in the CLI. Each `fork/jujutsu-v<version>` branch carries the fork commits

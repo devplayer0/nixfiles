@@ -1120,16 +1120,16 @@
         "nixpkgs": "nixpkgs_7"
       },
       "locked": {
-        "lastModified": 1796493513,
-        "narHash": "sha256-uHaFeO9NNjWnXPQczjYntlvkMf0hW73hPSEyRn4RwdE=",
-        "ref": "fork/jujutsu-v0.19.2",
-        "rev": "878eb5205fc5b6fba12abf2cbc6ca312c192b0ba",
-        "revCount": 7222,
+        "lastModified": 1797167559,
+        "narHash": "sha256-2gPT+QwB05klfOlXrbr0w16uiyFSHwpP77Gc0lQaVaw=",
+        "ref": "fork/jujutsu-v0.21.2",
+        "rev": "844a472d199edb13a61d8280e3306b56318afcee",
+        "revCount": 7623,
         "type": "git",
         "url": "https://git.nul.ie/dev/paseo"
       },
       "original": {
-        "ref": "fork/jujutsu-v0.19.2",
+        "ref": "fork/jujutsu-v0.21.2",
         "type": "git",
         "url": "https://git.nul.ie/dev/paseo"
       }
