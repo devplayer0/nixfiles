@@ -19,8 +19,8 @@ but belongs to the colony site — see [fergal](#fergal-portculliss-switch).
 |---|---|---|---|---|
 | Identity | `jim-sw` | `dave-sw` | UniFi | `shytzel` |
 | Model | CRS326-24G-2S+ | CRS504-4XQ | Ubiquiti Switch Pro XG 8 PoE | Zyxel GS1920 |
-| Switch chip | Marvell 98DX3236 | Marvell 98DX4310 (+ Atheros 8227 for the 100M management port) | — | — |
-| OS | RouterOS 7.25.1 | RouterOS 7.25.1 | UniFi | Zyxel firmware |
+| Switch chip | Marvell 98DX3236 | Marvell 98DX4310 (+ Atheros 8227 for the 100M management port) | Realtek RTL9313 (+ 2× RTL8264B 10GBASE-T PHYs) | — |
+| OS | RouterOS 7.25.1 | RouterOS 7.25.1 | UniFi 7.6.11 | Zyxel firmware |
 | RouterBOOT | 7.25.1 | 7.25.1 | — | — |
 | Ports | 24×1G + 2×SFP+ | 4×QSFP28 + 100M management | 8×10GBASE-T PoE + 2×10G SFP+ | Not recorded |
 | VLAN configuration | `main`, `vlan-filtering=yes` | `main`, `vlan-filtering=yes` | UniFi VLAN profiles | 802.1Q L2; management only on `core` |
@@ -30,6 +30,21 @@ MikroTiks is SSH as `admin` / `admin` by short hostname (see
 [Accessing the switches](#accessing-the-switches)). Only `jim` and `dave` can do hardware VLAN
 translation (`/interface ethernet switch rule` on the Marvell chips); `brian` and `shytzel` provide
 ordinary L2 VLAN switching.
+
+### `brian` hardware
+
+Live readout from `brian` (`UBNT_USPXG8P`, `sysid 0xed76`, `ubnt_hwp_id 9310105`):
+
+| Component | Inventory |
+|---|---|
+| SoC | Realtek RTL9313 (MIPS interAptiv, `cpuid 0x9313`) |
+| Memory / Flash | 512 MiB RAM; 32 MiB SPI-NOR (`rtk_norsf_g3`, dual-slot `kernel0`/`kernel1`) |
+| 10GBASE-T PHYs | 2× Realtek RTL8264B (`0x001cc813`) on switch MAC ports `0, 8, 16, 24, 32, 40, 48, 50` (front ports 1–8) |
+| 10G SFP+ | Native SerDes on switch MAC ports `54, 55` (front ports 9–10); EEPROMs at `0x50` on `i2c-100` and `i2c-102` |
+| GPIO / Thermal | Realtek RTL8231 expander; `adt7475` fan/temp controller at `0x2e` on `i2c-103` |
+| PoE | Realtek MCU-managed PoE++ (8 ports, 60 W/port, 150 W budget; `Device ID 0x39`, `MCU Type 0x3`) |
+| Etherlighting | Nuvoton `M031LE3AE` MCU driven from userspace (`etherlightd`) over `/dev/i2c-104` and `/dev/i2c-201` |
+| Bootloader | U-Boot `usw-US2_v1.0.11.15-gdd3364e6` (`bootdelay=1`, UART0 115200 8N1; `bootubnt` enforces RSA signatures) |
 
 ## Physical topology
 
@@ -334,8 +349,10 @@ sshpass -p admin ssh -o IdentityAgent=none -o PubkeyAuthentication=no \
 ```
 
 **Always confirm config changes on the switch** (print the affected menu, apply, re-verify).
-`brian` is configured through its UniFi controller. `shytzel` is an L2 managed switch whose
-management interface is reachable only through `core`.
+`brian` is configured through its UniFi controller and also accepts SSH as `devplayer0@brian`
+(authorized with the deploy key) for read-only inspection (`swctrl`, `/usr/share/librtk/diag`,
+`/proc/board`, `fw_printenv`). `shytzel` is an L2 managed switch whose management interface is
+reachable only through `core`.
 
 ## Management IPs
 
