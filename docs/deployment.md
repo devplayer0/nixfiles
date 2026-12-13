@@ -271,8 +271,9 @@ image, with no cross-toolchain involved.
 |---|---|---|
 | `openwrt-fergal` | [fergal](sites/colony/fergal.md) | `snapshot` |
 | `openwrt-fergal-release` | The same, on the release branch | pinned in `openwrt/default.nix` |
+| `openwrt-brian` | [brian](sites/home/switches.md) | `snapshot` |
 
-Both are in `ci`, so images are built and pushed to the Harmonia cache like everything else. Build
+All of these are in `ci`, so images are built and pushed to the Harmonia cache like everything else. Build
 one with `nix build .#openwrt-fergal`; the result holds the `-squashfs-sysupgrade.bin` to flash,
 plus a package manifest and an SBOM. Getting it onto the box is a guided procedure of its own —
 see [`openwrt-flash.md`](openwrt-flash.md).

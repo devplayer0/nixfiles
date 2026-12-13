@@ -1,0 +1,71 @@
+#!/bin/sh /etc/rc.common
+
+# Hardware fan control on ADT747x boards that upstream's `hwmon_fancontrol` doesn't cover yet. It
+# uses the same helper and arguments as upstream, so a board's case can move there unchanged.
+
+START=19
+
+# Print the hwmon directory of the single ADT747x fan controller, on whichever I2C bus it sits.
+adt747x_hwmon() {
+	local dev found
+
+	for dev in /sys/bus/i2c/devices/*; do
+		case "$(cat "$dev/name" 2>/dev/null)" in
+		adt7473|adt7475|adt7476|adt7490)
+			[ -z "$found" ] || return 1
+			found="$dev"
+			;;
+		esac
+	done
+
+	for dev in "$found"/hwmon/hwmon*; do
+		[ -d "$dev" ] && echo "$dev" && return 0
+	done
+
+	return 1
+}
+
+# Let an ADT747x run fan <pwm> on its own, from all three temperature sensors.
+#  $1  PWM output (1-3)
+#  $2  duty cycle at the lower temperature point (0-255); full duty at the upper
+#  $3  lower temperature point (millidegrees C)
+#  $4  upper temperature point; the chip rounds it to its own steps
+#  $5  critical temperature
+#  $6  critical temperature hysteresis
+#  $7  1: keep the fan at the lower duty below the lower point, not off
+#  $8  PWM frequency in Hz (optional)
+adt747x_fancontrol() {
+	local pwm="$1"
+	local hwmon i
+
+	hwmon="$(adt747x_hwmon)" || {
+		logger -t adt747x-fancontrol "ADT747x fan controller not found"
+		return 1
+	}
+
+	echo 7 > "$hwmon/pwm${pwm}_auto_channels_temp"
+	echo "$2" > "$hwmon/pwm${pwm}_auto_point1_pwm"
+	echo 255 > "$hwmon/pwm${pwm}_auto_point2_pwm"
+	[ -n "$8" ] && echo "$8" > "$hwmon/pwm${pwm}_freq"
+
+	for i in 1 2 3; do
+		echo "$5" > "$hwmon/temp${i}_crit"
+		echo "$6" > "$hwmon/temp${i}_crit_hyst"
+		echo "$3" > "$hwmon/temp${i}_auto_point1_temp"
+		echo "$4" > "$hwmon/temp${i}_auto_point2_temp"
+	done
+
+	[ "$7" = 1 ] && echo 1 > "$hwmon/pwm${pwm}_stall_disable"
+
+	echo 2 > "$hwmon/pwm${pwm}_enable"
+}
+
+boot() {
+	case $(board_name) in
+	ubnt,usw-pro-xg-8-poe)
+		# Stock UniFi idles at duty 77 (30%) and 22.5 kHz; keep that below 55 C, then ramp to
+		# full speed at 85 C.
+		adt747x_fancontrol 1 77 55000 85000 100000 95000 1 22500
+		;;
+	esac
+}
