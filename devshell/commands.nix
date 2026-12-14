@@ -146,6 +146,42 @@ in
       command = ''nix eval "''${@:2}" ".#nixosConfigurations.\"$1\".config.system.build.toplevel.drvPath"'';
     }
     {
+      name = "bird-config";
+      category = "utilities";
+      help = "Print boxes' generated BIRD config, or diff it against a Git revision (`--diff <rev>`)";
+      command = ''
+        set -euo pipefail
+
+        rev=
+        if [ "''${1-}" = --diff ]; then
+          rev="$2"
+          shift 2
+        fi
+        if [ $# -eq 0 ]; then
+          echo "usage: bird-config [--diff <rev>] <box>..." >&2
+          exit 1
+        fi
+
+        render() {
+          nix eval --raw "$1#nixosConfigurations.\"$2\".config.services.bird.config"
+        }
+
+        if [ -z "$rev" ]; then
+          for box in "$@"; do render "$PRJ_ROOT" "$box"; done
+          exit
+        fi
+
+        base="git+file://$PRJ_ROOT?rev=$(git -C "$PRJ_ROOT" rev-parse "$rev^{commit}")"
+        status=0
+        for box in "$@"; do
+          old="$(render "$base" "$box")"
+          new="$(render "$PRJ_ROOT" "$box")"
+          diff -u --label "$box ($rev)" --label "$box" <(echo "$old") <(echo "$new") || status=1
+        done
+        exit $status
+      '';
+    }
+    {
       name = "build-n-switch";
       category = "tasks";
       help = "Shortcut to nixos-rebuild for this flake";

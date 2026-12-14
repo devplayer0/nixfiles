@@ -112,6 +112,7 @@ command with no arguments for its help. From
 | Command | What it does |
 |---|---|
 | `check-system <host> [nix args]` | Evaluates `.#nixosConfigurations."<host>".config.system.build.toplevel.drvPath` — catches module/option errors without building. Prefer this to validate a config change. |
+| `bird-config [--diff <rev>] <box>...` | Prints the boxes' generated BIRD config, or diffs it against a Git revision. Use it to check what a `my.bgp` change does to the routers. |
 | `build-system <host> [nix args]` | Builds the system's `toplevel` (extra args pass through to `nix build`). |
 | `build-n-switch <args>` | `doas nixos-rebuild --accept-flake-config --flake .` (accepts the flake's cache settings and adds the repo as a git `safe.directory` for root first). |
 | `build-home <name> [nix args]` | Builds `.#homeConfigurations."<name>".activationPackage`. |

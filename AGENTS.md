@@ -79,7 +79,8 @@ Common ones:
   [`docs/nixpkgs-upgrade.md`](docs/nixpkgs-upgrade.md).
 
 Use the narrowest relevant evaluation while iterating: `check-system <host>` for a box config,
-`nix eval .#nixfiles.config.nixos.allAssignments --json` for assignment generation, or
+`nix eval .#nixfiles.config.nixos.allAssignments --json` for assignment generation,
+`bird-config --diff <rev> <box>...` for what a `my.bgp` change does to the routers' BIRD config, or
 `nix build --no-link .#nixfiles.config.nixos.optionsDoc` for the option reference. Runtime
 dependency replacement can build store reference graphs during evaluation, so use
 `nix flake check` for broad validation when replacements are enabled.
