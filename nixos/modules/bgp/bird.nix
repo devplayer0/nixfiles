@@ -139,11 +139,12 @@ let
 
   # Protocols
 
-  deviceProtocols = [ "protocol device {}" ] ++ block "protocol direct" [
+  # BIRD rejects an empty interface list
+  deviceProtocols = [ "protocol device {}" ] ++ optionalLines (cfg.directInterfaces != [ ]) (block "protocol direct" [
     "interface ${concatMapStringsSep ", " (i: ''"${i}"'') cfg.directInterfaces};"
     "ipv4;"
     "ipv6;"
-  ];
+  ]);
 
   staticProtocol = family:
     let
