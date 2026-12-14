@@ -95,6 +95,17 @@
         ssh = {
           action = "ask";
           leases = [ "5m" "1h" ];
+          # TODO: Temporary, for the darts media merge (dev/nixfiles#138); revert when it's done
+          rules = map
+            (match: {
+              inherit match;
+              action = "ask";
+              prefixLeases = [ "5m" "1h" "12h" ];
+            })
+            [
+              { target = "shill"; }
+              { host = "darts@darts-cust.ams1.int.nul.ie"; }
+            ];
         };
         # Approvals show whether the file and its recipients match `master`; reading always asks
         secret = {
