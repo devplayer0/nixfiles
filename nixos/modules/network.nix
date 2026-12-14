@@ -1,4 +1,4 @@
-{ lib, pkgs, config, ... }:
+{ lib, pkgs, config, assignments, ... }:
 let
   inherit (lib) flatten optional mkIf mkDefault mkMerge;
   inherit (lib.my) mkBoolOpt';
@@ -37,6 +37,22 @@ in
       boot = {
         kernelModules = [ "tcp_bbr" ];
         kernel.sysctl."net.ipv4.tcp_congestion_control" = "bbr";
+      };
+    })
+
+    # A public address (`pub` assignment) sits on a dummy interface; the box's router routes it to
+    # the box's address on their shared network
+    (mkIf (assignments ? pub) {
+      systemd.network = {
+        netdevs."25-pub".netdevConfig = {
+          Name = "pub";
+          Kind = "dummy";
+        };
+        networks."50-pub" = {
+          matchConfig.Name = "pub";
+          address = [ "${assignments.pub.ipv4.address}/${toString assignments.pub.ipv4.mask}" ];
+          linkConfig.RequiredForOnline = "no";
+        };
       };
     })
 

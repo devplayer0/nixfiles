@@ -9,21 +9,19 @@ in
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
 
-    assignments = {
-      hi = {
-        name = "huginn-ctr";
-        inherit domain;
-        mtu = hiMTU;
-        ipv4 = {
-          address = net.cidr.host 104 prefixes.hi.v4;
-          mask = 22;
-          gateway = vips.hi.v4;
-        };
-        ipv6 = {
-          iid = "::5:4";
-          address = net.cidr.host (65536*5+4) prefixes.hi.v6;
-        };
+    assignments = lib.my.withPub { name = "huginn-ctr"; index = 6; block = lib.my.c.as211024.blocks.v4.home; } {
+      inherit domain;
+      mtu = hiMTU;
+      ipv4 = {
+        address = net.cidr.host 104 prefixes.hi.v4;
+        mask = 22;
+        gateway = vips.hi.v4;
       };
+      ipv6 = {
+        iid = "::5:4";
+        address = net.cidr.host (65536*5+4) prefixes.hi.v6;
+      };
+    } // {
       core = {
         inherit domain;
         name = "huginn-ctr-core";

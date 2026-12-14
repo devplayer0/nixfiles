@@ -401,7 +401,8 @@ in
                   }
 
                   chain routing-tcp {
-                    ${matchDaddr [ aa.castle.pub aa.cellar.hi aa.palace.hi ] "tcp dport ssh accept"}
+                    # Every box with a public address
+                    ${matchDaddr (map (as: as.pub) (lib.my.pubAssignments { inherit allAssignments; block = pubV4; })) "tcp dport ssh accept"}
 
                     return
                   }

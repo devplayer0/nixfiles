@@ -12,20 +12,19 @@ in
     nixpkgs = "mine-stable";
     home-manager = "mine-stable";
 
-    assignments = {
-      hi = {
-        inherit domain;
-        mtu = hiMTU;
-        ipv4 = {
-          address = net.cidr.host 22 prefixes.hi.v4;
-          mask = 22;
-          gateway = vips.hi.v4;
-        };
-        ipv6 = {
-          iid = "::2:1";
-          address = net.cidr.host (65536*2+1) prefixes.hi.v6;
-        };
+    assignments = lib.my.withPub { name = "palace"; index = 2; block = lib.my.c.as211024.blocks.v4.home; } {
+      inherit domain;
+      mtu = hiMTU;
+      ipv4 = {
+        address = net.cidr.host 22 prefixes.hi.v4;
+        mask = 22;
+        gateway = vips.hi.v4;
       };
+      ipv6 = {
+        iid = "::2:1";
+        address = net.cidr.host (65536*2+1) prefixes.hi.v6;
+      };
+    } // {
       core = {
         inherit domain;
         name = "palace-core";

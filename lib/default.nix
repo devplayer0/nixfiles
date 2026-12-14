@@ -190,15 +190,39 @@ rec {
       UseDomains = true;
     };
   };
-  # Routes to the public addresses (`pub` assignments) within `block`, each via the same box's
-  # IPv4 address on the network `via`
+  # A box's assignment `a` on the network `on`, plus a public /32 (`pub`) at host `index` of
+  # `block`. The box's name moves to `pub`, which gets the A record and `a`'s IPv6 address (and its
+  # PTR); `a` is named for its network (`<on>.<name>`), for traffic that should stay on the LAN.
+  withPub = { name, on ? "hi", index, block }: a: {
+    ${on} = lib.recursiveUpdate a {
+      name = "${on}.${name}";
+      ipv6.genPTR = false;
+    };
+    pub = {
+      inherit name;
+      inherit (a) domain;
+      ipv4 = {
+        address = net.cidr.host index block;
+        mask = 32;
+        gateway = null;
+      };
+      ipv6.address = a.ipv6.address;
+    };
+  };
+  # Every box's assignments, for boxes with a public address (`pub` assignment) within `block`
+  pubAssignments = { allAssignments, block }:
+    filter
+      (as: as ? pub && net.cidr.contains as.pub.ipv4.address block)
+      (attrValues allAssignments);
+  # Routes to the public addresses within `block`, each via the same box's IPv4 address on the
+  # network `via`
   pubRoutes = { allAssignments, block, via }:
-    concatMap
-      (as: optional (as ? pub && as ? ${via} && net.cidr.contains as.pub.ipv4.address block) {
+    map
+      (as: {
         prefix = "${as.pub.ipv4.address}/${toString as.pub.ipv4.mask}";
         via = as.${via}.ipv4.address;
       })
-      (attrValues allAssignments);
+      (pubAssignments { inherit allAssignments block; });
   dockerNetAssignment =
     assignments: name: with assignments."${name}".internal; "ip=${ipv4.address},ip=${ipv6.address}";
 

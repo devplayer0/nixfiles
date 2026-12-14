@@ -10,22 +10,20 @@ in
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
 
-    assignments = {
-      hi = {
-        name = "hass-ctr";
-        altNames = [ "frigate" ];
-        inherit domain;
-        mtu = hiMTU;
-        ipv4 = {
-          address = net.cidr.host 103 prefixes.hi.v4;
-          mask = 22;
-          gateway = vips.hi.v4;
-        };
-        ipv6 = {
-          iid = "::5:3";
-          address = net.cidr.host (65536*5+3) prefixes.hi.v6;
-        };
+    assignments = lib.my.withPub { name = "hass-ctr"; index = 5; block = lib.my.c.as211024.blocks.v4.home; } {
+      altNames = [ "frigate" ];
+      inherit domain;
+      mtu = hiMTU;
+      ipv4 = {
+        address = net.cidr.host 103 prefixes.hi.v4;
+        mask = 22;
+        gateway = vips.hi.v4;
       };
+      ipv6 = {
+        iid = "::5:3";
+        address = net.cidr.host (65536*5+3) prefixes.hi.v6;
+      };
+    } // {
       lo = {
         name = "hass-ctr-lo";
         inherit domain;
@@ -228,7 +226,7 @@ in
                 country = "IE";
                 time_zone = "Europe/Dublin";
                 external_url = "https://hass.${pubDomain}";
-                internal_url = "http://hass-ctr.${domain}:${toString hassPort}";
+                internal_url = "http://hi.hass-ctr.${domain}:${toString hassPort}";
               };
               # HTTP settings (port, trusted proxies) are managed in the UI; Home Assistant ignores
               # an `http` block here once it has migrated it to `.storage/http`.

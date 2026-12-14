@@ -654,16 +654,18 @@ it keeps its private address and default gateway.
 
 - **Declaration:** a `pub` assignment on the box: an IPv4 /32 in its site's block, with no
   gateway. Its IPv6 address is the box's existing public one (e.g. from `hi`), so the box's own
-  name gets both.
-- **On the box:** the address sits on a `dummy` interface named `pub`. Connections the box makes
-  still leave from its private address (NATed). Replies to connections made to the public
-  address leave from it.
+  name gets both. `lib.my.withPub` builds it alongside the box's `hi` assignment.
+- **Boxes:** `castle`, `palace`, `palace`'s VMs `cellar` and `sfh`, and `sfh`'s containers
+  `hass`, `huginn` and `unifi` (see the [assignment tables](#home) for their addresses).
+- **On the box:** the shared `network` module puts the address on a `dummy` interface named
+  `pub`. Connections the box makes still leave from its private address (NATed). Replies to
+  connections made to the public address leave from it.
 - **Home routers:** `lib.my.pubRoutes` turns every `pub` assignment in the home /27 into a route
   via the box's `hi` address; the rest of the /27 is `unreachable`. The routers announce the /27
   over [iBGP](#ibgp-over-the-mesh), and `estuary` forwards it over the mesh. Traffic from the /27
   goes back the same way (`meshReplyRouting`), not out of the home WANs.
 - **Firewall:** inbound connections are filtered on the home routers like those to other home
-  addresses (`routing-tcp`, SSH only, by address). `estuary` lets new flows from the /27 out to
+  addresses (`routing-tcp`): SSH to every box with a public address, over IPv4 and IPv6. `estuary` lets new flows from the /27 out to
   its upstream and the IXPs, and clamps the MSS of SYNs leaving on `mesh`.
 - **DNS:** the box's name (e.g. `castle.h.nul.ie`) has the public A record. Its other
   assignments are named for their network (e.g. `hi.castle.h.nul.ie`), for traffic that should

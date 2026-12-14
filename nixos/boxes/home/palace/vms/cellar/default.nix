@@ -9,19 +9,17 @@ in
     system = "x86_64-linux";
     nixpkgs = "mine";
 
-    assignments = {
-      hi = {
-        inherit domain;
-        mtu = hiMTU;
-        ipv4 = {
-          address = net.cidr.host 80 prefixes.hi.v4;
-          mask = 22;
-          gateway = vips.hi.v4;
-        };
-        ipv6 = {
-          iid = "::4:1";
-          address = net.cidr.host (65536*4+1) prefixes.hi.v6;
-        };
+    assignments = lib.my.withPub { name = "cellar"; index = 3; block = lib.my.c.as211024.blocks.v4.home; } {
+      inherit domain;
+      mtu = hiMTU;
+      ipv4 = {
+        address = net.cidr.host 80 prefixes.hi.v4;
+        mask = 22;
+        gateway = vips.hi.v4;
+      };
+      ipv6 = {
+        iid = "::4:1";
+        address = net.cidr.host (65536*4+1) prefixes.hi.v6;
       };
     };
 

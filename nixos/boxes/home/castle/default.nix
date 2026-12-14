@@ -3,8 +3,6 @@ let
   inherit (lib.my) net;
   inherit (lib.my.c) networkd;
   inherit (lib.my.c.home) domain vlans prefixes vips vlanDns roceBootModules;
-
-  hiV6 = net.cidr.host (65536*3+1) prefixes.hi.v6;
 in
 {
   nixos.systems.castle = {
@@ -12,32 +10,16 @@ in
     nixpkgs = "mine";
     home-manager = "mine";
 
-    assignments = {
-      hi = {
-        name = "hi.castle";
-        inherit domain;
-        ipv4 = {
-          address = net.cidr.host 40 prefixes.hi.v4;
-          mask = 22;
-          gateway = vips.hi.v4;
-        };
-        ipv6 = {
-          iid = "::3:1";
-          address = hiV6;
-          # The PTR names the box itself (`pub`)
-          genPTR = false;
-        };
+    assignments = lib.my.withPub { name = "castle"; index = 1; block = lib.my.c.as211024.blocks.v4.home; } {
+      inherit domain;
+      ipv4 = {
+        address = net.cidr.host 40 prefixes.hi.v4;
+        mask = 22;
+        gateway = vips.hi.v4;
       };
-      # Public address, routed to `hi` by the home routers
-      pub = {
-        inherit domain;
-        ipv4 = {
-          address = net.cidr.host 1 lib.my.c.as211024.blocks.v4.home;
-          mask = 32;
-          gateway = null;
-        };
-        # `hi`'s IPv6 address is public already, so the box's name gets it too
-        ipv6.address = hiV6;
+      ipv6 = {
+        iid = "::3:1";
+        address = net.cidr.host (65536*3+1) prefixes.hi.v6;
       };
     };
 
@@ -185,12 +167,6 @@ in
             netdevs = mkMerge [
               (mkVLAN "lan-hi" vlans.hi)
               (mkVLAN "lan-lo" vlans.lo)
-              {
-                "25-pub".netdevConfig = {
-                  Name = "pub";
-                  Kind = "dummy";
-                };
-              }
             ];
             links = {
               "10-et2.5g" = {
@@ -242,11 +218,6 @@ in
                   UseDNS = false;
                   UseGateway = false;
                 };
-              };
-              "50-pub" = {
-                matchConfig.Name = "pub";
-                address = [ "${assignments.pub.ipv4.address}/32" ];
-                linkConfig.RequiredForOnline = "no";
               };
             };
           };

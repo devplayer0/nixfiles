@@ -9,21 +9,19 @@ in
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
 
-    assignments = {
-      hi = {
-        name = "unifi-ctr";
-        inherit domain;
-        mtu = hiMTU;
-        ipv4 = {
-          address = net.cidr.host 100 prefixes.hi.v4;
-          mask = 22;
-          gateway = vips.hi.v4;
-        };
-        ipv6 = {
-          iid = "::5:1";
-          address = net.cidr.host (65536*5+1) prefixes.hi.v6;
-        };
+    assignments = lib.my.withPub { name = "unifi-ctr"; index = 7; block = lib.my.c.as211024.blocks.v4.home; } {
+      inherit domain;
+      mtu = hiMTU;
+      ipv4 = {
+        address = net.cidr.host 100 prefixes.hi.v4;
+        mask = 22;
+        gateway = vips.hi.v4;
       };
+      ipv6 = {
+        iid = "::5:1";
+        address = net.cidr.host (65536*5+1) prefixes.hi.v6;
+      };
+    } // {
       core = {
         inherit domain;
         name = "unifi-ctr-core";
