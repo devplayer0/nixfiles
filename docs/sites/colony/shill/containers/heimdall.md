@@ -50,7 +50,9 @@ When adding or changing a box or service:
 2. **Dashboards:** prefer pinning a clean upstream dashboard in `dashboards.nix` (patched via
    `patch-dashboard.py`) if one works cleanly with NixOS labels; otherwise add or update a
    tailored dashboard in `custom-dashboards/` and update `overview.nix` if the service belongs
-   in the landing summary. Both dashboard providers use `disableDeletion = false`, so removed
+   in the landing summary. The overview answers whether anything is wrong and where, so add a
+   health stat, an exceptions-table entry or an error rate there rather than raw activity or
+   throughput graphs, which belong on the service's own dashboard. Both dashboard providers use `disableDeletion = false`, so removed
    dashboards are pruned automatically on deploy.
 
 ## Notable config files
