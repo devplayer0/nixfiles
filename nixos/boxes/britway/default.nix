@@ -121,19 +121,6 @@ in
                     networkConfig.IPv6AcceptRA = mkForce false;
                     routes = [
                       {
-                        Destination = lib.my.c.colony.prefixes.all.v4;
-                        Gateway = allAssignments.estuary.mesh.ipv4.address;
-                        # Fallback for the route from iBGP
-                        Metric = lib.my.c.as211024.meshStaticMetric;
-                      }
-                      {
-                        Destination = lib.my.c.home.prefixes.all.v4;
-                        Gateway = lib.my.c.home.vips.mesh.v4;
-                        # Fallback for the route from iBGP
-                        Metric = lib.my.c.as211024.meshStaticMetric;
-                      }
-
-                      {
                         # Just when routing traffic from Tailscale nodes, otherwise use WAN
                         Destination = lib.my.c.colony.prefixes.all.v6;
                         Gateway = allAssignments.estuary.mesh.ipv6.address;

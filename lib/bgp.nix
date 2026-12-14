@@ -57,8 +57,8 @@ rec {
       holdTime = 30;
     };
 
-  # Statics for internal next hops that the edge routers route for over the mesh
-  # TODO: Replace with iBGP (#35)
+  # Statics for the edge routers to announce externally: the internal /48, which holds the
+  # routers' own addresses on the mesh
   meshStatics = {
     ${aggregates.v6.internal}.interface = "mesh";
   };

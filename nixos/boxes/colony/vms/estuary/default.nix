@@ -381,14 +381,6 @@ in
                   {
                     matchConfig.Name = "mesh";
                     networkConfig.IPv6AcceptRA = mkForce false;
-                    routes = [
-                      {
-                        Destination = lib.my.c.home.prefixes.all.v4;
-                        Gateway = lib.my.c.home.vips.mesh.v4;
-                        # Fallback for the route from iBGP
-                        Metric = lib.my.c.as211024.meshStaticMetric;
-                      }
-                    ];
                   }
                 ];
                 "95-kelder" = {

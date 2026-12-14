@@ -58,8 +58,8 @@ See the consolidated [network assignments](../networking.md#box-assignments) tab
   on the `l2mesh` VXLAN interface (`my.vpns.l2`) — member of the shared mesh (see
   [The AS211024 L2 mesh](../networking.md#the-as211024-l2-mesh)).
 - Colony and home v4 traffic goes over the `mesh` interface, routed by
-  [iBGP](../networking.md#ibgp-over-the-mesh) with `estuary` and the home routers, with static
-  routes as a fallback. `britway` sends them Tailscale's prefixes. A separate `ts-extra`
+  [iBGP](../networking.md#ibgp-over-the-mesh) with `estuary` and the home routers.
+  `britway` sends them Tailscale's prefixes. A separate `ts-extra`
   routing table with a policy rule on `tailscale0` ingress sends Tailscale-sourced v6
   traffic for colony via `estuary`, while the box's own v6 uses WAN.
 - The firewall trusts the `mesh` prefixes (`lib.my.c.as211024.nftTrust`) and

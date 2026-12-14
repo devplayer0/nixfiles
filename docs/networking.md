@@ -549,9 +549,9 @@ as noted in [`routing-common/dns.nix`](../nixos/boxes/home/routing-common/dns.ni
 snippet in `lib.my.c.as211024` admits trusted colony, home, mesh and Tailscale prefixes at the edge
 firewalls.
 
-[iBGP](#ibgp-over-the-mesh) between all four routers now carries these routes. The networkd
-statics over the mesh stay as a fallback at a higher metric (`meshStaticMetric`) until they're
-removed.
+[iBGP](#ibgp-over-the-mesh) between all four routers carries these routes; there are no static
+routes between sites behind it. Cross-site traffic stops for the few seconds BIRD takes to
+re-establish its sessions after a restart.
 
 ### Changing the mesh
 
@@ -698,8 +698,8 @@ passes on our prefixes originated elsewhere, and withdraws them when it loses th
 ### iBGP over the mesh
 
 The routers listed in `lib.my.c.as211024.ibgp` run full-mesh iBGP with each other over the
-mesh, replacing the static routes between sites one router at a time (tracked in
-[#35](https://git.nul.ie/dev/nixfiles/issues/35)).
+mesh, which carries all the routes between sites (follow-ups are tracked in
+[#149](https://git.nul.ie/dev/nixfiles/issues/149)).
 
 - **Sessions:** one per family with each router in `my.bgp.ibgp.peers` (`ibgp4_<peer>`,
   `ibgp6_<peer>`), directly connected, with BGP allowed in from the peer's addresses on its
@@ -721,15 +721,14 @@ mesh, replacing the static routes between sites one router at a time (tracked in
     while it has the route from a home router.
 - **Accepted:** only routes within `ibgp.accept` (for our mesh, `own` and Tailscale's IPv4
   prefix), less any in `ibgp.ignore` (prefixes the router reaches some other way), tagged
-  `211024:1:4`. They're installed in the kernel at BIRD's metric, which wins over the networkd
-  statics, and are left out of the bgp.tools feed along with the prefixes announced only over
-  iBGP.
+  `211024:1:4`. They're installed in the kernel at BIRD's metric, and are left out of the
+  bgp.tools feed along with the prefixes announced only over iBGP.
 
 | Router | Announces |
 |---|---|
 | `estuary` | colony's private IPv4 (`10.100.0.0/16`) |
 | `britway` | Tailscale (IPv4 and IPv6) |
-| `river`, `stream` | home's private IPv4 (`192.168.64.0/18`) and IPv6 /48, via the mesh VIP |
+| `river`, `stream` | home's private IPv4 (`192.168.64.0/18`), public IPv4 /27 and IPv6 /48, via the mesh VIP |
 
 ### Inspecting BIRD
 

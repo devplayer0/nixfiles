@@ -300,22 +300,6 @@ in
                   {
                     matchConfig.Name = "mesh";
                     networkConfig.IPv6AcceptRA = mkForce false;
-                    # Fallbacks for the routes from iBGP
-                    routes = map (r: r // { Metric = lib.my.c.as211024.meshStaticMetric; }) [
-                      {
-                        Destination = lib.my.c.colony.prefixes.all.v4;
-                        Gateway = allAssignments.estuary.mesh.ipv4.address;
-                      }
-
-                      {
-                        Destination = lib.my.c.tailscale.prefix.v4;
-                        Gateway = allAssignments.britway.mesh.ipv4.address;
-                      }
-                      {
-                        Destination = lib.my.c.tailscale.prefix.v6;
-                        Gateway = allAssignments.britway.mesh.ipv6.address;
-                      }
-                    ];
                   }
                 ];
               }
