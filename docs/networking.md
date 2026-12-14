@@ -694,6 +694,57 @@ mesh, replacing the static routes between sites one router at a time (tracked in
 | `britway` | Tailscale (IPv4 and IPv6) |
 | `river`, `stream` | home's private IPv4 (`192.168.64.0/18`) and IPv6 /48, via the mesh VIP |
 
+### Inspecting BIRD
+
+Run `birdc` as root (`doas birdc ...`) on a router. Quote commands containing `(`, `[` or `*`
+for the shell, e.g. `doas birdc 'show route where bgp_large_community ~ [(211024, 1, 4)]'`.
+Add `count` to any `show route` to get totals instead of routes, and `all` to see each route's
+attributes, including its communities.
+
+- **Sessions:**
+
+  | Command | Shows |
+  |---|---|
+  | `show protocols` | Every session and its state; `Established` is up |
+  | `show protocols all <name>` | One session in detail: description, timers, route counts against `import limit` |
+  | `show bfd sessions` | BFD with each iBGP peer; `Down` for a peer without BFD |
+
+- **Routes:**
+
+  | Command | Shows |
+  |---|---|
+  | `show route for <address> all` | Every route to an address, the best marked `*`, with attributes |
+  | `show route for <address> primary` | Only the best route |
+  | `show route protocol <name>` | Routes accepted from a session |
+  | `show route filtered protocol <name>` | Routes a session's import filter rejected (kept by `import keep filtered`) |
+  | `show route export <name>` | What we announce on a session |
+  | `show route noexport <name>` | What the session's export filter holds back |
+
+- **By [community](#bgp-communities):**
+
+  | Command | Shows |
+  |---|---|
+  | `show route where bgp_large_community ~ [(211024, 1, 4)]` | Routes learned over iBGP |
+  | `show route where bgp_large_community ~ [(211024, 1, 2)] count` | How many routes came from IXP route servers (`1:1` upstreams, `1:3` peers) |
+  | `show route where bgp_large_community ~ [(211024, 2, *)]` | Our own prefixes, wherever they were originated |
+  | `show route where bgp_large_community ~ [(211024, 2, <site>)]` | Our prefixes originated at one site |
+  | `show route where bgp_large_community ~ [(211024, 3, 1)]` | Routes outside the neighbor's IRR prefix list, from sessions that tag rather than reject |
+
+- **RPKI:**
+
+  | Command | Shows |
+  |---|---|
+  | `show protocols rpki_<validator>` | Whether the RTR connection to a validator is up |
+  | `show route table rpki4 count` | How many ROAs are loaded (`rpki6` for IPv6) |
+  | `eval roa_check(rpki4, <prefix>, <asn>)` | A prefix and origin's validity: `0` unknown, `1` valid, `2` invalid |
+  | `show route where rpki_invalid()` | Routes that fail validation |
+
+- **Config and kernel:**
+  - `configure check` parses `/etc/bird/bird.conf` without loading it.
+  - `reload in <name>` re-runs a session's import filter: over its import table where it keeps
+    one (with RPKI), otherwise by asking the neighbor to send its routes again.
+  - The routes BIRD put in the kernel are `proto bird` in `ip route` (iBGP ones at metric 32).
+
 ### RIPE routing policy and peering records
 
 The routing policy in the RIPE `aut-num` object for AS211024 is generated from the BGP sessions:
