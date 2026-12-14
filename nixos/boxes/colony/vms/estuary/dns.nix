@@ -267,7 +267,7 @@ in
 
             ${lib.my.dns.ptrRecords {
               inherit allAssignments;
-              names = [ "mesh" ];
+              names = [ "mesh" "pub" ];
               ndots = 1;
               select = a: net.cidr.contains a.ipv4.address lib.my.c.as211024.aggregates.v4;
             }}

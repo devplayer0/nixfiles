@@ -5,7 +5,7 @@ let
     genAttrs mapAttrsToList filterAttrsRecursive nameValuePair types
     mkOption mkOverride mkForce mkIf mergeEqualOption optional
     showWarnings concatStringsSep flatten unique optionalAttrs
-    mkBefore toLower splitString last;
+    mkBefore toLower splitString last attrValues;
   inherit (lib.flake) defaultSystems;
 in
 rec {
@@ -190,6 +190,15 @@ rec {
       UseDomains = true;
     };
   };
+  # Routes to the public addresses (`pub` assignments) within `block`, each via the same box's
+  # IPv4 address on the network `via`
+  pubRoutes = { allAssignments, block, via }:
+    concatMap
+      (as: optional (as ? pub && as ? ${via} && net.cidr.contains as.pub.ipv4.address block) {
+        prefix = "${as.pub.ipv4.address}/${toString as.pub.ipv4.mask}";
+        via = as.${via}.ipv4.address;
+      })
+      (attrValues allAssignments);
   dockerNetAssignment =
     assignments: name: with assignments."${name}".internal; "ip=${ipv4.address},ip=${ipv6.address}";
 

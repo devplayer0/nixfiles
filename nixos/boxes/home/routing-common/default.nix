@@ -111,6 +111,8 @@ in
         inherit (lib.my) mkOpt' networkdAssignment;
         inherit (lib.my.c) networkd;
         homeV6 = lib.my.c.as211024.aggregates.v6.home;
+        pubV4 = lib.my.c.as211024.blocks.v4.home;
+        pubRoutes = lib.my.pubRoutes { inherit allAssignments; block = pubV4; via = "hi"; };
       in
       {
         imports = map (m: import m index) [
@@ -259,6 +261,12 @@ in
             in
             mkMerge [
               {
+                # Public addresses on boxes, via their `hi` addresses. The rest of the block is
+                # unreachable, rather than following the default back out to `estuary`.
+                "60-lan-hi".routes =
+                  map (r: { Destination = r.prefix; Gateway = r.via; }) pubRoutes
+                  ++ [ { Destination = pubV4; Type = "unreachable"; } ];
+
                 "50-lan-dave" = {
                   matchConfig.Name = "lan-dave";
                   networkConfig.Bridge = "lan";
@@ -285,7 +293,10 @@ in
 
                 "90-l2mesh-mesh" = mkMerge [
                   (networkdAssignment "mesh" assignments.mesh)
-                  (lib.my.c.as211024.meshReplyRouting allAssignments.estuary.mesh.ipv4.address)
+                  (lib.my.c.as211024.meshReplyRouting {
+                    gateway = allAssignments.estuary.mesh.ipv4.address;
+                    from = [ pubV4 ];
+                  })
                   {
                     matchConfig.Name = "mesh";
                     networkConfig.IPv6AcceptRA = mkForce false;
@@ -337,10 +348,13 @@ in
                 ${prefixes.all.v4} = { announce = false; ibgp = true; };
                 # The edge routers pass it on to their external sessions
                 ${homeV6}.ibgp = true;
+                # `estuary` announces the whole /24
+                ${pubV4} = { announce = false; ibgp = true; };
               };
               statics = {
                 ${prefixes.all.v4}.unreachable = true;
                 ${homeV6}.unreachable = true;
+                ${pubV4}.unreachable = true;
               };
               ibgp = lib.my.bgp.meshIbgp { inherit name allAssignments; exclude = routers; } // {
                 enable = true;
@@ -387,7 +401,7 @@ in
                   }
 
                   chain routing-tcp {
-                    ${matchDaddr [ aa.castle.hi aa.cellar.hi aa.palace.hi ] "tcp dport ssh accept"}
+                    ${matchDaddr [ aa.castle.pub aa.cellar.hi aa.palace.hi ] "tcp dport ssh accept"}
 
                     return
                   }

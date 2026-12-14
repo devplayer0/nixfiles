@@ -515,8 +515,16 @@ in
                       return
                     }
 
+                    chain forward-early {
+                      type filter hook forward priority -1; policy accept;
+
+                      # The mesh's MTU is below 1500, and PMTUD isn't reliable on the Internet
+                      oifname mesh tcp flags syn tcp option maxseg size set rt mtu
+                    }
                     chain forward {
                       ${lib.my.c.as211024.nftTrust}
+                      # Public addresses at other sites
+                      iifname mesh oifname { wan, $ixps } ip saddr ${lib.my.c.as211024.blocks.v4.home} accept
                       iifname { wan, mesh, $ixps } oifname base jump filter-routing
                       oifname $ixps jump ixp
                       iifname base oifname { base, wan, $ixps } accept

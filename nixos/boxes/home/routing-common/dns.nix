@@ -196,7 +196,7 @@ in
 
       bind.zones =
       let
-        names = [ "core" "hi" "lo" "untrusted" ];
+        names = [ "core" "hi" "lo" "untrusted" "pub" ];
         i = toString (index + 1);
       in
       {
@@ -289,8 +289,11 @@ in
 
             ${lib.my.dns.ptrRecords {
               inherit allAssignments names;
-              domain = config.networking.domain;
               ndots = 2;
+              # Public addresses (`pub`) are in `estuary`'s zone for our /24
+              select = a:
+                a.domain == config.networking.domain
+                && lib.my.net.cidr.contains a.ipv4.address "192.168.0.0/16";
             }}
           '';
         };

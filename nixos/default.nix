@@ -2,7 +2,7 @@
 let
   inherit (builtins) attrValues mapAttrs;
   inherit (lib)
-    substring flatten optional optionals mkIf mkDefault mkForce mkOption mkOptionType foldAttrs mapAttrsToList;
+    substring flatten unique optional optionals mkIf mkDefault mkForce mkOption mkOptionType foldAttrs mapAttrsToList;
   inherit (lib.my)
     homeStateVersion mkOpt' mkBoolOpt' mkDefault' commonOpts inlineModule' applyAssertions duplicates net;
 
@@ -248,13 +248,14 @@ in
   config = {
     assertions =
     let
+      # A box may list one of its addresses under several assignments (e.g. for DNS)
       assignedIPs =
         flatten
           (map
             (as:
-              map
+              unique (flatten (map
                 (a: [ a.ipv4.address ] ++ (optional (a.ipv6.address != null) a.ipv6.address) )
-                (attrValues as))
+                (attrValues as))))
             (attrValues allAssignments));
       dupIPs = duplicates assignedIPs;
     in

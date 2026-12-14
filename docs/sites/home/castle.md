@@ -58,6 +58,12 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
   reservation on its MAC) and `lan-lo`.
 - `lan-lo` is a secondary network attachment: DHCPv4 with `UseGateway`/`UseDNS` off and RAs
   accepted with gateway/DNS use off — present for reaching `lo` devices, never a default route.
+- `pub` is a `dummy` interface holding the box's
+  [public IPv4 address](../../networking.md#public-addresses-on-boxes), routed to its `hi`
+  address by the home routers. `castle.h.nul.ie` resolves to it (and the `hi` IPv6 address);
+  `hi.castle.h.nul.ie` is the `hi` interface, for LAN traffic that should stay off the router.
+  The box's own firewall is off, so the routers' filter is all that guards it from outside:
+  they only let SSH in.
 - `et2.5g` connects to `brian` port 2 for netboot and Wake-on-LAN; it carries no Linux network
   config and stays down while running. `et10g` is renamed and unused.
 

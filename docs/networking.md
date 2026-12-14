@@ -28,7 +28,8 @@ All assignments are aggregated into `nixos.allAssignments` — every system's `a
 merged with every system's `extraAssignments` — and passed to every module as the
 `allAssignments` argument, so any box can route to any other box's addresses without
 hardcoding. A flake-wide assertion fails evaluation if any IPv4 or IPv6 address appears in
-more than one assignment. Each box also receives its own assignments as the `assignments`
+more than one box's assignments (a box may repeat one of its own, e.g. under a `pub` assignment
+for DNS). Each box also receives its own assignments as the `assignments`
 module argument.
 
 Two pieces of machinery consume assignments:
@@ -638,7 +639,29 @@ by ColoClue. Bringing it into use is tracked in
 - **Origination:** `estuary` announces the /24 and carries it as an `unreachable` static,
   installed in the kernel, so addresses without a more specific route are dropped there.
 - **Reverse DNS:** `estuary` serves `157.11.145.in-addr.arpa` (Hurricane Electric as
-  secondary), with PTRs for every `mesh` assignment in the block.
+  secondary), with PTRs for every `mesh` and `pub` assignment in the block.
+
+### Public addresses on boxes
+
+A box gets a public IPv4 address as a routed /32 rather than an address on a shared network, so
+it keeps its private address and default gateway.
+
+- **Declaration:** a `pub` assignment on the box: an IPv4 /32 in its site's block, with no
+  gateway. Its IPv6 address is the box's existing public one (e.g. from `hi`), so the box's own
+  name gets both.
+- **On the box:** the address sits on a `dummy` interface named `pub`. Connections the box makes
+  still leave from its private address (NATed). Replies to connections made to the public
+  address leave from it.
+- **Home routers:** `lib.my.pubRoutes` turns every `pub` assignment in the home /27 into a route
+  via the box's `hi` address; the rest of the /27 is `unreachable`. The routers announce the /27
+  over [iBGP](#ibgp-over-the-mesh), and `estuary` forwards it over the mesh. Traffic from the /27
+  goes back the same way (`meshReplyRouting`), not out of the home WANs.
+- **Firewall:** inbound connections are filtered on the home routers like those to other home
+  addresses (`routing-tcp`, SSH only, by address). `estuary` lets new flows from the /27 out to
+  its upstream and the IXPs, and clamps the MSS of SYNs leaving on `mesh`.
+- **DNS:** the box's name (e.g. `castle.h.nul.ie`) has the public A record. Its other
+  assignments are named for their network (e.g. `hi.castle.h.nul.ie`), for traffic that should
+  stay on the LAN rather than go through the router.
 
 ### BGP communities
 

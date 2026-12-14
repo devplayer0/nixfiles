@@ -112,7 +112,7 @@ in
                 ];
                 "90-l2mesh-mesh" = mkMerge [
                   (networkdAssignment "mesh" assignments.mesh)
-                  (lib.my.c.as211024.meshReplyRouting allAssignments.estuary.mesh.ipv4.address)
+                  (lib.my.c.as211024.meshReplyRouting { gateway = allAssignments.estuary.mesh.ipv4.address; })
                   {
                     matchConfig.Name = "mesh";
                     # The routing policy rule below holds this link in "configuring" until

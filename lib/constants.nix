@@ -1,6 +1,6 @@
 { lib }:
 let
-  inherit (lib) attrValues concatStringsSep range;
+  inherit (lib) attrValues concatMap concatStringsSep range;
 in
 rec {
   # See https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/misc/ids.nix
@@ -544,11 +544,12 @@ rec {
       name = "mesh";
       id = asn;
     };
-    # networkd fragment for the mesh interface of routers other than `estuary`: traffic from the
-    # infrastructure block goes back over the mesh via `estuary` (`gateway`), which announces it,
-    # rather than out of the box's own upstream. Routes in `main` other than the default still win.
-    # Runs after Tailscale's rules and before `main`.
-    meshReplyRouting = gateway: {
+    # networkd fragment for the mesh interface of routers other than `estuary`: traffic from our
+    # blocks (`from`: the infrastructure block and any the box routes) goes back over the mesh via
+    # `estuary` (`gateway`), which announces them, rather than out of the box's own upstream.
+    # Routes in `main` other than the default still win. Runs after Tailscale's rules and before
+    # `main`.
+    meshReplyRouting = { gateway, from ? [ ] }: {
       routes = [
         {
           Destination = "0.0.0.0/0";
@@ -556,19 +557,19 @@ rec {
           Table = meshTable.name;
         }
       ];
-      routingPolicyRules = [
+      routingPolicyRules = concatMap (block: [
         {
-          From = blocks.v4.infra;
+          From = block;
           Table = "main";
           SuppressPrefixLength = 0;
           Priority = 32000;
         }
         {
-          From = blocks.v4.infra;
+          From = block;
           Table = meshTable.name;
           Priority = 32001;
         }
-      ];
+      ]) ([ blocks.v4.infra ] ++ from);
     };
     # Spoofing filter for a box's external interfaces (an nftables set or name): `nftTrust`
     # accepts mesh traffic by source, so our own sources from outside must not be forwarded onto
