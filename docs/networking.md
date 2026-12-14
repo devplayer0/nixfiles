@@ -567,9 +567,9 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
     its import policy and local preference. BIRD descriptions are generated from the session's
     `label`, its `ixp` and, for single-family sessions, the family. A neighbor reached over both
     families goes in `neighbors` with its `addresses`, which become one session per address.
-  - **Prefixes:** our own are never accepted from outside. Those marked to announce go out to
-    external sessions exactly as listed, either to all of them or only to named networks
-    (`announceTo`, matching sessions' `network`).
+  - **Prefixes:** our own, and anything within them, are never accepted from outside. Those
+    marked to announce go out to external sessions exactly as listed, either to all of them or
+    only to named networks (`announceTo`, matching sessions' `network`).
   - **Statics:** routes via an interface or gateway, or `unreachable` for an aggregate whose
     unused addresses should be dropped rather than follow the default route.
   - **Import filters:** external sessions also reject bogon prefixes (private, reserved and

@@ -133,8 +133,9 @@ in
     '';
 
     prefixes = mkOpt' (attrsOf (submodule prefixOpts)) { } ''
-      Our own prefixes, by CIDR. They're never accepted from outside; ones with `announce` go out
-      to external sessions, exactly as listed, when there's a route for them.
+      Our own prefixes, by CIDR. They (and anything within them) are never accepted from outside;
+      ones with `announce` go out to external sessions, exactly as listed, when there's a route
+      for them.
     '';
     statics = mkOpt' (attrsOf (submodule staticOpts)) { } "Static routes, by CIDR.";
     directInterfaces = mkOpt' (listOf str) [ ] "Interfaces to import connected routes from.";

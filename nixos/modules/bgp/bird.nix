@@ -2,7 +2,7 @@
 { lib, cfg, sessions, irrLists, util }:
 let
   inherit (lib)
-    concatMap concatMapStringsSep concatStringsSep filter filterAttrs genAttrs head length
+    attrNames concatMap concatMapStringsSep concatStringsSep filter filterAttrs genAttrs head length
     mapAttrsToList optional optionalString splitString;
   inherit (util)
     families familyOf short familyLabels prefixesOf roles block block' optionalLines prefixSet
@@ -71,16 +71,16 @@ let
     ++ [ "return false;" ]
   );
 
-  # Routes no external session should send us (our own prefixes, bogons, RPKI invalid), and ones
-  # that don't belong in the global table: prefixes too long or too short, and paths that are
-  # empty, absurdly long or contain bogon ASNs
+  # Routes no external session should send us (within our own prefixes, bogons, RPKI invalid),
+  # and ones that don't belong in the global table: prefixes too long or too short, and paths that
+  # are empty, absurdly long or contain bogon ASNs
   bogonConfig = [
     "define BOGON_ASNS = [ ${concatStringsSep ", " bogonAsns} ];"
     "define BOGON_PREFIXES_4 = ${prefixSet bogonPrefixes.ipv4};"
     "define BOGON_PREFIXES_6 = ${prefixSet bogonPrefixes.ipv6};"
     ""
   ] ++ block "function bgp_unwanted() -> bool" (
-    ifThen (anyOf (map (family: netIn prefixes.${family}.own) families)) "return true"
+    ifThen (netWithin (attrNames cfg.prefixes)) "return true"
     ++ block "case net.type" [
       "NET_IP4: if net ~ BOGON_PREFIXES_4 then return true;"
       "NET_IP6: if !(net ~ [ 2000::/3+ ]) || net ~ BOGON_PREFIXES_6 then return true;"
