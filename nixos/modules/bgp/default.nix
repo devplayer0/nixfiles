@@ -133,10 +133,10 @@ in
         ''}"
       ];
 
-      # The first fetch runs at boot; the timer only randomises the periodic ones
+      # Only the timer starts fetches: a oneshot wanted by `multi-user.target` would run on every
+      # switch, and its reload could land in the middle of the switch's own BIRD reconfigure
       services.bird-irr = {
         description = "Fetch IRR prefix lists for BIRD";
-        wantedBy = [ "multi-user.target" ];
         wants = [ "network-online.target" ];
         after = [ "network-online.target" "bird.service" ];
         serviceConfig = {
@@ -148,6 +148,7 @@ in
       timers.bird-irr = {
         wantedBy = [ "timers.target" ];
         timerConfig = {
+          OnBootSec = "1min";
           OnUnitActiveSec = "6h";
           RandomizedDelaySec = "30min";
         };
