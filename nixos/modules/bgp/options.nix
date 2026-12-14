@@ -171,6 +171,18 @@ in
         Prefixes (and anything within them) to reject from iBGP, for ones this router reaches
         some other way.
       '';
+      holdTime = nullOrOpt' ints.positive ''
+        Seconds without a message before a session is declared down (keepalives go at a third of
+        it), rather than BIRD's default of 240.
+      '';
+      bfd = {
+        enable = mkBoolOpt' false ''
+          Whether to use BFD (single hop) to tell much sooner when a peer is unreachable. Peers
+          without it keep their sessions, just without BFD.
+        '';
+        interval = mkOpt' ints.positive 300 "Milliseconds between BFD packets, each way.";
+        multiplier = mkOpt' ints.positive 5 "Packets missed in a row before a peer is down.";
+      };
     };
     directInterfaces = mkOpt' (listOf str) [ ] "Interfaces to import connected routes from.";
 

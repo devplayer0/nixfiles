@@ -296,7 +296,9 @@ let
       options = [
         ''interface "${peer.interface}";''
         "direct;"
-      ];
+      ]
+      ++ optionalLines cfg.ibgp.bfd.enable [ "bfd on;" ]
+      ++ optionalLines (cfg.ibgp.holdTime != null) [ "hold time ${toString cfg.ibgp.holdTime};" ];
       families = [ family ];
       channel = _: [
         "gateway direct;"
@@ -306,6 +308,14 @@ let
         "preference ${toString roles.ibgp.preference};"
       ];
     };
+
+  # Single-hop BFD on the interfaces with iBGP peers
+  ibgpBfd = block "protocol bfd ibgp_bfd" (concatMap
+    (interface: block' ''interface "${interface}"'' [
+      "interval ${toString cfg.ibgp.bfd.interval} ms;"
+      "multiplier ${toString cfg.ibgp.bfd.multiplier};"
+    ])
+    (lib.unique (map (s: s.peer.interface) ibgpSessions)));
 
   sections = [
     header
@@ -318,6 +328,7 @@ let
   ++ [ deviceProtocols ]
   ++ map staticProtocol families
   ++ map kernelProtocol families
+  ++ optional (ibgpEnabled && cfg.ibgp.bfd.enable) ibgpBfd
   ++ mapAttrsToList sessionProtocol sessions
   ++ map ibgpProtocol ibgpSessions;
 in

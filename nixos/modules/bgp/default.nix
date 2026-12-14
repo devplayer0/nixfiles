@@ -7,7 +7,7 @@
 let
   inherit (lib)
     attrNames concatLists concatStringsSep filter filterAttrs mapAttrsToList mkDefault mkIf mkMerge
-    optionals;
+    optional optionals;
 
   cfg = config.my.bgp;
   util = import ./util.nix { inherit lib; };
@@ -114,10 +114,12 @@ in
     my.firewall.extraRules = mkIf (ibgpSessions != [ ]) ''
       table inet filter {
         chain input {
-          ${concatStringsSep "\n" (mapAttrsToList
-            (_: peer: lib.my.nft.matchSaddr { v4 = peer.neighbor.ipv4; v6 = peer.neighbor.ipv6; }
-              "iifname ${peer.interface} tcp dport bgp accept")
-            cfg.ibgp.peers)}
+          ${concatStringsSep "\n" (concatLists (mapAttrsToList
+            (_: peer: map
+              (rule: lib.my.nft.matchSaddr { v4 = peer.neighbor.ipv4; v6 = peer.neighbor.ipv6; }
+                "iifname ${peer.interface} ${rule} accept")
+              ([ "tcp dport bgp" ] ++ optional cfg.ibgp.bfd.enable "udp dport 3784"))
+            cfg.ibgp.peers))}
         }
       }
     '';

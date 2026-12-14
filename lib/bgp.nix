@@ -45,6 +45,16 @@ rec {
         ipv4 = c.as211024.own.v4 ++ [ c.tailscale.prefix.v4 ];
         ipv6 = c.as211024.own.v6;
       };
+
+      # Down in about 3 seconds: the mesh crosses the Internet, so a little jitter shouldn't flap
+      # our announcements
+      bfd = {
+        enable = true;
+        interval = 500;
+        multiplier = 6;
+      };
+      # In case BFD isn't running at the other end
+      holdTime = 30;
     };
 
   # Statics for internal next hops that the edge routers route for over the mesh

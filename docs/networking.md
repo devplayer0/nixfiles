@@ -667,6 +667,10 @@ mesh, replacing the static routes between sites one router at a time (tracked in
 - **Sessions:** one per family with each router in `my.bgp.ibgp.peers` (`ibgp4_<peer>`,
   `ibgp6_<peer>`), directly connected, with BGP allowed in from the peer's addresses on its
   interface.
+- **Failure detection:** BFD (`ibgp.bfd`) drops a session within a few seconds of a peer going
+  quiet, and a shorter hold time (`ibgp.holdTime`) covers a peer without BFD. Otherwise only
+  BGP's hold timer would notice, after several minutes, since the `mesh` interface stays up
+  when the far end goes away.
 - **Our mesh:** the module knows nothing about it. `lib.my.bgp.meshIbgp` gives a router its
   peers (the other routers in `lib.my.c.as211024.ibgp`, at their `mesh` addresses), its own
   address and the space it accepts. A point-to-point mesh would only change this helper.
