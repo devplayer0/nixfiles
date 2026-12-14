@@ -304,7 +304,7 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `192.168.68.1` | `river-hi.h.nul.ie.` |
 | `192.168.68.2` | `stream-hi.h.nul.ie.` |
 | `192.168.68.22` | `palace.h.nul.ie.` |
-| `192.168.68.40` | `castle.h.nul.ie.` |
+| `192.168.68.40` | `hi.castle.h.nul.ie.` |
 | `192.168.68.41` | `portcullis.h.nul.ie.` |
 | `192.168.68.80` | `cellar.h.nul.ie.` |
 | `192.168.68.81` | `sfh.h.nul.ie.` |
