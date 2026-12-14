@@ -573,11 +573,14 @@ rec {
     # the mesh. Our own traffic does come back in from outside on its way elsewhere (home IPv6
     # leaves through `britway`), so only traffic towards the mesh is matched. Runs before the
     # `forward` chain's accepts for established connections and ICMP.
-    # TODO: Drop as well as count once the counters show nothing legitimate matches
+    # Matches are counted and logged (rate-limited, prefixed `anti-spoof: `).
+    # TODO: Drop as well once the counters show nothing legitimate matches
     nftAntiSpoof = ifaces: ''
       chain anti-spoof {
         type filter hook forward priority filter - 1; policy accept;
-        ${lib.my.nft.matchInet own (fam: addr: "iifname ${ifaces} oifname mesh ${fam} saddr ${addr} counter")}
+        ${lib.my.nft.matchInet own (fam: addr:
+          "iifname ${ifaces} oifname mesh ${fam} saddr ${addr} counter "
+          + ''limit rate 10/minute log prefix "anti-spoof: "'')}
       }
     '';
   };

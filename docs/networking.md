@@ -577,8 +577,9 @@ leaves through `britway`, so home clients reach colony services over the Interne
 transit. Only traffic towards the mesh is matched.
 
 Tailscale's IPv4 prefix is left out, as other networks' routers also use that shared space. For
-now the chain only counts matches (`nft list chain inet filter anti-spoof`); it will drop them once
-the counters show nothing legitimate arrives that way.
+now the chain only counts matches (`nft list chain inet filter anti-spoof`) and logs them, at most
+ten a minute, to the kernel log (`journalctl -k --grep anti-spoof`). It will drop them once the
+counters show nothing legitimate arrives that way.
 
 ## BGP
 
