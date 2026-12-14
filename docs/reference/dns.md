@@ -209,7 +209,7 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `@` | `NS` | `ns2.h.nul.ie.` |
 | `boot` | `CNAME` | `river-hi.h.nul.ie.` |
 | `brian` | `A` | `192.168.64.13` |
-| `castle` | `A` | `192.168.68.40` |
+| `castle` | `A` | `145.11.157.65` |
 | `castle` | `AAAA` | `2a0e:97c0:4d0:1::3:1` |
 | `cellar` | `A` | `192.168.68.80` |
 | `cellar` | `AAAA` | `2a0e:97c0:4d0:1::4:1` |
@@ -225,6 +225,8 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `hass-ctr` | `AAAA` | `2a0e:97c0:4d0:1::5:3` |
 | `hass-ctr-lo` | `A` | `192.168.72.103` |
 | `hass-ctr-lo` | `AAAA` | `2a0e:97c0:4d0:2::5:3` |
+| `hi.castle` | `A` | `192.168.68.40` |
+| `hi.castle` | `AAAA` | `2a0e:97c0:4d0:1::3:1` |
 | `huginn-ctr` | `A` | `192.168.68.104` |
 | `huginn-ctr` | `AAAA` | `2a0e:97c0:4d0:1::5:4` |
 | `huginn-ctr-core` | `A` | `192.168.64.22` |
@@ -303,14 +305,14 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `192.168.64.22` | `huginn-ctr-core.h.nul.ie.` |
 | `192.168.68.1` | `river-hi.h.nul.ie.` |
 | `192.168.68.2` | `stream-hi.h.nul.ie.` |
-| `192.168.68.22` | `palace.h.nul.ie.` |
+| `192.168.68.22` | `hi.palace.h.nul.ie.` |
 | `192.168.68.40` | `hi.castle.h.nul.ie.` |
 | `192.168.68.41` | `portcullis.h.nul.ie.` |
-| `192.168.68.80` | `cellar.h.nul.ie.` |
-| `192.168.68.81` | `sfh.h.nul.ie.` |
-| `192.168.68.100` | `unifi-ctr.h.nul.ie.` |
-| `192.168.68.103` | `hass-ctr.h.nul.ie.` |
-| `192.168.68.104` | `huginn-ctr.h.nul.ie.` |
+| `192.168.68.80` | `hi.cellar.h.nul.ie.` |
+| `192.168.68.81` | `hi.sfh.h.nul.ie.` |
+| `192.168.68.100` | `hi.unifi-ctr.h.nul.ie.` |
+| `192.168.68.103` | `hi.hass-ctr.h.nul.ie.` |
+| `192.168.68.104` | `hi.huginn-ctr.h.nul.ie.` |
 | `192.168.71.254` | `router-hi.h.nul.ie.` |
 | `192.168.72.1` | `river-lo.h.nul.ie.` |
 | `192.168.72.2` | `stream-lo.h.nul.ie.` |

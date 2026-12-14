@@ -179,6 +179,12 @@ edit prose there, never the other generated cells.
 | [`river`](sites/home/river.md) | `145.11.157.242/28` | `2a0e:97c0:4df:0:1::1/64 gw 2a0e:97c0:4df:0:2::1` | dub1.as211024.net |  |
 | [`stream`](sites/home/stream.md) | `145.11.157.243/28` | `2a0e:97c0:4df:0:1::2/64 gw 2a0e:97c0:4df:0:2::1` | dub1.as211024.net |  |
 
+#### `pub`
+
+| Box | IPv4 | IPv6 | Domain | Notes |
+|---|---|---|---|---|
+| [`castle`](sites/home/castle.md) | `145.11.157.65/32` | `2a0e:97c0:4d0:1::3:1/64` | h.nul.ie |  |
+
 #### `rdma`
 
 | Box | IPv4 | IPv6 | Domain | Notes |
