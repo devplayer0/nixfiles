@@ -171,6 +171,14 @@ in
       session defaults.
     '';
     sessions = mkOpt' (attrsOf (submodule sessionOpts)) { } "BGP sessions, by BIRD protocol name.";
+    neighbors = mkOpt' (attrsOf (submodule {
+      freeformType = attrsOf anything;
+      options.addresses = mkOpt' (listOf str) [ ] "The neighbor's addresses, a session each.";
+    })) { } ''
+      Neighbors to run a session with at each of their `addresses`, by name. Each becomes a session
+      in `sessions` named `<kind><4|6>_<name>`, where the kind is `upstream`, `ixp` (for route
+      servers) or `peer`. The other attributes are the sessions' options.
+    '';
     extraConfig = mkOpt' lines "" "Extra BIRD config.";
   };
 }

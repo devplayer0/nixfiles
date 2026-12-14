@@ -35,6 +35,14 @@ in
   imports = [ ./options.nix ];
 
   config = mkIf cfg.enable {
+    my.bgp.sessions = mkMerge (mapAttrsToList
+      (name: n: lib.listToAttrs (map
+        (address: lib.nameValuePair
+          "${util.sessionKinds.${n.role or "peer"}}${util.short (util.familyOf address)}_${name}"
+          (removeAttrs n [ "addresses" ] // { neighbor = address; }))
+        n.addresses))
+      cfg.neighbors);
+
     assertions = [
       {
         assertion = (cfg.routerId == null) != (cfg.routerIdFrom == null);

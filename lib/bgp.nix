@@ -6,8 +6,10 @@ rec {
   # Peer and route server networks from PeeringDB, by ASN (refreshed by `update-bgp-peers`)
   peeringdb = (builtins.fromTOML (builtins.readFile ./peeringdb.toml)).networks;
 
-  # A BGP session for `my.bgp.sessions`
-  session = role: asn: label: neighbor: { inherit role asn label neighbor; };
+  # A session for `my.bgp.sessions` with a `neighbor` address, or for `my.bgp.neighbors` with a list
+  # of `addresses`
+  session = role: asn: label: at: { inherit role asn label; }
+    // (if builtins.isList at then { addresses = at; } else { neighbor = at; });
   upstream = session "upstream";
   peer = session "peer";
   routeServer = session "routeServer";

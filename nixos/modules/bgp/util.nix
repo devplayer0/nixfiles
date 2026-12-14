@@ -42,6 +42,9 @@ rec {
     collector = { };
   };
 
+  # How session names from `neighbors` start, by role
+  sessionKinds = { upstream = "upstream"; routeServer = "ixp"; peer = "peer"; };
+
   # Config is built as lists of lines so nested blocks indent cleanly
   indent = map (l: if l == "" then "" else "  ${l}");
   block = header: body: [ "${header} {" ] ++ indent body ++ [ "}" ];
