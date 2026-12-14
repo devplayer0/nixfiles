@@ -43,7 +43,7 @@ let
   # Global definitions
 
   header = [
-    ''router id from "${cfg.routerIdFrom}";''
+    (if cfg.routerId != null then "router id ${cfg.routerId};" else ''router id from "${cfg.routerIdFrom}";'')
     "timeformat protocol iso long;"
   ];
 

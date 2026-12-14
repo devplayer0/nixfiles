@@ -120,7 +120,8 @@ in
     enable = mkBoolOpt' false "Whether to run BIRD as a BGP router.";
     package = mkOpt' package pkgs.bird3 "BIRD package to run.";
     asn = mkOpt' ints.unsigned lib.my.c.as211024.asn "Our AS number.";
-    routerIdFrom = mkOpt' str null "Interface whose address is used as the router ID.";
+    routerId = nullOrOpt' str "Router ID, an IPv4 address. Set this or `routerIdFrom`.";
+    routerIdFrom = nullOrOpt' str "Interface whose address is used as the router ID.";
     site = nullOrOpt' ints.unsigned ''
       Site number (from `lib.my.c.as211024.bgpSites`) for the `(asn, 2, site)` community marking
       prefixes originated here. When set, only prefixes carrying an origin community are announced

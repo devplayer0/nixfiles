@@ -35,7 +35,13 @@ in
   imports = [ ./options.nix ];
 
   config = mkIf cfg.enable {
-    assertions = mapAttrsToList
+    assertions = [
+      {
+        assertion = (cfg.routerId == null) != (cfg.routerIdFrom == null);
+        message = "my.bgp needs exactly one of `routerId` and `routerIdFrom`";
+      }
+    ]
+    ++ mapAttrsToList
       (prefix: s: {
         assertion = lib.count (x: x) [ (s.interface != null) (s.gateway != null) s.unreachable ] == 1;
         message = "my.bgp.statics.\"${prefix}\" needs exactly one of `interface`, `gateway` and `unreachable`";
