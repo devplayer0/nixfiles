@@ -334,15 +334,6 @@ in
           }
         ];
       })
-      (mkIf (((options.services.minio or { }) ? enable) && config.services.minio.enable) {
-        my.tmproot.persistence.config.directories = [
-          {
-            directory = config.services.minio.configDir;
-            user = "minio";
-            group = "minio";
-          }
-        ];
-      })
       (mkIf config.services.heisenbridge.enable {
         my.tmproot.persistence.config.directories = [
           {
