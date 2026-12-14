@@ -28,8 +28,6 @@ in
         package = pkgs.bird2;
         routerIdFrom = "veth0";
         site = lib.my.c.as211024.bgpSites.britway;
-        # So we can see routes we announce from other routers
-        allowLocalAs = true;
 
         prefixes = {
           "${assignments.vultr.ipv4.address}/32".announce = false;
