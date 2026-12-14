@@ -4,7 +4,6 @@ let
   inherit (lib.my.c.as211024.aggregates) v4 v6;
   inherit (lib.my.bgp) upstream routeServer peer;
 
-  coloclue4 = [ "upstream4_coloclue_dc6_1" "upstream4_coloclue_dc6_2" ];
   # ColoClue's routes to its members (long prefixes, members' private ASNs), within its registered
   # space (`bgpq4 AS8283`)
   coloclue = {
@@ -53,9 +52,9 @@ in
       prefixes = {
         "${assignments.internal.ipv4.address}/32".announce = false;
         # Colony VIPs, announced only to ColoClue
-        ${vip1}.announceTo = coloclue4;
-        ${vip2}.announceTo = coloclue4;
-        ${vip3}.announceTo = coloclue4;
+        ${vip1}.announceTo = [ "ColoClue" ];
+        ${vip2}.announceTo = [ "ColoClue" ];
+        ${vip3}.announceTo = [ "ColoClue" ];
 
         ${v4} = { };
 

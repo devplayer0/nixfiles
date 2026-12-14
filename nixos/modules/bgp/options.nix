@@ -10,8 +10,10 @@ let
   prefixOpts = with lib.types; {
     options = {
       announce = mkBoolOpt' true "Whether to announce this prefix to external sessions.";
-      announceTo = nullOrOpt' (listOf str)
-        "Sessions to announce this prefix to, rather than every external session.";
+      announceTo = nullOrOpt' (listOf str) ''
+        Networks to announce this prefix to (matching sessions' `network`), rather than every
+        external session.
+      '';
     };
   };
 

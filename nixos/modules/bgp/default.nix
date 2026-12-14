@@ -5,7 +5,7 @@
 # - `rpsl.nix`: our routing policy for the RIPE Database
 { lib, pkgs, config, ... }:
 let
-  inherit (lib) concatStringsSep filterAttrs mapAttrsToList mkDefault mkIf mkMerge;
+  inherit (lib) concatLists concatStringsSep filterAttrs mapAttrsToList mkDefault mkIf mkMerge optionals;
 
   cfg = config.my.bgp;
   util = import ./util.nix { inherit lib; };
@@ -41,6 +41,14 @@ in
         message = "my.bgp.statics.\"${prefix}\" needs exactly one of `interface`, `gateway` and `unreachable`";
       })
       cfg.statics
+    ++ concatLists (mapAttrsToList
+      (prefix: p: map
+        (network: {
+          assertion = lib.any (s: s.network == network) (lib.attrValues sessions);
+          message = "my.bgp.prefixes.\"${prefix}\".announceTo has ${network}, which no session's `network` matches";
+        })
+        (optionals (p.announceTo != null) p.announceTo))
+      cfg.prefixes)
     ++ mapAttrsToList
       (name: s: {
         assertion = s.asSet != null;

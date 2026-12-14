@@ -27,8 +27,8 @@ let
     statics = filterAttrs (p: _: familyOf p == family) cfg.statics;
     installed = prefixesOf family (filterAttrs (_: s: s.install) cfg.statics);
   });
-  announcedTo = name: family: prefixesOf family (filterAttrs
-    (_: p: p.announce && (p.announceTo == null || builtins.elem name p.announceTo))
+  announcedTo = s: family: prefixesOf family (filterAttrs
+    (_: p: p.announce && (p.announceTo == null || builtins.elem s.network p.announceTo))
     cfg.prefixes);
 
   rpkiEnabled = cfg.rpki.validators != { };
@@ -187,7 +187,7 @@ let
       limitAction = if s.limitAction != null then s.limitAction else role.limitAction;
       # With an origin site set, external export also needs our origin community
       exportCond = allOf [
-        (netIn (announcedTo name family))
+        (netIn (announcedTo s family))
         (if cfg.site != null then hasCommunity (communities.originatedAt "*") else true')
       ];
     in
