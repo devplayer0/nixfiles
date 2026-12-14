@@ -15,7 +15,7 @@
 | `my.anubis.extraSettings` | attribute set of (null or string or signed integer or boolean) | `{ }` | Extra `services.anubis.instances.<name>.settings` applied to every managed instance. |
 | `my.anubis.webmasterEmail` | null or string | `"dev@nul.ie"` | Contact email shown on Anubis error and rejection pages. |
 
-## `bgp` — [`nixos/modules/bgp`](../../nixos/modules/bgp)
+## `options` — [`nixos/modules/bgp/options.nix`](../../nixos/modules/bgp/options.nix)
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -24,16 +24,38 @@
 | `my.bgp.directInterfaces` | list of string | `[ ]` | Interfaces to import connected routes from. |
 | `my.bgp.enable` | boolean | `false` | Whether to run BIRD as a BGP router. |
 | `my.bgp.extraConfig` | strings concatenated with "\n" | `""` | Extra BIRD config. |
-| `my.bgp.kernel.ipv4.installBgp` | boolean | `false` | Whether to install BGP-learned routes into the kernel's routing table. |
-| `my.bgp.kernel.ipv4.sourceAddress` | null or string | `null` | Source address (`krt_prefsrc`) for BGP-learned routes. |
-| `my.bgp.kernel.ipv6.installBgp` | boolean | `false` | Whether to install BGP-learned routes into the kernel's routing table. |
-| `my.bgp.kernel.ipv6.sourceAddress` | null or string | `null` | Source address (`krt_prefsrc`) for BGP-learned routes. |
+| `my.bgp.ibgp.accept.ipv4` | list of string | `[ ]` | Prefixes ipv4 routes from iBGP must fall within; anything else is rejected. |
+| `my.bgp.ibgp.accept.ipv6` | list of string | `[ ]` | Prefixes ipv6 routes from iBGP must fall within; anything else is rejected. |
+| `my.bgp.ibgp.bfd.enable` | boolean | `false` | Whether to use BFD (single hop) to tell much sooner when a peer is unreachable. Peers without it keep their sessions, just without BFD. |
+| `my.bgp.ibgp.bfd.interval` | positive integer, meaning >0 | `300` | Milliseconds between BFD packets, each way. |
+| `my.bgp.ibgp.bfd.multiplier` | positive integer, meaning >0 | `5` | Packets missed in a row before a peer is down. |
+| `my.bgp.ibgp.enable` | boolean | `false` | Whether to run iBGP with our other routers. |
+| `my.bgp.ibgp.holdTime` | null or (positive integer, meaning >0) | `null` | Seconds without a message before a session is declared down (keepalives go at a third of it), rather than BIRD's default of 240. |
+| `my.bgp.ibgp.ignore` | list of string | `[ ]` | Prefixes (and anything within them) to reject from iBGP, for ones this router reaches some other way. |
+| `my.bgp.ibgp.localAddress.ipv4` | null or string | `null` | Our ipv4 address for iBGP sessions. |
+| `my.bgp.ibgp.localAddress.ipv6` | null or string | `null` | Our ipv6 address for iBGP sessions. |
+| `my.bgp.ibgp.nextHop.ipv4` | null or string | `null` | Next hop to announce over iBGP for ipv4 routes, rather than our own address. |
+| `my.bgp.ibgp.nextHop.ipv6` | null or string | `null` | Next hop to announce over iBGP for ipv6 routes, rather than our own address. |
+| `my.bgp.ibgp.peers` | attribute set of (submodule) | `{ }` | Routers to run iBGP with, by name: one session per family each. `lib.my.bgp.meshIbgp` gives the settings for our L2 mesh. |
+| `my.bgp.ibgp.peers.<name>.interface` | string | `null` | Interface the peer is directly connected on. |
+| `my.bgp.ibgp.peers.<name>.neighbor.ipv4` | null or string | `null` | Peer's ipv4 address, for a session carrying ipv4 routes. |
+| `my.bgp.ibgp.peers.<name>.neighbor.ipv6` | null or string | `null` | Peer's ipv6 address, for a session carrying ipv6 routes. |
+| `my.bgp.kernel.ipv4.install.external` | boolean | `false` | Whether to install ipv4 routes learned from external sessions into the kernel's routing table. Static routes are installed by their own `install`. |
+| `my.bgp.kernel.ipv4.install.ibgp` | boolean | `true` | Whether to install ipv4 routes learned over iBGP into the kernel's routing table. |
+| `my.bgp.kernel.ipv4.sourceAddress` | null or string | `null` | Source address (`krt_prefsrc`) for routes from external sessions. |
+| `my.bgp.kernel.ipv6.install.external` | boolean | `false` | Whether to install ipv6 routes learned from external sessions into the kernel's routing table. Static routes are installed by their own `install`. |
+| `my.bgp.kernel.ipv6.install.ibgp` | boolean | `true` | Whether to install ipv6 routes learned over iBGP into the kernel's routing table. |
+| `my.bgp.kernel.ipv6.sourceAddress` | null or string | `null` | Source address (`krt_prefsrc`) for routes from external sessions. |
+| `my.bgp.neighbors` | attribute set of (open submodule of attribute set of anything) | `{ }` | Neighbors to run a session with at each of their `addresses`, by name. Each becomes a session in `sessions` named `<kind><4\|6>_<name>`, where the kind is `upstream`, `ixp` (for route servers) or `peer`. The other attributes are the sessions' options. |
+| `my.bgp.neighbors.<name>.addresses` | list of string | `[ ]` | The neighbor's addresses, a session each. |
 | `my.bgp.package` | package | `<derivation bird-3.4.0>` | BIRD package to run. |
 | `my.bgp.peeringdb` | attribute set of (attribute set) | `{ "13335" = { as_set = "ARIN::AS13335:AS-CLOUDFLARE"; max_prefix = { ipv4 = 80000; ipv6 = 30000; }; name = "Cloudflare"; }; "212635" = { as_set = "RIPE::AS212635:AS-212635"; max_prefix = { ipv4 = 150; ipv6 = 750; }; name = "AS212635 Network"; }; "212855" = { as_set = "RIPE::AS212855:AS-LUJE"; max_prefix = { ipv4 = 10; ipv6 = 20; }; name = "LUJE.net"; }; "218511" = { as_set = "RIPE::AS218511:AS-CLUE-IX"; max_prefix = { ipv4 = 30000; ipv6 = 30000; }; name = "Clue-IX Route Server"; }; "32934" = { as_set = "RADB::AS-FACEBOOK"; max_prefix = { ipv4 = 100; ipv6 = 100; }; name = "Meta"; }; "34307" = { as_set = "AS-NL-IX-RS"; max_prefix = { ipv4 = 250000; ipv6 = 70000; }; name = "NL-ix Route Servers"; }; "47498" = { as_set = "AS-FOGIXP"; max_prefix = { ipv4 = 80000; ipv6 = 80000; }; name = "FogIXP Route Servers"; }; "56393" = { as_set = "AS-FRYS-IX-CONNECTED"; max_prefix = { ipv4 = 320000; ipv6 = 110000; }; name = "Frys-IX Route Servers"; }; "6939" = { as_set = "RADB::AS-HURRICANE RADB::AS-HURRICANEV6"; max_prefix = { ipv4 = 210000; ipv6 = 180000; }; name = "Hurricane Electric"; }; "714" = { as_set = "AS-APPLE"; max_prefix = { ipv4 = 10000; ipv6 = 1000; }; name = "Apple Inc."; }; }` | Network details from PeeringDB, by ASN, with `as_set` and `max_prefix.{ipv4,ipv6}` used as session defaults. |
-| `my.bgp.prefixes` | attribute set of (submodule) | `{ }` | Our own prefixes, by CIDR. They're never accepted from outside; ones with `announce` go out to external sessions, exactly as listed, when there's a route for them. |
+| `my.bgp.prefixes` | attribute set of (submodule) | `{ }` | Our own prefixes, by CIDR, and where they're announced. They (and anything within them) are never accepted from outside. Ones with `announce` go out to external sessions, exactly as listed, when there's a route for them; ones with only `ibgp` are internal, announced to our other routers but nowhere else. |
 | `my.bgp.prefixes.<name>.announce` | boolean | `true` | Whether to announce this prefix to external sessions. |
-| `my.bgp.prefixes.<name>.announceTo` | null or (list of string) | `null` | Sessions to announce this prefix to, rather than every external session. |
-| `my.bgp.routerIdFrom` | string | `null` | Interface whose address is used as the router ID. |
+| `my.bgp.prefixes.<name>.announceTo` | null or (list of string) | `null` | Networks to announce this prefix to (matching sessions' `network`), rather than every external session. |
+| `my.bgp.prefixes.<name>.ibgp` | boolean | `false` | Whether to announce this prefix to our other routers over iBGP. It needs a route in `statics`. |
+| `my.bgp.routerId` | null or string | `null` | Router ID, an IPv4 address. Set this or `routerIdFrom`. |
+| `my.bgp.routerIdFrom` | null or string | `null` | Interface whose address is used as the router ID. |
 | `my.bgp.rpki.validators` | attribute set of (submodule) | `{ }` | RTR servers for route origin validation. When any are set, routes that fail validation are rejected on import. |
 | `my.bgp.rpki.validators.<name>.address` | string | `null` | Validator's RTR address. |
 | `my.bgp.rpki.validators.<name>.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `3323` | Validator's RTR port. |
@@ -62,7 +84,7 @@
 | `my.bgp.sessions.<name>.sourceAddress` | null or string | `null` | Source address for the session's TCP connection. |
 | `my.bgp.sessions.<name>.stripAsns` | list of (unsigned integer, meaning >=0) | `[ ]` | ASNs to remove from paths learned on this session before they're checked, for a neighbor that puts private ASNs of its own into every path. |
 | `my.bgp.sessions.<name>.ttlSecurity` | boolean | `false` | Whether to use GTSM (RFC 5082). |
-| `my.bgp.site` | null or (unsigned integer, meaning >=0) | `null` | Site number (from `lib.my.c.as211024.bgpSites`) for the `(asn, 2, site)` community marking prefixes originated here. When set, only prefixes carrying an origin community are announced externally. |
+| `my.bgp.site` | null or (unsigned integer, meaning >=0) | `null` | Site number (from `lib.my.c.as211024.bgpSites`) for the `(asn, 2, site)` community marking prefixes originated here. When set, only prefixes carrying an origin community (from any site, as routes learned over iBGP keep theirs) are announced externally. |
 | `my.bgp.statics` | attribute set of (submodule) | `{ }` | Static routes, by CIDR. |
 | `my.bgp.statics.<name>.gateway` | null or string | `null` | Next hop to route the prefix via. |
 | `my.bgp.statics.<name>.install` | boolean | `false` | Whether to install the route into the kernel's routing table. |
