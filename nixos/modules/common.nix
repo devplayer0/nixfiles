@@ -202,6 +202,8 @@ in
           settings = {
             PermitRootLogin = mkDefault "no";
             PasswordAuthentication = mkDefault false;
+            # PAM would still ask for a password through keyboard-interactive authentication
+            KbdInteractiveAuthentication = mkDefault false;
             StrictModes = mkDefault true;
           };
         };
