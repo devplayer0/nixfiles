@@ -418,7 +418,6 @@ in
                 lvs = map (lv: "main/${lv}") [
                   "colony-persist"
                   "vm-shill-persist"
-                  "minio"
                   "garage"
                   "oci"
                   "vm-estuary-persist"

@@ -90,10 +90,6 @@ in
                 device = "/dev/disk/by-label/media";
                 fsType = "ext4";
               };
-              "/mnt/minio" = {
-                device = "/dev/disk/by-label/minio";
-                fsType = "xfs";
-              };
               "/mnt/garage" = {
                 device = "/dev/disk/by-label/garage";
                 fsType = "ext4";
@@ -234,7 +230,6 @@ in
                   };
                   object = {
                     bindMounts = {
-                      "/mnt/minio".readOnly = false;
                       "/mnt/garage".readOnly = false;
                       "/mnt/nix-cache".readOnly = false;
                     };

@@ -132,7 +132,6 @@
               (vm.disk "shill" "persist")
 
               (vm.lvmDisk "media")
-              (vm.lvmDisk "minio")
               (vm.lvmDisk "garage")
               (vm.lvmDisk "nix-cache")
               (vm.lvmDisk "jam")

@@ -39,7 +39,7 @@ and a standalone LV keep workloads on the appropriate media:
 
 | Layer | Physical layout | Main consumers |
 |---|---|---|
-| `nvme-tpool` | Thin-pool data is RAID 0 across the three NVMe SSDs; thin metadata is RAID 1 on two of them. The data itself has no redundancy. | Host `/nix` and `/persist`; VM system and persistence disks; fast data LVs such as `minio`, `garage`, `oci`, `git`, `gitea-actions-cache`, `nix-cache` and `jam` |
+| `nvme-tpool` | Thin-pool data is RAID 0 across the three NVMe SSDs; thin metadata is RAID 1 on two of them. The data itself has no redundancy. | Host `/nix` and `/persist`; VM system and persistence disks; fast data LVs such as `garage`, `oci`, `git`, `gitea-actions-cache`, `nix-cache` and `jam` |
 | `hdds-tpool` | Thin-pool data is RAID 5 across the three 12 TB HDDs; thin metadata is RAID 1 on two NVMe SSDs. | `media`, passed to `shill`; `darts-data`, passed to `darts`; and `backup`, mounted by the host at `/mnt/backup` |
 | `darts-ext` | Standalone linear LV on the 18 TB HDD. | Expansion storage passed to `darts` |
 
@@ -139,7 +139,7 @@ Declared in `my.vms.instances` (`cpus`/`threads` are QEMU `smp` values):
 | VM | Cores | Threads | Memory | Network | Disks |
 |---|---|---|---|---|---|
 | `estuary` | 2 | 2 | 6 GiB | `base` | `esp` / `nix` / `persist` LVs + WAN NIC passthrough |
-| `shill` | 12 | 2 | 34 GiB | `vms` | `esp` / `nix` / `persist` + `media` / `minio` / `garage` / `nix-cache` / `jam` LVs |
+| `shill` | 12 | 2 | 34 GiB | `vms` | `esp` / `nix` / `persist` + `media` / `garage` / `nix-cache` / `jam` LVs |
 | `whale2` | 8 | 2 | 16 GiB | `vms` | `esp` / `nix` / `persist` + `oci` LV |
 | `git` | 12 | 2 | 40 GiB | `vms` | `esp` / `nix` / `persist` / `oci` + `git` / `gitea-actions-cache` LVs |
 | `mail` | 3 | 2 | 6 GiB | `vm-mail` tap | `root` / `data` LVs |

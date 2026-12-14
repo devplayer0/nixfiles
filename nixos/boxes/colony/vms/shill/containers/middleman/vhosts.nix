@@ -629,20 +629,6 @@ in
         };
         useACMEHost = pubDomain;
       };
-      "minio.${pubDomain}" = {
-        inherit extraConfig;
-        locations = {
-          "/" = {
-            proxyPass = "http://${host}:9001";
-          };
-          "/ws" = {
-            proxyPass = "http://${host}:9001";
-            proxyWebsockets = true;
-            extraConfig = proxyHeaders;
-          };
-        };
-        useACMEHost = pubDomain;
-      };
       # Garage serves anonymous reads from `s3_web` (`:3902`), not `s3_api` (`:3900`). Route
       # unauthenticated GET/HEAD on the Mastodon bucket there; authenticated API requests still
       # go to `s3_api`.
