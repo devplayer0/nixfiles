@@ -1,0 +1,170 @@
+# Options for `my.bgp`
+{ lib, pkgs, config, ... }:
+let
+  inherit (lib) attrNames genAttrs literalMD mkOption;
+  inherit (lib.my) mkOpt' mkBoolOpt' nullOrOpt';
+  inherit (import ./util.nix { inherit lib; }) families familyOf roles;
+
+  cfg = config.my.bgp;
+
+  prefixOpts = with lib.types; {
+    options = {
+      announce = mkBoolOpt' true "Whether to announce this prefix to external sessions.";
+      announceTo = nullOrOpt' (listOf str)
+        "Sessions to announce this prefix to, rather than every external session.";
+    };
+  };
+
+  staticOpts = with lib.types; {
+    options = {
+      interface = nullOrOpt' str "Interface to route the prefix through.";
+      gateway = nullOrOpt' str "Next hop to route the prefix via.";
+      unreachable = mkBoolOpt' false ''
+        Whether the route is unreachable, so traffic to addresses without a more specific route is
+        dropped.
+      '';
+      install = mkBoolOpt' false "Whether to install the route into the kernel's routing table.";
+    };
+  };
+
+  # A session option defaulting to the neighbor's PeeringDB entry, for roles that use it
+  fromPeeringdb = session: type: get: description: mkOption {
+    inherit type description;
+    default = if roles.${session.role} ? peeringdb then get (networkOf session.asn) else null;
+    defaultText = literalMD "the network's value in `my.bgp.peeringdb`, for peers and route servers";
+  };
+
+  sessionOpts = with lib.types; { name, config, ... }: {
+    options = {
+      enable = mkBoolOpt' true "Whether to enable this session.";
+      label = mkOpt' str name ''
+        Who the session is with, e.g. `LUJE.net`. The BIRD description adds the IXP and, for a
+        single-family session, the address family.
+      '';
+      ixp = nullOrOpt' str "IXP the session runs over, if any.";
+      network = mkOption {
+        type = str;
+        default = if config.role == "routeServer" && config.ixp != null then "${config.ixp} route servers"
+          else lib.removeSuffix " " (lib.head (builtins.match "(.*[^0-9])[0-9]*" config.label));
+        defaultText = literalMD "the `label` without a trailing number, or `<ixp> route servers`";
+        description = "Name of the neighbor's network, for our routing policy in the RIPE Database.";
+      };
+      publicAsn = nullOrOpt' ints.unsigned ''
+        The neighbor's public ASN, for registry objects, when the session uses a private one.
+      '';
+      role = mkOpt' (enum (attrNames roles)) "peer" ''
+        What the session is for. Sets the default import and export policy and local preference.
+      '';
+      asn = mkOpt' ints.unsigned null "Neighbor's AS number.";
+      neighbor = mkOpt' str null "Neighbor's address.";
+      families = mkOption {
+        type = listOf (enum families);
+        default = [ (familyOf config.neighbor) ];
+        defaultText = literalMD "the neighbor address's family";
+        description = "Address families the session carries.";
+      };
+      localAddress = nullOrOpt' str "Local address for the session.";
+      sourceAddress = nullOrOpt' str "Source address for the session's TCP connection.";
+      multihop = mkOpt' (nullOr (either bool ints.positive)) null ''
+        `true` for a multihop session with the default TTL, a number to set the TTL, or `null`
+        for a directly connected neighbor.
+      '';
+      ttlSecurity = mkBoolOpt' false "Whether to use GTSM (RFC 5082).";
+      localRole = nullOrOpt' (enum [ "provider" "rs_server" "rs_client" "customer" "peer" ])
+        "BGP role (RFC 9234) we take on this session.";
+      passwordFile = nullOrOpt' path ''
+        File holding the MD5 password as a quoted BIRD string (e.g. `"secret"`).
+      '';
+      preference = nullOrOpt' ints.unsigned "Local preference, overriding the role's default.";
+      maxPrefix = genAttrs families (family: fromPeeringdb config (nullOr ints.positive)
+        (n: withHeadroom (n.max_prefix.${family} or null)) ''
+        Maximum number of ${family} routes to accept. For peers and route servers, defaults to the
+        network's PeeringDB value plus a fifth; upstreams get the role's full-table limit.
+      '');
+      asSet = fromPeeringdb config (nullOr str) (n: n.as_set or null) ''
+        The neighbor's IRR AS-set, possibly prefixed with its registry (e.g. `RIPE::AS-FOO`).
+        For peers and route servers, defaults to the network's PeeringDB value.
+      '';
+      irr = mkOption {
+        type = enum [ "enforce" "tag" "off" ];
+        default = if config.role == "peer" && config.asSet != null then "enforce" else "off";
+        defaultText = literalMD "`enforce` for peers with an `asSet`, otherwise `off`";
+        description = ''
+          How to use the prefix list built from the neighbor's `asSet`: reject routes outside it,
+          tag them with `(asn, 3, 1)` and accept them, or ignore it.
+        '';
+      };
+      limitAction = nullOrOpt' (enum [ "warn" "block" "restart" "disable" ])
+        "What to do when the session goes over `maxPrefix`, overriding the role's default.";
+      stripAsns = mkOpt' (listOf ints.unsigned) [ ] ''
+        ASNs to remove from paths learned on this session before they're checked, for a neighbor
+        that puts private ASNs of its own into every path.
+      '';
+      neighborSpace = mkOpt' (listOf str) [ ] ''
+        The neighbor's own address space (CIDRs). Routes within it are accepted at any prefix
+        length and with private ASNs in the path, for a network's internal routes to its members.
+        Bogon, own-prefix and RPKI checks still apply.
+      '';
+      extraConfig = mkOpt' lines "" "Extra BIRD config for the protocol.";
+    };
+  };
+
+  networkOf = asn: cfg.peeringdb.${toString asn} or { };
+  # PeeringDB max-prefix values are often close to what a network actually sends
+  withHeadroom = n: if n == null then null else n + n / 5;
+in
+{
+  options.my.bgp = with lib.types; {
+    enable = mkBoolOpt' false "Whether to run BIRD as a BGP router.";
+    package = mkOpt' package pkgs.bird3 "BIRD package to run.";
+    asn = mkOpt' ints.unsigned lib.my.c.as211024.asn "Our AS number.";
+    routerIdFrom = mkOpt' str null "Interface whose address is used as the router ID.";
+    site = nullOrOpt' ints.unsigned ''
+      Site number (from `lib.my.c.as211024.bgpSites`) for the `(asn, 2, site)` community marking
+      prefixes originated here. When set, only prefixes carrying an origin community are announced
+      externally.
+    '';
+    allowLocalAs = mkBoolOpt' false ''
+      Whether to accept routes with our own AS in the path from external sessions (they're still
+      rejected for our own prefixes).
+    '';
+
+    prefixes = mkOpt' (attrsOf (submodule prefixOpts)) { } ''
+      Our own prefixes, by CIDR. They're never accepted from outside; ones with `announce` go out
+      to external sessions, exactly as listed, when there's a route for them.
+    '';
+    statics = mkOpt' (attrsOf (submodule staticOpts)) { } "Static routes, by CIDR.";
+    directInterfaces = mkOpt' (listOf str) [ ] "Interfaces to import connected routes from.";
+
+    kernel = genAttrs families (_: {
+      installBgp = mkBoolOpt' false "Whether to install BGP-learned routes into the kernel's routing table.";
+      sourceAddress = nullOrOpt' str "Source address (`krt_prefsrc`) for BGP-learned routes.";
+    });
+
+    rpki.validators = mkOpt' (attrsOf (submodule {
+      options = {
+        address = mkOpt' str null "Validator's RTR address.";
+        port = mkOpt' port 3323 "Validator's RTR port.";
+      };
+    })) { } ''
+      RTR servers for route origin validation. When any are set, routes that fail validation are
+      rejected on import.
+    '';
+
+    rpsl = mkOption {
+      type = attrs;
+      readOnly = true;
+      internal = true;
+      description = ''
+        Routing policy for our RIPE `aut-num`, by neighbor ASN, generated from the sessions (see
+        `ripe-aut-num`).
+      '';
+    };
+    peeringdb = mkOpt' (attrsOf attrs) lib.my.bgp.peeringdb ''
+      Network details from PeeringDB, by ASN, with `as_set` and `max_prefix.{ipv4,ipv6}` used as
+      session defaults.
+    '';
+    sessions = mkOpt' (attrsOf (submodule sessionOpts)) { } "BGP sessions, by BIRD protocol name.";
+    extraConfig = mkOpt' lines "" "Extra BIRD config.";
+  };
+}

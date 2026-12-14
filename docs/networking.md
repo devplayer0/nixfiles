@@ -581,6 +581,11 @@ Both edge routers speak BGP as AS211024. `my.bgp` runs BIRD 3 by default (as on 
   - **RPKI:** when validators are set, routes that fail route origin validation are rejected, and
     each session keeps an `import table` so the filter re-runs when the validated data changes.
   - **BIRD versions:** the build parses the generated config with both BIRD 2 and BIRD 3.
+  - **Checking a change:** `bird-config --diff <rev> estuary britway` shows what it does to the
+    generated config.
+  - **Layout:** `options.nix` declares the options and `bird.nix` writes the config from them,
+    using the session roles and BIRD expression helpers in `util.nix`. `irr.nix` handles the IRR
+    prefix lists and `rpsl.nix` the RIPE policy.
   - **Shared pieces:** our aggregates are in `lib.my.c.as211024.aggregates`, and
     [`lib/bgp.nix`](../lib/bgp.nix) (`lib.my.bgp`) has session helpers, the bgp.tools collector
     session and the mesh statics both edges carry.
