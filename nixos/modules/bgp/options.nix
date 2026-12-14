@@ -139,9 +139,12 @@ in
     statics = mkOpt' (attrsOf (submodule staticOpts)) { } "Static routes, by CIDR.";
     directInterfaces = mkOpt' (listOf str) [ ] "Interfaces to import connected routes from.";
 
-    kernel = genAttrs families (_: {
-      installBgp = mkBoolOpt' false "Whether to install BGP-learned routes into the kernel's routing table.";
-      sourceAddress = nullOrOpt' str "Source address (`krt_prefsrc`) for BGP-learned routes.";
+    kernel = genAttrs families (family: {
+      install.external = mkBoolOpt' false ''
+        Whether to install ${family} routes learned from external sessions into the kernel's routing
+        table. Static routes are installed by their own `install`.
+      '';
+      sourceAddress = nullOrOpt' str "Source address (`krt_prefsrc`) for routes from external sessions.";
     });
 
     rpki.validators = mkOpt' (attrsOf (submodule {

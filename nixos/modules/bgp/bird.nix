@@ -168,7 +168,7 @@ let
       [ "import none;" ]
       ++ block' "export filter" (
         ifThen (allOf [ (atom "source = RTS_STATIC") (netIn prefixes.${family}.installed) ]) "accept"
-        ++ optionalLines kcfg.installBgp (block "if source = RTS_BGP then" (
+        ++ optionalLines kcfg.install.external (block "if source = RTS_BGP then" (
           optionalLines (kcfg.sourceAddress != null) [
             "# Our own traffic shouldn't come from a peering LAN address"
             "krt_prefsrc = ${kcfg.sourceAddress};"

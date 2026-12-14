@@ -76,11 +76,11 @@ in
       directInterfaces = [ "wan" "clue-ix" "frys-ix" "nl-ix" "fogixp" "ifog-transit" ];
       kernel = {
         ipv4 = {
-          installBgp = true;
+          install.external = true;
           # Our own address, for traffic `estuary` starts itself
           sourceAddress = assignments.mesh.ipv4.address;
         };
-        ipv6.installBgp = true;
+        ipv6.install.external = true;
       };
 
       sessions = {
