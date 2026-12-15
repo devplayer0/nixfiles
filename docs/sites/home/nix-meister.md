@@ -42,9 +42,15 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 - The routers keep `untrusted` to the Internet (see
   [Untrusted clients](../../networking.md#untrusted-clients)). `git.nul.ie` resolves to a colony
   IPv6 address, which is rejected, so Git falls back to IPv4 immediately.
-- SSH from `hi` and `lo` works through the routers. The VM shares layer 2 with `slop-cannon` and
-  other clients on the `untrusted` VLAN; `slop-broker` pins host keys in its `known_hosts` file
-  (`StrictHostKeyChecking=accept-new`).
+- SSH:
+  - From `hi` and `lo` through the routers.
+  - From the Internet to the VM's public address (a routed /32 on a `pub` dummy interface,
+    see [Public addresses on boxes](../../networking.md#public-addresses-on-boxes)) and to
+    its IPv6 address.
+  - `nix-meister.h.nul.ie` resolves to the public address, and
+    `untrusted.nix-meister.h.nul.ie` to the `untrusted` one.
+- The VM shares layer 2 with `slop-cannon` and other clients on the `untrusted` VLAN;
+  `slop-broker` pins host keys in its `known_hosts` file (`StrictHostKeyChecking=accept-new`).
 
 ## Storage
 

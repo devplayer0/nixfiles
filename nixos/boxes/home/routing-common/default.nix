@@ -112,7 +112,11 @@ in
         inherit (lib.my.c) networkd;
         homeV6 = lib.my.c.as211024.aggregates.v6.home;
         pubV4 = lib.my.c.as211024.blocks.v4.home;
-        pubRoutes = lib.my.pubRoutes { inherit allAssignments; block = pubV4; via = "hi"; };
+        # Routes to the public addresses of boxes on the network `via`, via their address on it
+        pubRoutes = via:
+          map
+            (r: { Destination = r.prefix; Gateway = r.via; })
+            (lib.my.pubRoutes { inherit allAssignments via; block = pubV4; });
       in
       {
         imports = map (m: import m index) [
@@ -261,11 +265,13 @@ in
             in
             mkMerge [
               {
-                # Public addresses on boxes, via their `hi` addresses. The rest of the block is
-                # unreachable, rather than following the default back out to `estuary`.
+                # Public addresses on boxes, via their `hi` or `untrusted` addresses. The rest of
+                # the block is unreachable, rather than following the default back out to
+                # `estuary`.
                 "60-lan-hi".routes =
-                  map (r: { Destination = r.prefix; Gateway = r.via; }) pubRoutes
+                  pubRoutes "hi"
                   ++ [ { Destination = pubV4; Type = "unreachable"; } ];
+                "60-lan-untrusted".routes = pubRoutes "untrusted";
 
                 "50-lan-dave" = {
                   matchConfig.Name = "lan-dave";
@@ -425,7 +431,7 @@ in
                   chain forward {
                     ${lib.my.c.as211024.nftTrust}
                     iifname lan-untrusted jump filter-untrusted
-                    iifname { wan, mesh } oifname { lan-hi, lan-lo } jump filter-routing
+                    iifname { wan, mesh } oifname { lan-hi, lan-lo, lan-untrusted } jump filter-routing
                     oifname mesh accept
                   }
                   chain output { }

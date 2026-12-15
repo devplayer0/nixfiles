@@ -45,8 +45,14 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
   [Untrusted clients](../../networking.md#untrusted-clients)). `git.nul.ie` and
   `paseo-relay.nul.ie` resolve to colony IPv6 addresses, which are rejected, so Gitea and the
   Paseo relay fall back to IPv4 immediately.
-- SSH from `hi` and `lo` works through the routers. The VM shares layer 2 with other clients
-  on the `untrusted` VLAN.
+- SSH:
+  - From `hi` and `lo` through the routers.
+  - From the Internet to the VM's public address (a routed /32 on a `pub` dummy interface,
+    see [Public addresses on boxes](../../networking.md#public-addresses-on-boxes)) and to
+    its IPv6 address.
+  - `slop-cannon.h.nul.ie` resolves to the public address, and
+    `untrusted.slop-cannon.h.nul.ie` to the `untrusted` one.
+- The VM shares layer 2 with other clients on the `untrusted` VLAN.
 - Builds use the guest's own Nix daemon and store, behind the same filter.
 
 ## Storage

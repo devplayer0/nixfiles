@@ -10,7 +10,7 @@ in
     home-manager = "mine";
 
     # The routers limit traffic from the untrusted VLAN to the Internet
-    assignments.untrusted = {
+    assignments = lib.my.withPub { name = "slop-cannon"; on = "untrusted"; index = 9; block = lib.my.c.as211024.blocks.v4.home; } {
       inherit domain;
       mtu = prefixes.untrusted.mtu;
       ipv4 = {

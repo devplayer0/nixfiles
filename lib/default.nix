@@ -214,15 +214,15 @@ rec {
     filter
       (as: as ? pub && net.cidr.contains as.pub.ipv4.address block)
       (attrValues allAssignments);
-  # Routes to the public addresses within `block`, each via the same box's IPv4 address on the
-  # network `via`
+  # Routes to the public addresses within `block` of boxes on the network `via`, each via the
+  # same box's IPv4 address on it
   pubRoutes = { allAssignments, block, via }:
     map
       (as: {
         prefix = "${as.pub.ipv4.address}/${toString as.pub.ipv4.mask}";
         via = as.${via}.ipv4.address;
       })
-      (pubAssignments { inherit allAssignments block; });
+      (filter (as: as ? ${via}) (pubAssignments { inherit allAssignments block; }));
   dockerNetAssignment =
     assignments: name: with assignments."${name}".internal; "ip=${ipv4.address},ip=${ipv6.address}";
 

@@ -384,7 +384,8 @@ blocks access to colony, where the home prefixes are trusted across the mesh.
 - Rejecting rather than dropping makes clients fall back from colony's IPv6 addresses (such as
   `git.nul.ie`'s) to IPv4 immediately.
 - Replies to connections from `hi` and `lo` are allowed, so trusted boxes can still reach
-  `untrusted` hosts.
+  `untrusted` hosts. From outside, only SSH to boxes with a
+  [public address](#public-addresses-on-boxes) gets in.
 - Traffic to the routers themselves goes through the same `input` rules as `wan`.
 - Clients on `untrusted` share layer 2 with each other; the routers can't filter that.
 - [`slop-cannon`](sites/home/slop-cannon.md) and [`nix-meister`](sites/home/nix-meister.md) use
@@ -662,19 +663,25 @@ it keeps its private address and default gateway.
 
 - **Declaration:** a `pub` assignment on the box: an IPv4 /32 in its site's block, with no
   gateway. Its IPv6 address is the box's existing public one (e.g. from `hi`), so the box's own
-  name gets both. `lib.my.withPub` builds it alongside the box's `hi` assignment.
-- **Boxes:** `castle`, `palace`, `palace`'s VMs `cellar` and `sfh`, and `sfh`'s containers
-  `hass`, `huginn` and `unifi` (see the [assignment tables](#home) for their addresses).
+  name gets both. `lib.my.withPub` builds it alongside the box's `hi` assignment (or the one
+  named by `on`).
+- **Boxes:** see the [assignment tables](#home) for their addresses.
+  - On `hi`: `castle`, `palace`, `palace`'s VMs `cellar` and `sfh`, and `sfh`'s containers
+    `hass`, `huginn` and `unifi`.
+  - On `untrusted`: `palace`'s VMs `nix-meister` and `slop-cannon`. Only inbound SSH is
+    opened; they're still kept to the Internet otherwise (see
+    [Untrusted clients](#untrusted-clients)).
 - **On the box:** the shared `network` module puts the address on a `dummy` interface named
   `pub`. Connections the box makes still leave from its private address (NATed). Replies to
   connections made to the public address leave from it.
 - **Home routers:** `lib.my.pubRoutes` turns every `pub` assignment in the home /27 into a route
-  via the box's `hi` address; the rest of the /27 is `unreachable`. The routers announce the /27
-  over [iBGP](#ibgp-over-the-mesh), and `estuary` forwards it over the mesh. Traffic from the /27
+  via the box's `hi` or `untrusted` address; the rest of the /27 is `unreachable`. The routers
+  announce the /27 over [iBGP](#ibgp-over-the-mesh), and `estuary` forwards it over the mesh. Traffic from the /27
   goes back the same way (`meshReplyRouting`), not out of the home WANs.
 - **Firewall:** inbound connections are filtered on the home routers like those to other home
-  addresses (`routing-tcp`): SSH to every box with a public address, over IPv4 and IPv6. `estuary` lets new flows from the /27 out to
-  its upstream and the IXPs, and clamps the MSS of SYNs leaving on `mesh`.
+  addresses (`routing-tcp`, also for `lan-untrusted`): SSH to every box with a public address,
+  over IPv4 and IPv6. `estuary` lets new flows from the /27 out to its upstream and the IXPs, and
+  clamps the MSS of SYNs leaving on `mesh`.
 - **DNS:** the box's name (e.g. `castle.h.nul.ie`) has the public A record. Its other
   assignments are named for their network (e.g. `hi.castle.h.nul.ie`), for traffic that should
   stay on the LAN rather than go through the router.

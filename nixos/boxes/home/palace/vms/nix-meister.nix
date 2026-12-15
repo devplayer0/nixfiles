@@ -10,7 +10,7 @@ in
     home-manager = "mine-stable";
 
     # The routers limit traffic from the untrusted VLAN to the Internet
-    assignments.untrusted = {
+    assignments = lib.my.withPub { name = "nix-meister"; on = "untrusted"; index = 8; block = lib.my.c.as211024.blocks.v4.home; } {
       inherit domain;
       mtu = prefixes.untrusted.mtu;
       ipv4 = {
