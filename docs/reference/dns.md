@@ -247,7 +247,7 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `jim-core` | `A` | `192.168.64.10` |
 | `jim-lo` | `A` | `192.168.72.10` |
 | `jim-lo` | `AAAA` | `2a0e:97c0:4d0:2::1:1` |
-| `nix-meister` | `A` | `192.168.80.6` |
+| `nix-meister` | `A` | `145.11.157.72` |
 | `nix-meister` | `AAAA` | `2a0e:97c0:4d0:3::6` |
 | `nixlight` | `A` | `192.168.72.46` |
 | `ns1` | `ALIAS` | `river.h.nul.ie.` |
@@ -279,7 +279,7 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `sfh` | `A` | `145.11.157.68` |
 | `sfh` | `AAAA` | `2a0e:97c0:4d0:1::4:2` |
 | `shytzel` | `A` | `192.168.64.12` |
-| `slop-cannon` | `A` | `192.168.80.5` |
+| `slop-cannon` | `A` | `145.11.157.73` |
 | `slop-cannon` | `AAAA` | `2a0e:97c0:4d0:3::5` |
 | `stream` | `A (LUA)` | `generated at query time` |
 | `stream` | `AAAA` | `2a0e:97c0:4df:0:1::2` |
@@ -293,6 +293,10 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `unifi-ctr` | `A` | `145.11.157.71` |
 | `unifi-ctr` | `AAAA` | `2a0e:97c0:4d0:1::5:1` |
 | `unifi-ctr-core` | `A` | `192.168.64.21` |
+| `untrusted.nix-meister` | `A` | `192.168.80.6` |
+| `untrusted.nix-meister` | `AAAA` | `2a0e:97c0:4d0:3::6` |
+| `untrusted.slop-cannon` | `A` | `192.168.80.5` |
+| `untrusted.slop-cannon` | `AAAA` | `2a0e:97c0:4d0:3::5` |
 | `ups` | `A` | `192.168.72.20` |
 | `vibe` | `A` | `192.168.68.15` |
 | `vibe` | `AAAA` | `2a0e:97c0:4d0:1::1:6` |
@@ -332,8 +336,8 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `192.168.79.254` | `router-lo.h.nul.ie.` |
 | `192.168.80.1` | `river-ut.h.nul.ie.` |
 | `192.168.80.2` | `stream-ut.h.nul.ie.` |
-| `192.168.80.5` | `slop-cannon.h.nul.ie.` |
-| `192.168.80.6` | `nix-meister.h.nul.ie.` |
+| `192.168.80.5` | `untrusted.slop-cannon.h.nul.ie.` |
+| `192.168.80.6` | `untrusted.nix-meister.h.nul.ie.` |
 | `192.168.80.254` | `router-ut.h.nul.ie.` |
 <!-- dns-end -->
 

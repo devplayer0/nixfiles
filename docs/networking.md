@@ -187,8 +187,10 @@ edit prose there, never the other generated cells.
 | [`cellar`](sites/home/cellar.md) | `145.11.157.67/32` | `2a0e:97c0:4d0:1::4:1/64` | h.nul.ie |  |
 | [`hass`](sites/home/sfh/containers/hass.md) | `145.11.157.69/32` | `2a0e:97c0:4d0:1::5:3/64` | h.nul.ie |  |
 | [`huginn`](sites/home/sfh/containers/huginn.md) | `145.11.157.70/32` | `2a0e:97c0:4d0:1::5:4/64` | h.nul.ie |  |
+| [`nix-meister`](sites/home/nix-meister.md) | `145.11.157.72/32` | `2a0e:97c0:4d0:3::6/64` | h.nul.ie |  |
 | [`palace`](sites/home/palace.md) | `145.11.157.66/32` | `2a0e:97c0:4d0:1::2:1/64` | h.nul.ie |  |
 | [`sfh`](sites/home/sfh/README.md) | `145.11.157.68/32` | `2a0e:97c0:4d0:1::4:2/64` | h.nul.ie |  |
+| [`slop-cannon`](sites/home/slop-cannon.md) | `145.11.157.73/32` | `2a0e:97c0:4d0:3::5/64` | h.nul.ie |  |
 | [`unifi`](sites/home/sfh/containers/unifi.md) | `145.11.157.71/32` | `2a0e:97c0:4d0:1::5:1/64` | h.nul.ie |  |
 
 #### `rdma`
