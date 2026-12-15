@@ -35,6 +35,11 @@ target once it's merged.
   requests and leases.
 - **Deploy every requester with it** when `slop`'s protocol version changes, or their requests fail
   with a protocol version error. Update `slop-cannon`, `castle` and `tower`.
+- **Protocol-breaking upgrades from `slop-cannon`:** record the old store binary before deploying
+  (`OLD_SLOP=$(readlink -f "$(command -v slop)")`). Deploying `palace` and `slop-cannon` together
+  switches `/run/current-system/sw/bin/slop` to the new protocol while `palace` still runs the old
+  broker, so use `"$OLD_SLOP"` to run `doas systemctl --no-block restart slop-broker` on `palace`,
+  then verify with the new `slop`.
 
 ## In this flake
 
