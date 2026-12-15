@@ -1,6 +1,7 @@
 { lib, pkgs, inputs, config, ... }:
 let
-  inherit (lib) mkIf optional optionalAttrs mapAttrs attrValues types;
+  inherit (builtins) readFile;
+  inherit (lib) mkIf mkDefault optional optionalAttrs mapAttrs attrValues types;
   inherit (lib.my) mkOpt' mkBoolOpt';
 
   cfg = config.my.agents;
@@ -22,6 +23,8 @@ in
   };
 
   config = mkIf cfg.enable {
+    my.agents.rules.general = mkDefault (readFile ./rules/general.md);
+
     home.packages = optional cfg.slop.enable pkgs.slop;
     home.file = mkIf (cfg.antigravity.enable && rules != { }) {
       ".gemini/AGENTS.md".source = agentContext;
