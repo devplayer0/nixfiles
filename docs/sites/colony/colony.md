@@ -40,13 +40,13 @@ and standalone RAID LVs keep workloads on the appropriate media:
 | Layer | Physical layout | Main consumers |
 |---|---|---|
 | `nvme-tpool` | Thin-pool data is RAID 0 across the three NVMe SSDs; thin metadata is RAID 1 on two of them. The data itself has no redundancy. | Host `/nix` and `/persist`; VM system and persistence disks; fast data LVs such as `minio`, `garage`, `oci`, `git`, `gitea-actions-cache`, `nix-cache` and `jam` |
-| `hdds-tpool` | Thin-pool data is RAID 5 across the three 12 TB HDDs; thin metadata is RAID 1 on two NVMe SSDs. | `media`, passed to `shill`, and `backup`, mounted by the host at `/mnt/backup` |
+| `hdds-tpool` | Thin-pool data is RAID 5 across the three 12 TB HDDs; thin metadata is RAID 1 on two NVMe SSDs. | `media`, passed to `shill`; `darts-data`, passed to `darts`; and `backup`, mounted by the host at `/mnt/backup` |
 | `darts-media` | Standalone RAID 5 LV spanning all four HDDs. | Bulk storage passed to `darts` |
 | `darts-ext` | Standalone linear LV using the remaining capacity of the 18 TB HDD. | Expansion storage passed to `darts` |
 
-`media` and `backup` are thin-provisioned, so their virtual capacities are not additive physical
-capacity and overcommit `hdds-tpool`. VM disks built with `lib.my.vm.disk` are named
-`vm-<name>-<disk>` in `main`; `lib.my.vm.lvmDisk` attaches the named data LVs.
+`media`, `darts-data` and `backup` are thin-provisioned, so their virtual capacities are not
+additive physical capacity and overcommit `hdds-tpool`. VM disks built with `lib.my.vm.disk` are
+named `vm-<name>-<disk>` in `main`; `lib.my.vm.lvmDisk` attaches the named data LVs.
 
 The initrd activates only `colony-nix` and `colony-persist`. This avoids checking and activating all
 of the storage before switching root; `lvm-activate-main.service` activates the remaining LVs before
@@ -144,7 +144,7 @@ Declared in `my.vms.instances` (`cpus`/`threads` are QEMU `smp` values):
 | `whale2` | 8 | 2 | 16 GiB | `vms` | `esp` / `nix` / `persist` + `oci` LV |
 | `git` | 12 | 2 | 40 GiB | `vms` | `esp` / `nix` / `persist` / `oci` + `git` / `gitea-actions-cache` LVs |
 | `mail` | 3 | 2 | 6 GiB | `vm-mail` tap | `root` / `data` LVs |
-| `darts` | 4 | 2 | 16 GiB | `vm-darts` tap | `root` LV + `darts-media` / `darts-ext` LVs |
+| `darts` | 4 | 2 | 16 GiB | `vm-darts` tap | `root` LV + `darts-media` / `darts-ext` / `darts-data` LVs |
 
 `estuary`, `shill`, `whale2` and `git` are NixOS systems with their own pages
 (see the [README](README.md#boxes)); [`mail`](mail.md) and [`darts`](darts.md) have host-side
