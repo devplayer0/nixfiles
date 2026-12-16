@@ -213,7 +213,6 @@
             cleanShutdown.timeout = 120;
             drives = [
               (mkMerge [ (vm.disk "darts" "root") { frontendOpts.bootindex = 0; } ])
-              (vm.lvmDisk'' "media" "main" "darts-media")
               (vm.lvmDisk'' "ext" "main" "darts-ext")
               (vm.lvmDisk'' "data" "main" "darts-data")
             ];

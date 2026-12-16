@@ -16,7 +16,6 @@ and doesn't manage it.
 - Customer/dedicated VM, left alone beyond hosting and connectivity.
 - Disks, all in the `main` VG (see [`colony`'s storage layout](colony.md#storage)):
   - `root`, thin-provisioned on the NVMe pool.
-  - `darts-media`, RAID 5 across the four HDDs.
   - `darts-ext`, linear storage on the 18 TB HDD.
   - `darts-data`, thin-provisioned in `hdds-tpool`, for personal data that needs redundancy.
 
