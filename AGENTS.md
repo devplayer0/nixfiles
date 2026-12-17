@@ -207,6 +207,8 @@ for their direction. Continue any independent work you can do under the existing
 - `slop status`, `slop logs` and `slop failed` look at a box without waiting for approval.
 - `slop ssh <node> -- <cmd>` runs anything else. Nodes are the deploy-rs nodes on `master`;
   `--host <user>@<host>` reaches other boxes.
+- `slop cp <src>… <dst>` copies files to or from a box (`<node>:/<path>`), binary-safe and without
+  `slop ssh`'s 32 KiB stdin limit.
 - `slop deploy <node>…` builds and deploys a pushed commit; `--boot` stages it for the next boot.
   Pass `--no-substitute` when deploying to home boxes: `nix-meister` is on the home network, so
   copying directly from it avoids redundant fetches from upstream caches.
