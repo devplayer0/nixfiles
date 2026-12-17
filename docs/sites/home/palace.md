@@ -213,10 +213,11 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
   approval (see [Secrets](../../slop-broker.md#secrets)). Listing a secret's keys doesn't ask;
   everything else does, and reading one never offers a lease.
 - Answer requests on `palace` as `dev` with `slop-approve`. In a terminal it shows each request
-  in full, asks for an answer and waits for new ones; `slop-approve list` and
-  `slop-approve <id> <decision>` (any unique ID prefix) work from scripts. `slop-approve log`
-  shows recent requests, answers and results from the audit log
-  (`/var/lib/slop-broker/audit.jsonl`, also in the journal).
+  in full, asks for an answer and waits for new ones.
+  - From scripts: `slop-approve list` (pending requests and what's in force),
+    `slop-approve <id> <decision>` and `slop-approve end <id>` (any unique ID prefix).
+  - `slop-approve log` shows recent requests, answers and results from the audit log
+    (`/var/lib/slop-broker/audit.sqlite`, also in the journal).
 - The [approvals web app](../../slop-broker.md#approvals-web-app) listens on TCP port 8095,
   which the firewall opens only to `middleman`, the reverse proxy for `approve.slop.nul.ie`.
   Approvers sign in through Pocket ID (client secret in age secret
