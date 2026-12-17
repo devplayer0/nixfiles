@@ -29,8 +29,8 @@ also waits for `colony-psql` through `systemdAwaitPostgres`, avoiding an early-b
   SSHes to `pdns-file-records@estuary-vm` to set the record in each zone's `_acme-challenge`
   child zone, which only `estuary` serves. `ams1.int.nul.ie` is the default `useACMEHost`
   certificate internally.
-- `nul.ie`, `*.nul.ie`, `*.s3.nul.ie` and `*.slop.nul.ie` (for `slop-broker` previews) use
-  Cloudflare DNS. A `postRun` hook copies renewed material to the `mail` VM and runs
+- `nul.ie`, `*.nul.ie`, `*.s3.nul.ie`, `*.slop.nul.ie` and `*.sso.slop.nul.ie` (for `slop-broker`
+  previews) use Cloudflare DNS. A `postRun` hook copies renewed material to the `mail` VM and runs
   `mailcow-ssl-reload` there.
 - Renewal reloads nginx; the `acme` group owns the secret files and includes the nginx user.
 
@@ -66,9 +66,14 @@ switch.
 - `ssoServer [ <groups> ]` in `vhosts.nix` gates a vhost with nginx `auth_request`, allowing
   members of any of the given Pocket ID groups. The gated vhosts currently allow `admins`.
 - Each gated vhost serves oauth2-proxy's `/oauth2/` endpoints itself. Its session cookie is
-  host-only, so other `.nul.ie` sites (including `*.slop.nul.ie` previews) never receive it.
-  Pocket ID's own session turns signing in to another gated vhost into a redirect.
-- The `sso` client's callback URLs are derived from the gated vhosts.
+  host-only, so other `.nul.ie` sites never receive it. Pocket ID's own session turns signing in
+  to another gated vhost into a redirect.
+- The `sso` client's callback URLs are derived from the gated vhosts. The wildcard vhost for
+  `slop-broker`'s SSO previews gives a wildcard callback URL (`https://*.sso.slop.nul.ie/...`),
+  which Pocket ID matches against any host under it; every such host is that vhost.
+- An SSO preview's dev server is the one gated backend that runs an agent's code, so it would
+  receive the session cookie; `slop-broker` strips oauth2-proxy's cookies (`ssoCookies`) from
+  requests to it and from its responses.
 - Sessions last a week. Every hour, oauth2-proxy uses a refresh token to check back with Pocket
   ID without a passkey, and picks up the user's current groups. A disabled user is signed out at
   the next check; someone removed from a group loses access once their access token expires (an
@@ -153,6 +158,8 @@ protected by [Anubis](#anubis).
 | `paseo-relay.nul.ie` | `localhost:4000` | Paseo relay; websockets with long timeouts; `/metrics` blocked |
 | `slop.nul.ie` | static Paseo web app | falls back to `index.html`; precompressed files served as-is |
 | `approve.slop.nul.ie` | `palace.h.nul.ie:8095` | [`slop-broker`](../../../../slop-broker.md#approvals-web-app)'s approvals web app, which handles sign-in itself (Pocket ID) |
+| `*.slop.nul.ie` | `palace.h.nul.ie:8096` | [`slop-broker`](../../../../slop-broker.md#previews)'s previews of agents' dev servers, found by `Host`; WebSockets |
+| `*.sso.slop.nul.ie` | `palace.h.nul.ie:8096` | the same, for previews with `--auth sso`; **SSO** |
 | `md.nul.ie` | `object-ctr:3000` | HedgeDoc; websockets; **Anubis** (allows embed bots, weighs `/download`, `/pdf`, `/slide`) |
 | `pb.nul.ie` | `object-ctr:8088` | wastebin; **Anubis** |
 | `photos.nul.ie` | `jackflix-ctr:2342` | PhotoPrism; websockets |

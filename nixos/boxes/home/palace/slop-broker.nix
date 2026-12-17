@@ -11,6 +11,7 @@
 
     middleman = allAssignments.middleman.internal;
     webPort = config.services.slop-broker.web.port;
+    previewPort = config.services.slop-broker.preview.port;
   in
   {
     my = {
@@ -48,10 +49,11 @@
 
       firewall.extraRules = ''
         table inet filter {
-          # Only `middleman`, which publishes it, may reach the web app; `input` (not `wan-tcp`, which
-          # ends in `return`) gets these after everything else
+          # Only `middleman`, which publishes them, may reach the web app and previews; `input` (not
+          # `wan-tcp`, which ends in `return`) gets these after everything else
           chain input {
             ${matchSaddr middleman "tcp dport ${toString webPort} accept"}
+            ${matchSaddr middleman "tcp dport ${toString previewPort} accept"}
           }
         }
       '';
@@ -132,6 +134,11 @@
         };
         # Joining a network asks, and every grant asks again (never leased)
         net = {
+          action = "ask";
+          leases = [ "1h" ];
+        };
+        # Public names are never leased, so each one asks
+        preview = {
           action = "ask";
           leases = [ "1h" ];
         };
@@ -240,6 +247,17 @@
             };
           };
         };
+      };
+
+      # Dev servers in agents' boxes on `*.slop.nul.ie`, published by `middleman`, and behind its
+      # single sign-on on `*.sso.slop.nul.ie`. The broker strips oauth2-proxy's cookies.
+      preview = {
+        enable = true;
+        address = "::";
+        domain = "slop.${lib.my.c.pubDomain}";
+        ssoDomain = "sso.slop.${lib.my.c.pubDomain}";
+        # Hosts `middleman` serves itself, or the SSO domain's own name
+        reservedNames = [ "approve" "sso" ];
       };
 
       # `approve.slop.nul.ie`, published by `middleman`; approvers sign in with Pocket ID

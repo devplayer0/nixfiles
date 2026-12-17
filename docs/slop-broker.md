@@ -128,13 +128,25 @@ secret is `palace/slop-broker-oidc-secret`). See the
 ## `slop.nul.ie`
 
 `slop.nul.ie` replaces `paseo.nul.ie` for the Paseo web app on `middleman` (`paseoWebUi` in
-`vhosts.nix`, `app.baseUrl` in `slop-cannon.nix`), and `*.slop.nul.ie` is reserved for previews.
-The relay stays on `paseo-relay.nul.ie` for now, because existing pairings use that hostname.
+`vhosts.nix`, `app.baseUrl` in `slop-cannon.nix`), and `*.slop.nul.ie` serves
+[previews](#previews). The relay stays on `paseo-relay.nul.ie` for now, because existing pairings
+use that hostname.
 
-Previews on `*.slop.nul.ie` will be same-site with every other `nul.ie` service, so a preview page
-can set cookies on `.nul.ie` and browsers send `SameSite=Lax` cookies (including the SSO session)
-with its requests to other `nul.ie` services. A separate domain would avoid this; `nul.ie` is kept
-for simplicity.
+## Previews
+
+`slop preview` publishes a dev server in an agent's box (see the
+[design](https://git.nul.ie/dev/slop-broker/src/branch/main/docs/design.md#previews)).
+
+- **Serving.** `middleman` serves `*.slop.nul.ie` and `*.sso.slop.nul.ie` with its wildcard
+  certificate and passes requests on to the broker's preview listener on `palace` (port 8096),
+  which only `middleman` can reach. The `*.slop.nul.ie` CNAME covers both domains.
+- **`--auth sso`** previews are on `*.sso.slop.nul.ie`, behind oauth2-proxy for `admins` like
+  other [gated vhosts](sites/colony/shill/containers/middleman.md#sso). Each preview host signs in
+  on its own, which Pocket ID's session turns into a redirect.
+- **Reserved names:** `approve` and `sso`, which public previews can't take.
+- **Same-site.** Previews are same-site with every other `nul.ie` service, so a preview page can
+  set cookies on `.nul.ie`, and browsers send `SameSite=Lax` cookies with its requests to other
+  `nul.ie` services. A separate domain would avoid this; `nul.ie` is kept for simplicity.
 
 ## Rollout
 
@@ -144,6 +156,5 @@ Each step updates this page, the box pages and `AGENTS.md` as it lands.
    `palace`; `castle` and `tower` over SSH; Pocket ID at `id.nul.ie`; the approvals web app;
    secrets; file copies; DNS, with a Cloudflare token of the broker's own for the public zones;
    RIPE Database objects, with the broker's own maintainer API key; tunnels into `lo` and
-   `core`.
-2. **Previews** on `*.slop.nul.ie`, through `middleman`.
-3. **TCP forwards and a cache for VM builds**, if needed.
+   `core`; previews on `*.slop.nul.ie`, through `middleman`.
+2. **TCP forwards and a cache for VM builds**, if needed.

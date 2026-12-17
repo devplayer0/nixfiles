@@ -111,6 +111,16 @@ let
     user_agent_regex = "(Discord|Twitter|Slack)bot";
     action = "ALLOW";
   };
+
+  # `slop-broker`'s previews on `palace`, with upgrades for dev servers' live reloading
+  slopPreview = {
+    locations."/" = {
+      proxyPass = "http://palace.${home.domain}:8096";
+      proxyWebsockets = true;
+      extraConfig = proxyHeaders;
+    };
+    useACMEHost = pubDomain;
+  };
 in
 {
   services.nginx.virtualHosts =
@@ -487,6 +497,14 @@ in
         };
         useACMEHost = pubDomain;
       };
+
+      # `slop-broker`'s previews of agents' dev servers, which it finds by `Host`
+      "*.slop.${pubDomain}" = slopPreview;
+      # Previews with `--auth sso`
+      "*.sso.slop.${pubDomain}" = mkMerge [
+        slopPreview
+        (ssoServer [ "admins" ])
+      ];
 
       "id.${pubDomain}" =
       let

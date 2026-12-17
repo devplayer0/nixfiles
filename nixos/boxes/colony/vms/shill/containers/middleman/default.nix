@@ -176,6 +176,7 @@ in
                     "*.${pubDomain}"
                     "*.s3.${pubDomain}"
                     "*.slop.${pubDomain}"
+                    "*.sso.slop.${pubDomain}"
                   ];
                   dnsProvider = "cloudflare";
                   environmentFile = config.age.secrets."middleman/cloudflare-credentials.conf".path;

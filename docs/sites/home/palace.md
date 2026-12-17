@@ -200,6 +200,9 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
   copied directly from `nix-meister`'s store to deployment targets or to `object` without landing
   in `palace`'s store.
 - `slop ssh` and `slop cp` ask, with five-minute and one-hour leases on offer.
+- Agents can publish dev servers with `slop preview` (see
+  [Previews](../../slop-broker.md#previews)). Each one asks, with a one-hour lease on offer except
+  for public names. The preview listener (port 8096) is open only to `middleman`.
 - Agents can tunnel into `lo` (bridge `lan-lo`) and `core` (`lan-core`) with `slop net`, over their
   requests' own connections. Joining asks, with a one-hour lease on offer, and each timed firewall
   grant asks again.
