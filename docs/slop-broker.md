@@ -122,8 +122,7 @@ may need approval. If the client disconnects, the broker cancels the pending req
 
 `middleman` proxies `approve.slop.nul.ie` to port 8095 on `palace`. Approvers sign in through
 Pocket ID at `id.nul.ie` (client `slop-approve`, restricted to the group `slop-approvers`; its
-secret is `palace/slop-broker-oidc-secret`). Deploys to the routers (`river`, `stream` and
-`estuary`) need a fresh passkey. See the
+secret is `palace/slop-broker-oidc-secret`). See the
 [design](https://git.nul.ie/dev/slop-broker/src/branch/main/docs/design.md#approvals-web-app).
 
 ## `slop.nul.ie`

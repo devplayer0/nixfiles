@@ -220,7 +220,7 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
   which the firewall opens only to `middleman`, the reverse proxy for `approve.slop.nul.ie`.
   Approvers sign in through Pocket ID (client secret in age secret
   `palace/slop-broker-oidc-secret`); its sessions, push subscriptions and push signing key are in
-  `/var/lib/slop-broker/web`. Deploys to the routers need a fresh passkey there.
+  `/var/lib/slop-broker/web`.
 - Requesters and approvers on other boxes log in over SSH as `slop`, whose keys can only run the
   broker's forced command (see
   [Other requesters and approvers](../../slop-broker.md#other-requesters-and-approvers)). The
