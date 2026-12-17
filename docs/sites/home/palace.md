@@ -199,6 +199,7 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
   which the broker reaches over SSH (`services.slop-broker.deploy.builder`). Built store paths are
   copied directly from `nix-meister`'s store to deployment targets or to `object` without landing
   in `palace`'s store.
+- `slop ssh` and `slop cp` ask, with five-minute and one-hour leases on offer.
 - Agents' use of the builder (the `builder` step of `slop deploy` and `slop build`) asks, showing
   the commits and their diff, with a one-hour lease on offer; commits already on `master` don't
   ask. `slop build` then pushes without asking again, while deploys still ask once built.

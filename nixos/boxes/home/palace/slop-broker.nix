@@ -83,6 +83,11 @@
           action = "ask";
           leases = [ "5m" "1h" ];
         };
+        # No more than `ssh` can do; upload leases cover a destination directory
+        cp = {
+          action = "ask";
+          leases = [ "5m" "1h" ];
+        };
         # Approvals show whether the file and its recipients match `master`; reading always asks
         secret = {
           action = "ask";
