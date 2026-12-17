@@ -7,9 +7,6 @@
     # `slop-cannon`'s vsock address; the kernel reports it for every connection from the guest
     slopCannonCid = 3;
 
-    # Home's pair, and colony's
-    routers = [ "river" "stream" "estuary" ];
-
     middleman = allAssignments.middleman.internal;
     webPort = config.services.slop-broker.web.port;
   in
@@ -79,17 +76,7 @@
             }
           ];
         };
-        deploy = {
-          action = "ask";
-          # The routers carry everything else; a bad deploy there is hard to reach and undo
-          rules = map
-            (node: {
-              match.node = node;
-              action = "ask";
-              confirm = "passkey";
-            })
-            routers;
-        };
+        deploy.action = "ask";
         # The source was reviewed for `builder`, and the cache only gets what `palace` built
         build.action = "auto";
         ssh = {
