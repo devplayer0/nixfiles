@@ -55,6 +55,18 @@
       '';
     };
 
+    # Reloads must leave `table bridge slop_broker` alone: flushing it would leave tunnels' TAPs on
+    # their bridges unfiltered. Delete only the tables `my.firewall`'s ruleset defines.
+    networking.nftables = {
+      flushRuleset = false;
+      extraDeletions = ''
+        table inet filter
+        delete table inet filter
+        table inet nat
+        delete table inet nat
+      '';
+    };
+
     services.slop-broker = {
       enable = true;
       timeout = "45m";
