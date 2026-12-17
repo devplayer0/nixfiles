@@ -214,6 +214,8 @@ for their direction. Continue any independent work you can do under the existing
   copying directly from it avoids redundant fetches from upstream caches.
 - `slop build <attr>…` builds a pushed commit's flake attributes into the binary cache.
 - `slop secret keys|read|set|generate|rekey <file>` changes age secrets instead of `ragenix`.
+- `doas slop net up lo|core` attaches a TAP to a home LAN, and `slop net allow` asks for timed
+  firewall grants on it.
 - `slop requests` lists what you have pending or in force; `slop requests end <id>` ends one early.
 - Push your work to a branch and open a pull request with `tea pulls create`; only Dev merges into
   `master`. Git and `tea` use the bot user's token (see

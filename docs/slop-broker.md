@@ -143,6 +143,7 @@ Each step updates this page, the box pages and `AGENTS.md` as it lands.
 1. **Done:** `slop.nul.ie`; the broker core, box queries, SSH transport, deploys and builds on
    `palace`; `castle` and `tower` over SSH; Pocket ID at `id.nul.ie`; the approvals web app;
    secrets; file copies; DNS, with a Cloudflare token of the broker's own for the public zones;
-   RIPE Database objects, with the broker's own maintainer API key.
+   RIPE Database objects, with the broker's own maintainer API key; tunnels into `lo` and
+   `core`.
 2. **Previews** on `*.slop.nul.ie`, through `middleman`.
 3. **TCP forwards and a cache for VM builds**, if needed.
