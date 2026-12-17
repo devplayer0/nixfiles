@@ -3,6 +3,8 @@
   let
     inherit (lib) mapAttrs genAttrs fileContents;
     inherit (lib.my.nft) matchSaddr;
+    inherit (lib.my.net.cidr) host;
+    inherit (lib.my.c.home) prefixes;
 
     # `slop-cannon`'s vsock address; the kernel reports it for every connection from the guest
     slopCannonCid = 3;
@@ -128,6 +130,11 @@
             }
           ];
         };
+        # Joining a network asks, and every grant asks again (never leased)
+        net = {
+          action = "ask";
+          leases = [ "1h" ];
+        };
         # Writes always ask without leases, whatever the policy says
         ripe = {
           action = "ask";
@@ -205,6 +212,33 @@
         maintainers.DEVPLAYER0-MNT = {
           apiKeyFile = config.age.secrets."palace/slop-broker-ripe-credentials".path;
           expires = "2027-12-01";
+        };
+      };
+
+      # Tunnels into home LANs, over the requests' own connections. Each network's pool is a small
+      # static range clear of the routers' DHCP pools and reservations.
+      net = {
+        enable = true;
+        networks = {
+          lo = {
+            bridge = "lan-lo";
+            ipv4 = {
+              subnet = prefixes.lo.v4;
+              pool = "${host 64 prefixes.lo.v4}-${host 79 prefixes.lo.v4}";
+            };
+            ipv6 = {
+              subnet = prefixes.lo.v6;
+              # `::a:0` to `::a:f`
+              pool = "${host (65536*10) prefixes.lo.v6}-${host (65536*10+15) prefixes.lo.v6}";
+            };
+          };
+          core = {
+            bridge = "lan-core";
+            ipv4 = {
+              subnet = prefixes.core.v4;
+              pool = "${host 64 prefixes.core.v4}-${host 79 prefixes.core.v4}";
+            };
+          };
         };
       };
 
