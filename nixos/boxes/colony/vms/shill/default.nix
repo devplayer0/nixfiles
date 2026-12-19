@@ -111,6 +111,23 @@ in
 
             services = {
               fstrim = lib.my.c.colony.fstrimConfig;
+
+              # The media library, read-only for darts (which runs its own Plex); every client user is squashed
+              # to an anonymous user in `jackflix`'s `media` group (gid 2000), which owns the library
+              nfs = {
+                server = {
+                  enable = true;
+                  exports =
+                    let
+                      opts = "ro,all_squash,anongid=2000,no_subtree_check";
+                    in
+                    ''
+                      /mnt/media/library ${prefixes.darts.v4}(${opts}) ${prefixes.darts.v6}(${opts})
+                    '';
+                };
+                # NFSv4 only, so a single TCP port is enough
+                settings.nfsd.vers3 = false;
+              };
             };
 
             systemd.network = {
@@ -176,6 +193,10 @@ in
                 nat.forwardPorts."${allAssignments.estuary.internal.ipv4.address}" = firewallForwards allAssignments;
                 extraRules = ''
                   table inet filter {
+                    chain input {
+                      iifname vms ip saddr ${prefixes.darts.v4} tcp dport 2049 accept
+                      iifname vms ip6 saddr ${prefixes.darts.v6} tcp dport 2049 accept
+                    }
                     chain forward {
                       # Trust that the outer firewall has done the filtering!
                       iifname vms oifname ctrs accept

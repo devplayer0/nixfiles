@@ -23,6 +23,16 @@ LVM-backed host volumes are bind-mounted into the consumers: `/mnt/media` is rea
 `middleman` and read-write in `jackflix`; `/mnt/minio`, `/mnt/garage` and `/mnt/nix-cache` are
 read-write in `object`.
 
+### NFS export for darts
+
+`/mnt/media/library` is exported read-only over NFSv4 to [`darts`](../darts.md), which runs its own
+Plex against it; Plex keeps its metadata on `darts`.
+
+- Only `darts`' addresses (`prefixes.darts`) may connect, on TCP 2049; NFSv3 is off.
+- `all_squash` maps every client user to an anonymous user in `jackflix`'s `media` group, so root on
+  `darts` can read the library but nothing else.
+- `darts` mounts `shill-vm.ams1.int.nul.ie:/mnt/media/library`.
+
 ### Routing
 
 `shill` routes between `vms` and `ctrs`, advertises `estuary` as DNS on `ctrs`, and routes Tailscale
@@ -74,7 +84,7 @@ and SSH is forwarded to it from `shill`'s public IP port 60022.
 
 ## Notable config files
 
-- [`nixos/boxes/colony/vms/shill/default.nix`](../../../../nixos/boxes/colony/vms/shill/default.nix) — VM config, networkd, firewall, `my.containers.instances`.
+- [`nixos/boxes/colony/vms/shill/default.nix`](../../../../nixos/boxes/colony/vms/shill/default.nix) — VM config, networkd, firewall, NFS export, `my.containers.instances`.
 - [`nixos/boxes/colony/vms/shill/containers/default.nix`](../../../../nixos/boxes/colony/vms/shill/containers/default.nix) — container imports.
 - [`nixos/boxes/colony/vms/shill/containers-ext.nix`](../../../../nixos/boxes/colony/vms/shill/containers-ext.nix) — the `jam` nspawn container.
 - [`nixos/modules/containers.nix`](../../../../nixos/modules/containers.nix) — the `my.containers` module.

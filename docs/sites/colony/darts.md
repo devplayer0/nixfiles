@@ -18,6 +18,8 @@ and doesn't manage it.
   - `root`, thin-provisioned on the NVMe pool.
   - `darts-ext`, linear storage on the 18 TB HDD.
   - `darts-data`, thin-provisioned in `hdds-tpool`, for personal data that needs redundancy.
+- Reads the media library from `shill` over a read-only NFS export, for its own Plex (see
+  [`shill`'s NFS export](shill/README.md#nfs-export-for-darts)).
 
 ## Network assignments
 
