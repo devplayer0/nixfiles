@@ -50,7 +50,7 @@ def update_pin() -> bytes:
         lock = LOCK.read_bytes()
 
         rev = locked_source(lock)["rev"]
-        if wanted is None or rev == wanted:
+        if wanted is None or rev.startswith(wanted):
             return lock
 
         print(f"openwrt-feeds is at {rev[:12]}, waiting for {wanted[:12]} ({attempt}/{MIRROR_ATTEMPTS})")

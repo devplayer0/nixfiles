@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       rev:
-        description: openwrt-feeds revision to wait for (leave blank to take the latest)
+        description: openwrt-feeds revision (or a prefix of it) to wait for; leave blank to take the latest
         required: false
         default: ""
 
