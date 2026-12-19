@@ -154,9 +154,13 @@ in
               (mkVLAN "lan-hi" vlans.hi)
               (mkVLAN "lan-lo-phy" vlans.lo)
               {
-                "25-lan-core".netdevConfig = {
-                  Name = "lan-core";
-                  Kind = "bridge";
+                "25-lan-core" = {
+                  netdevConfig = {
+                    Name = "lan-core";
+                    Kind = "bridge";
+                  };
+                  # Forward LLDP (`01:80:c2:00:00:0e`), so `slop net` tunnels see the switch
+                  bridgeConfig.GroupForwardMask = 16384;
                 };
               }
               {

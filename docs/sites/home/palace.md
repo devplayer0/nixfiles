@@ -208,6 +208,9 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
   grant asks again.
   - Tunnels get addresses from small static pools (`.64` to `.79` of each, and `::a:0/124` on
     `lo`), clear of the routers' DHCP pools.
+  - `lan-core` forwards LLDP to `01:80:c2:00:00:0e` (`GroupForwardMask`), which Linux bridges
+    otherwise keep, so a tunnel on `core` hears `jim`. `huginn` and `unifi` see `jim` as a
+    neighbour through it too.
   - The firewall deletes only its own tables when it reloads (`flushRuleset = false`), because
     flushing everything would remove the broker's `table bridge slop_broker` and leave tunnels
     unfiltered.
