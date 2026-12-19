@@ -53,4 +53,5 @@ in
 
   # Configuration applied at runtime, including to boxes whose firmware isn't built here
   openwrt-config-fergal = config.mkConfig "fergal" [ ./fergal/config.nix ];
+  openwrt-config-wave = config.mkConfig "wave" [ ./wave/config.nix ];
 }

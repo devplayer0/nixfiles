@@ -8,6 +8,7 @@ rollback. The code is in [`openwrt/config/`](../openwrt/config/); each box has i
 | Output | Box | Status |
 |---|---|---|
 | `openwrt-config-fergal` | [fergal](sites/colony/fergal.md) | Applied |
+| `openwrt-config-wave` | [wave](sites/home/aps.md#wave-cudy-ax3000-openwrt) | Declared, not applied yet |
 
 This is separate from the [OpenWrt images](deployment.md#openwrt-images). The image fixes the
 packages and the config only changes `/etc/config`, so it also works on boxes whose firmware isn't

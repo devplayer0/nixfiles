@@ -139,6 +139,16 @@ stock-side flashing is done from a browser, not headless.
 
 ### On-device config notes
 
+The UCI configuration below is also declared in
+[`openwrt/wave/config.nix`](../../../openwrt/wave/config.nix) (see
+[`openwrt-config.md`](../../openwrt-config.md)), but not applied yet. Its Wi-Fi keys are seeded in
+`/etc/nixfiles/secrets` on wave. It differs from what is running in two places:
+
+- The firewall drops the stock `wan` zone and rules.
+- dnsmasq is disabled, so wave resolves through the routers directly. Disabling it on a running box
+  leaves `/tmp/resolv.conf` pointing at `127.0.0.1` until the next boot, so reboot wave once the
+  apply is confirmed.
+
 #### Wireless packages
 
 The package manager is `apk`, not `opkg`. Wi-Fi uses the full `wpad-mbedtls` package so all SSIDs
@@ -150,7 +160,7 @@ the mac80211 interfaces in a start/teardown loop that reloads cannot recover; re
   **channel 36 / HE160** (any 160 MHz block in IE is DFS; ch36 has the shortest ~60 s CAC).
 - Bridge: `br-lan` with `vlan_filtering`, single port `eth0` — tagged `110/120`, untagged/PVID
   VLAN 1 (= native/core). SSIDs attach via `network` = `lo`/`untrusted` (= `br-lan.110`/`.120`).
-- Dumb-AP: no DHCP pools, `odhcpd.maindhcp=0`, `delegate=0` on the L3 interfaces.
+- Dumb-AP: no DHCP pools, dnsmasq disabled, `delegate=0` on the L3 interfaces.
 - **MTU:** all interfaces are **1500**. The `mtk_eth_soc` 2.5 GbE (`eth0`) caps at **2026 bytes**
   (`ip link set eth0 mtu 9000` → `SIOCSIFMTU: Invalid argument`), so `wave` can't join `hi`'s jumbo
   (9000) fabric like `vibe` does — which is precisely **why `wave` is managed on `lo`, not `hi`**
