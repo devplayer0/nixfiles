@@ -50,4 +50,7 @@ in
     packages = fergal.packages ++ [ "luci-app-sfp-info" ];
   });
   openwrt-fergal-release = mkImage (fergal // { inherit release; });
+
+  # Configuration applied at runtime, including to boxes whose firmware isn't built here
+  openwrt-config-fergal = config.mkConfig "fergal" [ ./fergal/config.nix ];
 }

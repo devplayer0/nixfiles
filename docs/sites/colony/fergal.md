@@ -7,6 +7,8 @@ An 8-port SFP+ switch running OpenWrt, bought to sit in front of
 - **Source:** firmware built by this flake — [`openwrt/default.nix`](../../../openwrt/default.nix)
 - **Host:** bare metal
 - **OS:** OpenWrt (snapshot), configured through UCI rather than RouterOS or a UniFi controller
+- **Config:** declared in [`openwrt/fergal/config.nix`](../../../openwrt/fergal/config.nix) and
+  applied as described in [`openwrt-config.md`](../../openwrt-config.md)
 
 ## Hardware
 
@@ -118,3 +120,5 @@ that doesn't preserve them, so clear the old `known_hosts` entry afterwards.
 ## Notable config files
 
 - [`openwrt/default.nix`](../../../openwrt/default.nix) — image definition and baked-in package list.
+- [`openwrt/fergal/config.nix`](../../../openwrt/fergal/config.nix) — UCI configuration (`system`,
+  `dropbear`, `network`, `prometheus-node-exporter-lua`).

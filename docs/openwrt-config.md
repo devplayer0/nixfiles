@@ -5,6 +5,10 @@ rollback. The code is in [`openwrt/config/`](../openwrt/config/); each box has i
 `openwrt/<box>/config.nix`, built by the `openwrt-config-<box>` output in
 [`openwrt/default.nix`](../openwrt/default.nix).
 
+| Output | Box | Status |
+|---|---|---|
+| `openwrt-config-fergal` | [fergal](sites/colony/fergal.md) | Applied |
+
 This is separate from the [OpenWrt images](deployment.md#openwrt-images). The image fixes the
 packages and the config only changes `/etc/config`, so it also works on boxes whose firmware isn't
 built here.
