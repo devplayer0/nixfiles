@@ -1,8 +1,7 @@
 { lib, ... }:
 let
-  inherit (lib.my) net;
   inherit (lib.my.c) networkd;
-  inherit (lib.my.c.home) domain vlans prefixes vips vlanDns roceBootModules;
+  inherit (lib.my.c.home) domain vlans vlanDns roceBootModules;
 in
 {
   imports = [ ./vms.nix ];
@@ -11,19 +10,6 @@ in
     system = "x86_64-linux";
     nixpkgs = "mine";
     home-manager = "mine";
-
-    assignments = lib.my.withPub { name = "castle"; index = 1; block = lib.my.c.as211024.blocks.v4.home; } {
-      inherit domain;
-      ipv4 = {
-        address = net.cidr.host 40 prefixes.hi.v4;
-        mask = 22;
-        gateway = vips.hi.v4;
-      };
-      ipv6 = {
-        iid = "::3:1";
-        address = net.cidr.host (65536*3+1) prefixes.hi.v6;
-      };
-    };
 
     configuration = { lib, pkgs, modulesPath, config, systems, assignments, allAssignments, ... }:
       let

@@ -1,38 +1,12 @@
 { lib, ... }:
 let
-  inherit (lib.my) net;
   inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.britway) prefixes domain pubV4 assignedV6;
+  inherit (lib.my.c.britway) domain assignedV6;
 in
 {
   nixos.systems.britway = {
     system = "x86_64-linux";
     nixpkgs = "mine";
-
-    assignments = {
-      vultr = {
-        inherit domain;
-        ipv4 = {
-          address = pubV4;
-          mask = 23;
-          gateway = "45.76.140.1";
-        };
-        ipv6 = {
-          iid = "::1";
-          address = "2001:19f0:7402:128b::1";
-        };
-      };
-      mesh = {
-        name = "mesh.britway";
-        domain = "lon1.${lib.my.c.as211024.domain}";
-        ipv4 = {
-          address = net.cidr.host 5 prefixes.mesh.v4;
-          mask = net.cidr.length prefixes.mesh.v4;
-          gateway = null;
-        };
-        ipv6.address = net.cidr.host ((2*65536*65536*65536) + 1) prefixes.mesh.v6;
-      };
-    };
 
     configuration = { lib, pkgs, modulesPath, config, assignments, allAssignments, ... }:
       let
