@@ -31,6 +31,8 @@ Not every box fits this pattern, but **colony** and **home** are organised this 
   installer through partitioning, the box config, `do-install` and documentation.
 - [`openwrt-flash.md`](openwrt-flash.md) — guided procedure for flashing a flake-built image onto an
   OpenWrt box, from the build through pre-flight, `sysupgrade` and verification.
+- [`openwrt-config.md`](openwrt-config.md) — declarative UCI configuration for the OpenWrt boxes,
+  applied with an automatic rollback.
 - [`reference/dns.md`](reference/dns.md) — generated forward and reverse DNS record reference.
 - [`reference/nixos-options.md`](reference/nixos-options.md) — generated per-option reference for
   the custom `my.*` NixOS modules.

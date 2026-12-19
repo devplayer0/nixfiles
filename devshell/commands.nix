@@ -140,6 +140,12 @@ in
       command = ''nix build "''${@:2}" ".#nixosConfigurations.\"$1\".config.system.build.toplevel"'';
     }
     {
+      name = "openwrt-config";
+      category = "tasks";
+      help = "Diff, apply or confirm an OpenWrt box's declarative configuration";
+      command = ''exec ${pkgs.python3.interpreter} ${./openwrt-config.py} "$@"'';
+    }
+    {
       name = "check-system";
       category = "utilities";
       help = "Evaluate NixOS configuration (check validity without building)";

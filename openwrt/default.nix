@@ -1,12 +1,19 @@
 { pkgs, inputs }:
-# Firmware for the OpenWrt boxes. They are not NixOS and are not deployed by this flake - these
-# outputs only build a sysupgrade image, which is then flashed by hand (see the box's docs page).
+# Firmware and configuration for the OpenWrt boxes. They are not NixOS and are not deployed by this
+# flake: images are flashed by hand (see the box's docs page) and configuration is applied over SSH
+# (see `docs/openwrt-config.md`).
 #
 # Baking packages into the image is the only reliable way to have them: OpenWrt's package server
 # keeps just the current build of each feed, so a box installing packages at runtime is broken as
 # soon as the feed moves on from the firmware it is running.
 let
   inherit (inputs) openwrt-feeds;
+
+  config = import ./config {
+    inherit (pkgs) lib;
+    inherit pkgs;
+    rev = inputs.self.shortRev or inputs.self.dirtyShortRev or "unknown";
+  };
 
   # Fallback to the release branch. Snapshot tracks OpenWrt main, which is where the rtl930x target
   # is actually being developed; the release runs a much older kernel. Both are pinned by

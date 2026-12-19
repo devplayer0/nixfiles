@@ -277,6 +277,9 @@ one with `nix build .#openwrt-fergal`; the result holds the `-squashfs-sysupgrad
 plus a package manifest and an SBOM. Getting it onto the box is a guided procedure of its own —
 see [`openwrt-flash.md`](openwrt-flash.md).
 
+Their UCI configuration is declared separately and applied at runtime, with an automatic rollback;
+see [`openwrt-config.md`](openwrt-config.md).
+
 Packages are baked into the image rather than installed on the box. OpenWrt's package server keeps
 only the current build of each feed, so a box that installs packages at runtime stops being able to
 do so as soon as the feed moves on from the firmware it is running. Adding a package means editing
