@@ -20,6 +20,7 @@ pair, and everything clients touch (gateway, DNS) is a floating VIP that follows
 | [`slop-cannon`](slop-cannon.md) | Coding agents, driven remotely through Paseo; on `untrusted` | VM on `palace` |
 | [`nix-meister`](nix-meister.md) | `slop-broker` Nix builder; on `untrusted` | VM on `palace` |
 | [`castle`](castle.md) | Workstation / gaming desktop | physical |
+| [`castle-ci`](castle-ci.md) | Gitea Actions runner while `castle` is on; on `untrusted` | VM on `castle` |
 
 ## Router VIPs
 

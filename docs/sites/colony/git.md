@@ -43,6 +43,8 @@ One Docker-mode instance (`main-docker`) on podman (privileged, `podman` network
   shorter default marks long builds as failed while the runner keeps working on them.
 - The action cache lives on a dedicated disk (`/var/cache/gitea-runner`).
 - Executes the repo's own `.gitea/workflows/ci.yaml`.
+- [`castle-ci`](../home/castle-ci.md) registers a runner with the same labels (and a host-mode
+  `nix-kvm` label) while `castle` is powered on.
 
 ### nginx and Anubis
 

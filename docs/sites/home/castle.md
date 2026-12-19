@@ -42,6 +42,21 @@ up `et100g`/`lan-hi` with `roceBootModules`; the running network keeps
 `KeepConfiguration=static` so networkd does not drop the storage address. The root filesystem is a
 size-limited tmpfs (`my.tmproot`).
 
+### CI VM
+
+`castle` runs [`castle-ci`](castle-ci.md), a Gitea Actions runner VM, while it is powered on. The
+guest is built with `castle`'s config, so deploying `castle` updates it.
+
+| VM | vCPUs | RAM | Disk | Network |
+|---|---|---|---|---|
+| [`castle-ci`](castle-ci.md) | 16c × 2t (overcommitted) | 32 GiB, ballooned | `nvmeof/castle-ci` LV, plus a read-only image of the guest's system | `lan-untrusted` bridge |
+
+- `vm@castle-ci` has a low CPU and IO weight, so the desktop wins under contention.
+- The VM doesn't restart when `castle` switches; restart `vm@castle-ci` to boot a new guest
+  system.
+- The `lan-untrusted` bridge holds `lan-ut-phy` (VLAN 120 on `et100g`) and the VM's TAP device.
+  `castle` itself has no address on it.
+
 ### Other configuration
 
 Both firewalls are disabled on this trusted `hi` desktop. Other settings include `binfmt`
@@ -56,6 +71,8 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 
 - `et100g` (100G, MTU 9000) carries `lan-hi` (the `hi` assignment, also pinned by a kea
   reservation on its MAC) and `lan-lo`.
+- `lan-ut-phy` (VLAN 120) is bridged to the [`castle-ci`](castle-ci.md) VM only, with no
+  address on `castle`.
 - `lan-lo` is a secondary network attachment: DHCPv4 with `UseGateway`/`UseDNS` off and RAs
   accepted with gateway/DNS use off — present for reaching `lo` devices, never a default route.
 - `pub` is a `dummy` interface holding the box's
@@ -83,6 +100,8 @@ is armed, the patched driver clears `IGC_PHPM_DIS_100_D3` on suspend/shutdown so
 
 - [`nixos/boxes/home/castle/default.nix`](../../../nixos/boxes/home/castle/default.nix) — box
   config: netboot/NVMe-oF boot, 100G networking, GUI/audio, virtualisation.
+- [`nixos/boxes/home/castle/ci-vm.nix`](../../../nixos/boxes/home/castle/ci-vm.nix) — the
+  `castle-ci` guest and the VM that runs it.
 - [`nixos/boxes/home/castle/igc-wol.nix`](../../../nixos/boxes/home/castle/igc-wol.nix) —
   out-of-tree `igc` module override installed under `updates/`.
 - [`nixos/boxes/home/castle/igc-wol-allow-100mbps.patch`](../../../nixos/boxes/home/castle/igc-wol-allow-100mbps.patch)

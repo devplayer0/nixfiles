@@ -5,6 +5,8 @@ let
   inherit (lib.my.c.home) domain vlans prefixes vips vlanDns roceBootModules;
 in
 {
+  imports = [ ./ci-vm.nix ];
+
   nixos.systems.castle = {
     system = "x86_64-linux";
     nixpkgs = "mine";
