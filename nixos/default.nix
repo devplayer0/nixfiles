@@ -8,7 +8,10 @@ let
 
   cfg = config.nixos;
 
-  allAssignments = (mapAttrs (_: c: c.assignments) cfg.systems) // (foldAttrs (c: all: all // c) { } (mapAttrsToList (_: c: c.extraAssignments) cfg.systems));
+  allAssignments =
+    (mapAttrs (_: c: c.assignments) cfg.systems) //
+    (foldAttrs (c: all: all // c) { } (mapAttrsToList (_: c: c.extraAssignments) cfg.systems)) //
+    cfg.inventory.assignments;
 
   mkSystem =
     {
@@ -218,11 +221,13 @@ let
     config = {
       home-manager = mkDefault config'.nixpkgs;
       hmNixpkgs = mkDefault config'.nixpkgs;
+      # Systems in the network inventory get their assignments from it
+      assignments = mkIf (cfg.inventory.assignments ? ${name}) (mkDefault cfg.inventory.assignments.${name});
     };
   };
 in
 {
-  imports = [ modules/_list.nix ];
+  imports = [ modules/_list.nix ./inventory ];
 
   options = with lib.types; {
     nixos = {
@@ -264,7 +269,10 @@ in
         assertion = dupIPs == [ ];
         message = "Duplicate assignments: ${toString dupIPs}";
       }
-    ];
+    ] ++ mapAttrsToList (name: c: {
+      assertion = cfg.inventory.assignments ? ${name} -> c.assignments == cfg.inventory.assignments.${name};
+      message = "System `${name}` is in the network inventory, so it can't also declare `assignments`";
+    }) cfg.systems;
 
     nixos = {
       inherit allAssignments optionsDoc;

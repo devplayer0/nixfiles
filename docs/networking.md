@@ -42,6 +42,25 @@ Two pieces of machinery consume assignments:
   the system name) and `networking.domain` to `assignments.internal.domain`. The shared
   `network` module sets a fallback domain of `int.nul.ie` for boxes without one.
 
+## Network inventory
+
+Assignments are being replaced by a centralised network inventory in
+[`nixos/inventory/`](../nixos/inventory): one file per site, plus `mesh.nix` for the AS211024 mesh.
+It is evaluated at the top level of the flake, outside any NixOS config. The migration is in
+progress and tracked in #157; so far only `britway`, `britnet` and `castle` are in it.
+
+- **`nixos.inventory.networks.<name>`** — a network's prefixes, site, domain, MTU, VLAN, kind and
+  gateway (a host on the network, or a literal address for a gateway outside the inventory).
+- **`nixos.inventory.hosts.<name>`** — a host's addresses by network (`onLink.<network>`: an IPv4 host
+  index and an IPv6 suffix or SLAAC token), prefixes routed to it (`routed`) and DNS names. Each
+  address takes the network's domain, MTU, prefix lengths and gateway unless it overrides them.
+- Duplicate addresses or DNS names across hosts fail evaluation.
+
+The inventory generates the assignments of the hosts in it, so `allAssignments` and each box's
+`assignments` argument are unchanged for consumers. To move a box over, add a `hosts.<name>` entry
+to its site's file (and any networks it needs), remove `assignments` from its box file, and check
+that `nix eval --json .#nixfiles.config.nixos.allAssignments` gives the same output as before.
+
 ## Box assignments
 
 Every box's `assignments` (plus the routers' floating VIP `extraAssignments`), grouped first by site
