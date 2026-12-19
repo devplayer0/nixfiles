@@ -214,6 +214,7 @@
         nixos/boxes/home/castle
         nixos/boxes/britway
         nixos/boxes/britnet.nix
+        nixos/boxes/ci-runner
         # Disabled while out of service
         # nixos/boxes/kelder
 
