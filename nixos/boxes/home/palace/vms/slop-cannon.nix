@@ -27,7 +27,7 @@ in
     configuration = { lib, modulesPath, config, pkgs, assignments, ... }:
     let
       inherit (builtins) toJSON;
-      inherit (lib) mkMerge;
+      inherit (lib) concatStringsSep mkMerge mkOverride;
       inherit (lib.my) networkdAssignment;
 
       agentUser = "slop-cannon";
@@ -311,6 +311,16 @@ in
           services = {
             paseo = {
               unitConfig.RequiresMountsFor = agentHome;
+              # Paseo's module (with `mkForce`) puts the setuid wrappers after the system profile, so
+              # agents would get the store's `doas`; use a login shell's order
+              environment.PATH = mkOverride 40 (concatStringsSep ":" [
+                "/run/wrappers/bin"
+                "${agentHome}/.nix-profile/bin"
+                "${agentHome}/.local/state/nix/profile/bin"
+                "/etc/profiles/per-user/${agentUser}/bin"
+                "/nix/var/nix/profiles/default/bin"
+                "/run/current-system/sw/bin"
+              ]);
               serviceConfig.EnvironmentFile = paseoPasswordFile;
               # Don't interrupt running agents on deploy; restart by hand when convenient
               restartIfChanged = false;

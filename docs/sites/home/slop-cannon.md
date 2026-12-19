@@ -97,7 +97,9 @@ Antigravity through `agy acp`.
 - The fork also compacts an idle Claude agent with a large context shortly before its one-hour
   prompt cache expires, as Claude Code does in a terminal. It is on by default and set with
   `agents.idleCompaction` (see the fork's `public-docs/configuration.md`).
-- The daemon runs the `jj` from the system and user profiles on its `PATH`.
+- The daemon's `PATH` has a login shell's order: the setuid wrappers (`doas`), then the user and
+  system profiles, whose `jj` it runs. Paseo's module would put the wrappers after the system
+  profile, so `slop-cannon.nix` overrides it.
 - Runs as `slop-cannon`, so agents use that user's logins and settings, with `~/.paseo` as
   `PASEO_HOME`.
 - The daemon password comes from the age secret `slop-cannon/paseo.env`. To read it for a new
