@@ -53,6 +53,8 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
   - `slop-cannon.h.nul.ie` resolves to the public address, and
     `untrusted.slop-cannon.h.nul.ie` to the `untrusted` one.
 - The VM shares layer 2 with other clients on the `untrusted` VLAN.
+- `slop net up` adds a TAP per tunnel (`slop-<network>`). The broker's grants filter what
+  reaches it, so the VM's firewall accepts everything arriving on `slop-*`.
 - Builds use the guest's own Nix daemon and store, behind the same filter.
 
 ## Storage

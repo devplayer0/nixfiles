@@ -196,6 +196,16 @@ in
         my = {
           server.enable = true;
 
+          # `slop net` tunnels arrive filtered by the broker's grants; dropping unsolicited traffic
+          # again here would hide what an approver granted
+          firewall.extraRules = ''
+            table inet filter {
+              chain input {
+                iifname "slop-*" accept
+              }
+            }
+          '';
+
           # Root inside this VM belongs to the agents, so it gets no shared secrets: in particular
           # not `user-passwd.txt`
           user = {
