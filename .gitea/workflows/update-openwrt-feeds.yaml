@@ -1,0 +1,48 @@
+name: Update openwrt-feeds
+
+on:
+  # Dispatched by openwrt-feeds' `Update feeds` workflow after it pushes a refresh
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: openwrt-feeds revision to wait for (leave blank to take the latest)
+        required: false
+        default: ""
+
+concurrency:
+  group: update-openwrt-feeds
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/master'
+
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+          persist-credentials: false
+
+      - uses: DeterminateSystems/determinate-nix-action@v3
+        with:
+          github-token: ${{ secrets.GH_PULL_TOKEN }}
+          extra-conf: |
+            sandbox-fallback = false
+            accept-flake-config = true
+
+            # Keep these in sync with flake.nix.
+            extra-substituters = https://nix-cache.nul.ie https://cache.numtide.com https://nix-community.cachix.org
+            extra-trusted-public-keys = nix-cache.nul.ie-1:BzH5yMfF4HbzY1C977XzOxoPhEc9Zbu39ftPkUbH+m4= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+
+      - name: Update the pin, cache the images' sources and open the PR
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          HARMONIA_SSH_KEY: ${{ secrets.HARMONIA_SSH_KEY }}
+          OPENWRT_FEEDS_REV: ${{ inputs.rev }}
+        run: >-
+          nix shell .#nixpkgs.unstable.x86_64-linux.python3
+          --command python3 ci/update-openwrt-feeds.py

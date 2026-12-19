@@ -10,17 +10,16 @@ Expects `nix-eval-jobs` on PATH.
 import json
 import os
 import re
-import struct
 import subprocess
 import sys
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from harmonia import PUSH, link_farm_export
+
 
 SYSTEM = "x86_64-linux"
-PUSH = "ci/push-to-cache.sh"
-NIX_EXPORT_MAGIC = 0x4558494E  # "NIXE"
 
 # Every evaluation worker first pays for a shared evaluation of the flake (a
 # few GiB), so keep workers alive for several jobs. workers * memory is the
@@ -128,53 +127,6 @@ def build(pending: list[tuple[str, str, str, str | None]]) -> tuple[bool, dict[s
     return ok, built
 
 
-def _nix_u64(value: int) -> bytes:
-    return struct.pack("<Q", value)
-
-
-def _nix_bytes(data: bytes) -> bytes:
-    pad = (-len(data)) % 8
-    return _nix_u64(len(data)) + data + (b"\x00" * pad)
-
-
-def _nix_strings(items: list[str]) -> bytes:
-    return _nix_u64(len(items)) + b"".join(_nix_bytes(item.encode()) for item in items)
-
-
-def link_farm_export(outputs: dict[str, str], work: Path) -> bytes:
-    """Build a `nix-store --export` stream for a link farm of all outputs.
-
-    Importing this directly into Harmonia's store records references to every
-    output without realizing unchanged closures on the runner.
-    """
-    farm_dir = work / "ci"
-    farm_dir.mkdir()
-
-    for key, path in sorted(outputs.items()):
-        link = farm_dir / key
-        link.parent.mkdir(parents=True, exist_ok=True)
-        os.symlink(path, link)
-
-    out_path = subprocess.check_output(
-        ["nix", "store", "add", "--dry-run", "--name", "ci", str(farm_dir)],
-        text=True,
-    ).strip()
-    nar = subprocess.check_output(["nix-store", "--dump", str(farm_dir)])
-    references = sorted(set(outputs.values()))
-
-    # `nix-store --import` wire format: 1, NAR, "NIXE", path, refs, deriver, has_sig(0), 0
-    return (
-        _nix_u64(1)
-        + nar
-        + _nix_u64(NIX_EXPORT_MAGIC)
-        + _nix_bytes(out_path.encode())
-        + _nix_strings(references)
-        + _nix_bytes(b"")
-        + _nix_u64(0)
-        + _nix_u64(0)
-    )
-
-
 def main():
     allow_ifd = os.environ.get("CI_IFD_REQUIRED", "false") == "true"
     nix_options = ["--option", "allow-import-from-derivation", str(allow_ifd).lower()]
@@ -225,7 +177,7 @@ def main():
 
         with group("Update cache profile"):
             export = link_farm_export(cached | built, work)
-            subprocess.run([PUSH, "--update-profile"], input=export, check=True)
+            subprocess.run([PUSH, "--update-profile", "nixfiles"], input=export, check=True)
 
 
 if __name__ == "__main__":

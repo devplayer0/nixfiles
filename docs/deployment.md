@@ -302,9 +302,19 @@ The `openwrt-feeds` input exists to stop that:
   across `nixpkgs` upgrades even after OpenWrt overwrites them upstream.
 - **Separate repository.** The generated files run to hundreds of thousands of lines and are
   rewritten wholesale on each refresh, which is why they live in their own repository rather than
-  here. Regenerate and push that repository with `nix run .#update` (or its `Update feeds`
-  workflow), then refresh this flake's pin with `nix flake update openwrt-feeds`; adding a release
-  or target means adding it to that repository's `pins` first.
+  here. Adding a release or target means adding it to that repository's `pins` first.
+
+Pinned hashes only stay buildable while OpenWrt still serves those exact files, and snapshot
+replaces packages within days. So refresh the pin through that repository's `Update feeds`
+workflow: it dispatches [openwrt-feeds updates](#openwrt-feeds-updates) here, which caches every
+image's `sources` straight away and proposes the new pin. Refreshing by hand (`nix run .#update`
+there, then `nix flake update openwrt-feeds` here) works too, but nothing is cached until an image
+is next built, and by then its packages may have changed upstream.
+
+A package only a branch adds (one no image on `master` uses) isn't cached by the update. Build that
+branch's image and its `sources` soon after rebasing onto a new pin, for example with
+`slop build packages.x86_64-linux.<image> packages.x86_64-linux.<image>.sources`. Building the image
+alone caches just the image, not the packages it was assembled from.
 
 ## CI
 
@@ -324,7 +334,8 @@ derivation disabled. It then runs
 
 The script works in stages:
 
-- **Collect garbage.** It deletes cache-profile generations older than their retention period,
+- **Collect garbage.** It deletes generations older than their retention period from the cache's
+  profiles (`nixfiles`, and `openwrt-feeds` for [openwrt-feeds updates](#openwrt-feeds-updates)),
   then collects unreachable paths so a full cache cannot prevent collection from being reached.
   Paths pushed by `slop build` survive collection through their own GC roots (see
   [`slop-broker.md`](slop-broker.md#binary-cache)).
@@ -388,6 +399,27 @@ versions leave that branch alone.
 the update commit using the flake's caches. The updater dispatches the build explicitly
 because Gitea suppresses automatic workflow events from its job token. The updater needs
 the repository's Actions token limits to allow writes to code, pull requests and Actions.
+
+### openwrt-feeds updates
+
+[`update-openwrt-feeds.yaml`](../.gitea/workflows/update-openwrt-feeds.yaml) runs
+[`ci/update-openwrt-feeds.py`](../ci/update-openwrt-feeds.py) on `master`. The `openwrt-feeds`
+repository's `Update feeds` workflow dispatches it after pushing a refresh, passing the new
+revision; it can also be run by hand, which takes the latest revision.
+
+- **Pin.** It updates the `openwrt-feeds` input, waiting for the GitHub mirror to reach the
+  dispatched revision. If `master` already pins it, it closes any open update PR and stops.
+- **Cache.** It builds every image that has a `sources` output, pushes everything that built to
+  Harmonia, and roots it in the cache's `openwrt-feeds` profile. This happens minutes after the
+  refresh, before OpenWrt replaces the pinned packages. Once the PR merges, `ci.yaml` roots the
+  same paths in `nixfiles`.
+- **PR.** It commits the lock file on `automation/openwrt-feeds` and opens or updates its PR,
+  with the revision comparison and a result for each image. A failed image still gets a PR, but
+  fails the run.
+
+The dispatch needs a `NIXFILES_DISPATCH_TOKEN` Actions secret in `openwrt-feeds`, a token allowed
+to run this repository's workflows; without it, the feeds workflow warns and this one must be
+dispatched by hand.
 
 ### `update-docs.yaml`
 

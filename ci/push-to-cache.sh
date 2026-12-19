@@ -10,11 +10,19 @@ remote_cmd() {
   ssh -i "$SSH_KEY" "$SSH_HOST" env HOME=/run/harmonia NIX_REMOTE="$REMOTE_STORE" "$@"
 }
 
+# Profiles rooting cached paths: `nixfiles` for the CI build of `master`, `openwrt-feeds` for
+# OpenWrt image sources cached when the feed pin moves.
+PROFILES="nixfiles openwrt-feeds"
+
 collect_garbage() {
   echo "Collecting garbage..."
-  remote_cmd nix-env \
-    -p "$REMOTE_STORE"/nix/var/nix/profiles/nixfiles \
-    --delete-generations 60d
+  for profile in $PROFILES; do
+    if remote_cmd test -e "$REMOTE_STORE/nix/var/nix/profiles/$profile"; then
+      remote_cmd nix-env \
+        -p "$REMOTE_STORE/nix/var/nix/profiles/$profile" \
+        --delete-generations 60d
+    fi
+  done
   remote_cmd nix-collect-garbage
 }
 
@@ -23,6 +31,15 @@ check_missing() {
 }
 
 update_profile() {
+  profile="$1"
+  case " $PROFILES " in
+    *" $profile "*) ;;
+    *)
+      echo "Unknown cache profile: $profile" >&2
+      exit 1
+      ;;
+  esac
+
   echo "Importing link farm..."
   farm=$(remote_cmd nix-store --import)
   if [ -z "$farm" ]; then
@@ -30,8 +47,8 @@ update_profile() {
     exit 1
   fi
 
-  echo "Updating profile to $farm..."
-  remote_cmd nix-env -p "$REMOTE_STORE"/nix/var/nix/profiles/nixfiles --set "$farm" </dev/null
+  echo "Updating profile $profile to $farm..."
+  remote_cmd nix-env -p "$REMOTE_STORE/nix/var/nix/profiles/$profile" --set "$farm" </dev/null
 }
 
 umask_old=$(umask)
@@ -52,7 +69,7 @@ case "${1-}" in
     exit
     ;;
   --update-profile)
-    update_profile
+    update_profile "${2:?--update-profile needs a profile name}"
     exit
     ;;
 esac
