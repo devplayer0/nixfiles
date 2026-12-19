@@ -77,6 +77,7 @@ h.nul.ie
 │   ├── river ── primary router VM (PPPoE / Digiweb WAN)
 │   ├── cellar ─ NVMe-oF / SPDK storage target VM
 │   ├── sfh ──── container host VM ("shill from home")
+│   │   ├── doorman ─ reverse proxy for home's public services (container)
 │   │   ├── hass ── Home Assistant + Frigate + MQTT (container)
 │   │   └── unifi ─ UniFi controller (container)
 │   ├── slop-cannon ─ coding agents via Paseo (VM, on untrusted)

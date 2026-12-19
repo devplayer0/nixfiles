@@ -3,7 +3,7 @@ let
   inherit (builtins) attrNames elemAt;
   inherit (lib.my) net;
   inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.home) prefixes vips routers;
+  inherit (lib.my.c.home) prefixes vips routers routersPubV4;
 
   name = elemAt routers index;
   otherIndex = 1 - index;
@@ -101,6 +101,26 @@ in
                 end
 
                 return false
+              end
+
+              -- `doorman` by its own address rather than `river`'s port forward, which a client on
+              -- `hi` can't use: the reply would come straight from `doorman`. Here rather than in
+              -- `preresolve`, which doesn't see names reached through a CNAME.
+              doormanName = "http.${config.networking.domain}"
+              function postresolve(dq)
+                local records = dq:getRecords()
+                local changed = false
+                for _, dr in pairs(records) do
+                  if dr.type == pdns.A and dr.name:equal(doormanName) then
+                    dr:changeContent("${allAssignments.doorman.hi.ipv4.address}")
+                    changed = true
+                  end
+                end
+
+                if changed then
+                  dq:setRecords(records)
+                end
+                return changed
               end
 
               for line in io.lines("${./dns-blocklist.txt}") do
@@ -225,6 +245,12 @@ in
             ${elemAt routers 0} IN AAAA ${allAssignments."${elemAt routers 0}".mesh.ipv6.address}
             ${elemAt routers 1} IN AAAA ${allAssignments."${elemAt routers 1}".mesh.ipv6.address}
             boot IN CNAME river-hi.${config.networking.domain}.
+
+            ; `doorman`, the home reverse proxy, through `river`'s port forwards (the recursor gives
+            ; our clients its own address); public `nul.ie` names CNAME here so they resolve
+            ; without colony
+            http IN A ${elemAt routersPubV4 0}
+            http IN AAAA ${allAssignments.doorman.hi.ipv6.address}
 
             @ IN NS ns1
             @ IN NS ns2

@@ -20,7 +20,8 @@ it; for how it works, read the repository's
 | [`castle`](sites/home/castle.md) | Agents there are a requester over SSH; Dev also approves from it over SSH |
 | [`tower`](mobile/tower.md) | Submits requests over SSH |
 | [`object`](sites/colony/shill/containers/object.md) | The binary cache that `slop build` pushes to |
-| [`middleman`](sites/colony/shill/containers/middleman.md) | Publishes the approvals web app at `approve.slop.nul.ie`, Pocket ID at `id.nul.ie` and Paseo's web app at `slop.nul.ie` |
+| [`doorman`](sites/home/sfh/containers/doorman.md) | Publishes the approvals web app at `approve.slop.nul.ie`, previews and Paseo's web app at `slop.nul.ie` |
+| [`middleman`](sites/colony/shill/containers/middleman.md) | Runs Pocket ID at `id.nul.ie`, which the approvals web app and SSO previews sign in with |
 
 `palace`'s configuration is [`palace/slop-broker.nix`](../nixos/boxes/home/palace/slop-broker.nix):
 the requesters, the `agent` policy they share, the secrets, and the web app settings. Its SSH
@@ -50,7 +51,7 @@ target once it's merged.
     `services.slop-broker-cache` and `programs.slop`.
 - **Persistence:** [`tmproot.nix`](../nixos/modules/tmproot.nix) keeps `/var/lib/slop-broker` and
   the builder's home when those services are enabled.
-- **Firewall:** the web app's port is open only to `middleman`, in `palace`'s configuration.
+- **Firewall:** the web app's port is open only to `doorman`, in `palace`'s configuration.
 - **Agents:** `my.agents.slop` (in the shared `agents` home-manager module) installs `slop` and adds
   the guide (`share/slop-broker/slop-tools.md`) as a Claude rule (`~/.claude/rules/slop.md`) and
   as Codex's `AGENTS.md`. `slop-cannon` enables it, allows `Bash(slop:*)` in Claude and keeps the
@@ -120,14 +121,14 @@ may need approval. If the client disconnects, the broker cancels the pending req
 
 ## Approvals web app
 
-`middleman` proxies `approve.slop.nul.ie` to port 8095 on `palace`. Approvers sign in through
+`doorman` proxies `approve.slop.nul.ie` to port 8095 on `palace`. Approvers sign in through
 Pocket ID at `id.nul.ie` (client `slop-approve`, restricted to the group `slop-approvers`; its
 secret is `palace/slop-broker-oidc-secret`). See the
 [design](https://git.nul.ie/dev/slop-broker/src/branch/main/docs/design.md#approvals-web-app).
 
 ## `slop.nul.ie`
 
-`slop.nul.ie` replaces `paseo.nul.ie` for the Paseo web app on `middleman` (`paseoWebUi` in
+`slop.nul.ie` replaces `paseo.nul.ie` for the Paseo web app on `doorman` (`paseoWebUi` in
 `vhosts.nix`, `app.baseUrl` in `slop-cannon.nix`), and `*.slop.nul.ie` serves
 [previews](#previews). The relay stays on `paseo-relay.nul.ie` for now, because existing pairings
 use that hostname.
@@ -137,11 +138,11 @@ use that hostname.
 `slop preview` publishes a dev server in an agent's box (see the
 [design](https://git.nul.ie/dev/slop-broker/src/branch/main/docs/design.md#previews)).
 
-- **Serving.** `middleman` serves `*.slop.nul.ie` and `*.sso.slop.nul.ie` with its wildcard
+- **Serving.** `doorman` serves `*.slop.nul.ie` and `*.sso.slop.nul.ie` with its wildcard
   certificate and passes requests on to the broker's preview listener on `palace` (port 8096),
-  which only `middleman` can reach. The `*.slop.nul.ie` CNAME covers both domains.
+  which only `doorman` can reach. The `*.slop.nul.ie` CNAME covers both domains.
 - **`--auth sso`** previews are on `*.sso.slop.nul.ie`, behind oauth2-proxy for `admins` like
-  other [gated vhosts](sites/colony/shill/containers/middleman.md#sso). Each preview host signs in
+  other [gated vhosts](sites/home/sfh/containers/doorman.md#sso). Each preview host signs in
   on its own, which Pocket ID's session turns into a redirect.
 - **Reserved names:** `approve` and `sso`, which public previews can't take.
 - **Same-site.** Previews are same-site with every other `nul.ie` service, so a preview page can
@@ -156,5 +157,5 @@ Each step updates this page, the box pages and `AGENTS.md` as it lands.
    `palace`; `castle` and `tower` over SSH; Pocket ID at `id.nul.ie`; the approvals web app;
    secrets; file copies; DNS, with a Cloudflare token of the broker's own for the public zones;
    RIPE Database objects, with the broker's own maintainer API key; tunnels into `lo` and
-   `core`; previews on `*.slop.nul.ie`, through `middleman`.
+   `core`; previews on `*.slop.nul.ie`, through `doorman`.
 2. **TCP forwards and a cache for VM builds**, if needed.

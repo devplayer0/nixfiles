@@ -51,6 +51,7 @@ back through the VM handoffs to the physical switch connections.
 
 | Container | Role |
 |---|---|
+| [`doorman`](containers/doorman.md) | Reverse proxy for public services at home, Paseo relay |
 | [`hass`](containers/hass.md) | Home Assistant + Frigate + MQTT |
 | [`huginn`](containers/huginn.md) | Home monitoring scraper (`vmagent`, `blackbox_exporter`, `snmp_exporter`) |
 | [`unifi`](containers/unifi.md) | UniFi controller |

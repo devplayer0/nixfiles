@@ -383,13 +383,15 @@ blocks access to colony, where the home prefixes are trusted across the mesh.
   before `forward`, whose ICMP rules would otherwise let pings through.
 - `filter-untrusted` then accepts `wan` and `mesh` (IPv6 Internet transit) and rejects the
   rest.
+- Both let port forwards (`ct status dnat`) through, so `untrusted` reaches them as the Internet
+  does (such as [`doorman`](sites/home/sfh/containers/doorman.md#ingress) on `river`'s address).
 - Rejecting rather than dropping makes clients fall back from colony's IPv6 addresses (such as
   `git.nul.ie`'s) to IPv4 immediately.
 - Replies to connections from `hi` and `lo` are allowed, so trusted boxes can still reach
   `untrusted` hosts. From outside, only SSH to boxes with a
   [public address](#public-addresses-on-boxes) gets in.
 - Traffic to the routers themselves goes through the same `input` rules as `wan`.
-- **One exception:** `slop-cannon` may reach SSH on `palace`, to make requests to
+- **`slop-broker`:** `slop-cannon` may also reach SSH on `palace`, to make requests to
   [`slop-broker`](../slop-broker.md).
 - Clients on `untrusted` share layer 2 with each other; the routers can't filter that.
 - [`slop-cannon`](sites/home/slop-cannon.md) and [`nix-meister`](sites/home/nix-meister.md) use
@@ -431,7 +433,9 @@ The VM on `palace` runs Digiweb PPPoE directly on VLAN 10 (`vlans.pon-isp`), tru
 over its RSTP `lan` bridge. `dave` is the normal carrying path; `jim` provides the redundant path.
 The VLAN interface is named `wan-pon-isp`; VLAN ID 141 with that name is reserved for a future
 translation scheme. MTU 1508 preserves a 1500-byte PPP session, IPCP
-requests the static address, and the `pppd` hooks own `wan-online.target`. `wan-pon-ont` (VLAN 140)
+requests the static address, and the `pppd` hooks own `wan-online.target`. The static address
+also carries the `http` and `https` forwards to
+[`doorman`](sites/home/sfh/containers/doorman.md#ingress). `wan-pon-ont` (VLAN 140)
 reaches the ONT management subnet at `192.168.100.0/24`, where `river` takes `.100`.
 
 #### `stream`

@@ -208,6 +208,7 @@ in
             instances = {
               unifi = {};
               huginn = {};
+              doorman = {};
               hass = {
                 bindMounts = {
                   "/mnt/frigate" = {

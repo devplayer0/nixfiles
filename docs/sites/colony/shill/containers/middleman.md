@@ -3,7 +3,8 @@
 The front-end reverse proxy for the colony's public web services — the single ingress that
 `estuary` DNATs HTTP/HTTPS (and Matrix federation on `:8448`) to. Terminates TLS with wildcard
 certificates it issues itself, runs the Pocket ID identity provider with oauth2-proxy in front of
-gated vhosts, and runs a librespeed backend and a Paseo relay.
+gated vhosts, and runs a librespeed backend. Services whose origin is at home are published by
+[`doorman`](../../../home/sfh/containers/doorman.md) instead, so they don't depend on colony.
 
 - **Source:** [`shill/containers/middleman/`](../../../../../nixos/boxes/colony/vms/shill/containers/middleman)
   (`default.nix`, `auth.nix`, `vhosts.nix`)
@@ -29,8 +30,7 @@ also waits for `colony-psql` through `systemdAwaitPostgres`, avoiding an early-b
   SSHes to `pdns-file-records@estuary-vm` to set the record in each zone's `_acme-challenge`
   child zone, which only `estuary` serves. `ams1.int.nul.ie` is the default `useACMEHost`
   certificate internally.
-- `nul.ie`, `*.nul.ie`, `*.s3.nul.ie`, `*.slop.nul.ie` and `*.sso.slop.nul.ie` (for `slop-broker`
-  previews) use Cloudflare DNS. A `postRun` hook copies renewed material to the `mail` VM and runs
+- `nul.ie`, `*.nul.ie` and `*.s3.nul.ie` use Cloudflare DNS. A `postRun` hook copies renewed material to the `mail` VM and runs
   `mailcow-ssl-reload` there.
 - Renewal reloads nginx; the `acme` group owns the secret files and includes the nginx user.
 
@@ -61,15 +61,18 @@ switch.
 ### SSO
 
 [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) signs users in with Pocket ID (client
-`sso`) for vhosts with no sign-in of their own.
+`sso`) for vhosts with no sign-in of their own. The shared `my.sso` module
+([`sso.nix`](../../../../../nixos/modules/sso.nix)) runs it, here and on
+[`doorman`](../../../home/sfh/containers/doorman.md#sso).
 
-- `ssoServer [ <groups> ]` in `vhosts.nix` gates a vhost with nginx `auth_request`, allowing
-  members of any of the given Pocket ID groups. The gated vhosts currently allow `admins`.
+- A vhost's `sso.groups` gates it with nginx `auth_request`, allowing members of any of the given
+  Pocket ID groups. The gated vhosts currently allow `admins`.
 - Each gated vhost serves oauth2-proxy's `/oauth2/` endpoints itself. Its session cookie is
   host-only, so other `.nul.ie` sites never receive it. Pocket ID's own session turns signing in
   to another gated vhost into a redirect.
-- The `sso` client's callback URLs are derived from the gated vhosts. The wildcard vhost for
-  `slop-broker`'s SSO previews gives a wildcard callback URL (`https://*.sso.slop.nul.ie/...`),
+- The `sso` client's callback URLs are derived from the gated vhosts (`my.sso.callbackURLs`).
+  `doorman` has its own client, `sso-home`, declared here from its gated vhosts, so deploy
+  `middleman` after gating a vhost on `doorman`. The wildcard vhost for `slop-broker`'s SSO previews gives a wildcard callback URL (`https://*.sso.slop.nul.ie/...`),
   which Pocket ID matches against any host under it; every such host is that vhost.
 - An SSO preview's dev server is the one gated backend that runs an agent's code, so it would
   receive the session cookie; `slop-broker` strips oauth2-proxy's cookies (`ssoCookies`) from
@@ -79,7 +82,7 @@ switch.
   the next check; someone removed from a group loses access once their access token expires (an
   hour at most, Pocket ID's default).
 - A location in a gated vhost with its own `add_header` would drop the refreshed session cookie
-  that `ssoServer` passes on.
+  that the gate passes on.
 - Its client secret and cookie secret are in the env file `middleman/oauth2-proxy.env`.
 - `id.nul.ie` resolves to the container itself, so oauth2-proxy reaches Pocket ID through the
   local nginx.
@@ -100,21 +103,6 @@ Anubis via the shared `my.anubis` module (`services.nginx.virtualHosts.<name>.an
 
 The frontend and backend are published as `speed.nul.ie` and `librespeed.ams1.int.nul.ie`, both
 proxied to `localhost:8989`.
-
-### Paseo relay
-
-[`paseo-relay`](https://github.com/getpaseo/paseo-relay) (the `my.paseo-relay` module, package
-`pkgs/paseo-relay.nix`) relays end-to-end encrypted traffic between Paseo daemons and the Paseo
-app, in place of Paseo's hosted relay.
-
-- Single node with no Erlang distribution, listening on `127.0.0.1:4000` and published as
-  `paseo-relay.nul.ie`. It keeps no state, so a restart only drops connections.
-- The relay can't read or forge messages, so the vhost is open to the world. Its Prometheus
-  `/metrics` is not exposed; `/health` and `/ready` are.
-- `slop.nul.ie` serves Paseo's web app as static files, taken from the same patched Paseo package
-  (our Jujutsu fork) as the daemon, so deploy it together with
-  [`slop-cannon`](../../../home/slop-cannon.md). Pairing links from our daemon point there, and the app connects through the relay,
-  so nothing from `paseo.sh` is needed in the browser.
 
 ## Network assignments
 
@@ -155,16 +143,9 @@ protected by [Anubis](#anubis).
 | `mc-map-kink.nul.ie` | `kinkcraft-oci:8100` | Minecraft map ([`whale2`](../../whale2.md#game-servers)); **Anubis** |
 | `speed.nul.ie` | `localhost:8989` | librespeed; **Anubis** (weighs `/backend/` regardless of UA) |
 | `librespeed.ams1.int.nul.ie` | `localhost:8989` | librespeed on the internal domain (internal wildcard cert) |
-| `paseo-relay.nul.ie` | `localhost:4000` | Paseo relay; websockets with long timeouts; `/metrics` blocked |
-| `slop.nul.ie` | static Paseo web app | falls back to `index.html`; precompressed files served as-is |
-| `approve.slop.nul.ie` | `palace.h.nul.ie:8095` | [`slop-broker`](../../../../slop-broker.md#approvals-web-app)'s approvals web app, which handles sign-in itself (Pocket ID) |
-| `*.slop.nul.ie` | `palace.h.nul.ie:8096` | [`slop-broker`](../../../../slop-broker.md#previews)'s previews of agents' dev servers, found by `Host`; WebSockets |
-| `*.sso.slop.nul.ie` | `palace.h.nul.ie:8096` | the same, for previews with `--auth sso`; **SSO** |
 | `md.nul.ie` | `object-ctr:3000` | HedgeDoc; websockets; **Anubis** (allows embed bots, weighs `/download`, `/pdf`, `/slide`) |
 | `pb.nul.ie` | `object-ctr:8088` | wastebin; **Anubis** |
 | `photos.nul.ie` | `jackflix-ctr:2342` | PhotoPrism; websockets |
-| `pront.nul.ie` | `stream-hi.h.nul.ie:5000` | OctoPrint on the home network ([`stream`](../../../home/stream.md)); `/webcam/` → `:5050`; **SSO** |
-| `hass.nul.ie` | `hass-ctr.h.nul.ie:8123` | [Home Assistant](../../../home/sfh/containers/hass.md) (home network); websockets |
 | `hass-john.nul.ie` | `john-valorant-tun.ams1.int.nul.ie:8123` | remote Home Assistant over the point-to-point tunnel; websockets |
 | `garage.nul.ie` | `object-ctr:3903` | Garage built-in web admin UI and admin API (admin-token auth; `/metrics` blocked) |
 | `mastodon.s3.nul.ie` | `object-ctr:3902` / `object-ctr:3900` | Mastodon bucket: unauthenticated `GET`/`HEAD` routed to Garage `s3_web` (`:3902`), authenticated S3 API requests to `s3_api` (`:3900`) |
@@ -173,7 +154,7 @@ protected by [Anubis](#anubis).
 
 ## Notable config files
 
-- [`nixos/boxes/colony/vms/shill/containers/middleman/default.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/middleman/default.nix) — container definition: nginx, ACME, librespeed, Paseo relay, secrets
+- [`nixos/boxes/colony/vms/shill/containers/middleman/default.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/middleman/default.nix) — container definition: nginx, ACME, librespeed, secrets
 - [`nixos/boxes/colony/vms/shill/containers/middleman/auth.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/middleman/auth.nix) — Pocket ID, its declared groups and clients, oauth2-proxy
-- [`nixos/boxes/colony/vms/shill/containers/middleman/vhosts.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/middleman/vhosts.nix) — all virtual hosts, the `ssoServer` helper, and the `.well-known` tree
+- [`nixos/boxes/colony/vms/shill/containers/middleman/vhosts.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/middleman/vhosts.nix) — all virtual hosts and the `.well-known` tree
 - [`nixos/boxes/colony/vms/shill/containers/middleman/default.html`](../../../../../nixos/boxes/colony/vms/shill/containers/middleman/default.html) — default vhost landing page

@@ -9,7 +9,7 @@
     # `slop-cannon`'s vsock address; the kernel reports it for every connection from the guest
     slopCannonCid = 3;
 
-    middleman = allAssignments.middleman.internal;
+    doorman = allAssignments.doorman.hi;
     webPort = config.services.slop-broker.web.port;
     previewPort = config.services.slop-broker.preview.port;
   in
@@ -49,11 +49,11 @@
 
       firewall.extraRules = ''
         table inet filter {
-          # Only `middleman`, which publishes them, may reach the web app and previews; `input` (not
+          # Only `doorman`, which publishes them, may reach the web app and previews; `input` (not
           # `wan-tcp`, which ends in `return`) gets these after everything else
           chain input {
-            ${matchSaddr middleman "tcp dport ${toString webPort} accept"}
-            ${matchSaddr middleman "tcp dport ${toString previewPort} accept"}
+            ${matchSaddr doorman "tcp dport ${toString webPort} accept"}
+            ${matchSaddr doorman "tcp dport ${toString previewPort} accept"}
           }
         }
       '';
@@ -253,18 +253,18 @@
         };
       };
 
-      # Dev servers in agents' boxes on `*.slop.nul.ie`, published by `middleman`, and behind its
+      # Dev servers in agents' boxes on `*.slop.nul.ie`, published by `doorman`, and behind its
       # single sign-on on `*.sso.slop.nul.ie`. The broker strips oauth2-proxy's cookies.
       preview = {
         enable = true;
         address = "::";
         domain = "slop.${lib.my.c.pubDomain}";
         ssoDomain = "sso.slop.${lib.my.c.pubDomain}";
-        # Hosts `middleman` serves itself, or the SSO domain's own name
+        # Hosts `doorman` serves itself, or the SSO domain's own name
         reservedNames = [ "approve" "sso" ];
       };
 
-      # `approve.slop.nul.ie`, published by `middleman`; approvers sign in with Pocket ID
+      # `approve.slop.nul.ie`, published by `doorman`; approvers sign in with Pocket ID
       web = {
         enable = true;
         address = "::";

@@ -375,6 +375,12 @@ in
               nat = {
                 enable = true;
                 externalInterface = "wan";
+                # `doorman`, the home reverse proxy, on `river`'s static address. Only `river`'s:
+                # `doorman` replies through the VIP holder, which is `river` while it's up.
+                forwardPorts."${elemAt routersPubV4 0}" = map (port: {
+                  inherit port;
+                  dst = allAssignments.doorman.hi.ipv4.address;
+                }) [ "http" "https" ];
               };
               extraRules =
               let
@@ -402,6 +408,7 @@ in
                   chain routing-tcp {
                     # Every box with a public address
                     ${matchDaddr (map (as: as.pub) (lib.my.pubAssignments { inherit allAssignments; block = pubV4; })) "tcp dport ssh accept"}
+                    ${matchDaddr aa.doorman.hi "tcp dport { http, https } accept"}
 
                     return
                   }
@@ -419,11 +426,14 @@ in
                   chain untrusted-internal {
                     ct state established,related return
                     ${untrustedToBroker "return"}
+                    # Port forwards are as open to `untrusted` as to the Internet
+                    ct status dnat return
                     ${lib.my.c.internalNets.nftReject}
                   }
                   chain filter-untrusted {
                     oifname { wan, mesh } accept
                     ${untrustedToBroker "accept"}
+                    ct status dnat accept
                     reject with icmpx admin-prohibited
                   }
 

@@ -108,10 +108,11 @@ mkDashboard {
       ];
     })
 
-    (row "oauth2-proxy (middleman)")
+    (row "oauth2-proxy (middleman & doorman)")
     (stat {
       title = "oauth2-proxy Up";
       expr = "up{job=\"oauth2-proxy\"}";
+      legend = "{{instance}}";
       w = 6;
       mappings = upDownMappings;
       thresholds = upDownThresholds;
@@ -119,17 +120,20 @@ mkDashboard {
     (stat {
       title = "Resident Memory";
       expr = "process_resident_memory_bytes{job=\"oauth2-proxy\"}";
+      legend = "{{instance}}";
       unit = "bytes";
       w = 6;
     })
     (stat {
       title = "Open FDs";
       expr = "process_open_fds{job=\"oauth2-proxy\"}";
+      legend = "{{instance}}";
       w = 6;
     })
     (stat {
       title = "CPU Usage";
       expr = "rate(process_cpu_seconds_total{job=\"oauth2-proxy\"}[5m])";
+      legend = "{{instance}}";
       unit = "percentunit";
       w = 6;
     })
@@ -167,7 +171,7 @@ mkDashboard {
       ];
     })
 
-    (row "Paseo Relay (middleman)")
+    (row "Paseo Relay (doorman)")
     (stat {
       title = "Relay Ready";
       expr = "paseo_relay_ready{job=\"paseo-relay\"}";

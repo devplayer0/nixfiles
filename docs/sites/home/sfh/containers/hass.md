@@ -23,11 +23,11 @@ integrations. A `hass-cli` wrapper uses a token from `my.secrets` to reach the l
   assignment) — records both restreamed cameras with a short retention policy; detection is
   disabled. Its local Prometheus endpoint (`127.0.0.1:5000/api/metrics`) is proxied on
   `_monitoring_vts` at `/frigate` and scraped by [`huginn`](huginn.md).
-- External access is via `https://hass.nul.ie` through the `middleman` reverse proxy;
-  internally it's `hass-ctr.h.nul.ie`. Home Assistant's HTTP settings (port `8123`, forwarded
-  headers and `middleman`'s addresses as trusted proxies) live in the UI under Settings › System
-  › Network, stored in `.storage/http`, not in Nix. Update the trusted proxies there if
-  `middleman`'s addresses change, or logins through the proxy will fail.
+- External access is via `https://hass.nul.ie` through the [`doorman`](doorman.md) reverse
+  proxy; internally it's `hass-ctr.h.nul.ie`. Home Assistant's HTTP settings (port `8123`,
+  forwarded headers and `doorman`'s addresses as trusted proxies) live in the UI under Settings ›
+  System › Network, stored in `.storage/http`, not in Nix. Update the trusted proxies there if
+  `doorman`'s addresses change, or logins through the proxy will fail.
 - Not a deploy-rs target (`my.deploy.enable = false`) — it's rendered via `my.asContainer` and
   started by `sfh`'s `my.containers.instances`.
 

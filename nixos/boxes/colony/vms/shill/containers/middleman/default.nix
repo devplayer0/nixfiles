@@ -86,21 +86,7 @@ in
               };
             };
 
-            paseo-relay.enable = true;
-
             monitoring.extraTargets = [
-              {
-                job = "paseo-relay";
-                port = config.my.monitoring.exporters.nginxVts.port;
-                path = "/paseo-relay";
-                openFirewall = false;
-              }
-              {
-                job = "oauth2-proxy";
-                port = config.my.monitoring.exporters.nginxVts.port;
-                path = "/oauth2-proxy";
-                openFirewall = false;
-              }
               {
                 job = "pocket-id";
                 port = config.my.monitoring.exporters.nginxVts.port;
@@ -175,8 +161,6 @@ in
                   extraDomainNames = [
                     "*.${pubDomain}"
                     "*.s3.${pubDomain}"
-                    "*.slop.${pubDomain}"
-                    "*.sso.slop.${pubDomain}"
                   ];
                   dnsProvider = "cloudflare";
                   environmentFile = config.age.secrets."middleman/cloudflare-credentials.conf".path;
@@ -237,14 +221,6 @@ in
 
               virtualHosts."_monitoring_vts" = mkIf (config.my.monitoring.enable && config.my.monitoring.exporters.nginxVts.enable) {
                 locations = {
-                  "= /paseo-relay" = {
-                    proxyPass = "http://127.0.0.1:${toString config.my.paseo-relay.port}/metrics";
-                    extraConfig = "access_log off;";
-                  };
-                  "= /oauth2-proxy" = {
-                    proxyPass = "http://127.0.0.1:44180/metrics";
-                    extraConfig = "access_log off;";
-                  };
                   "= /pocket-id" = {
                     proxyPass = "http://127.0.0.1:${toString config.services.pocket-id.settings.OTEL_EXPORTER_PROMETHEUS_PORT}/metrics";
                     extraConfig = "access_log off;";

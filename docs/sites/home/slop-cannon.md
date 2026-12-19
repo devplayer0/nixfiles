@@ -42,9 +42,10 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
   as `untrusted`'s DHCP and RAs hand out; the routers' resolvers aren't reachable from
   `untrusted`.
 - The routers keep `untrusted` to the Internet, except SSH to `palace` for `slop-broker` (see
-  [Untrusted clients](../../networking.md#untrusted-clients)). `git.nul.ie` and
-  `paseo-relay.nul.ie` resolve to colony IPv6 addresses, which are rejected, so Gitea and the
-  Paseo relay fall back to IPv4 immediately.
+  [Untrusted clients](../../networking.md#untrusted-clients)). `git.nul.ie` resolves to a colony
+  IPv6 address and `paseo-relay.nul.ie` to a home one, which are rejected, so Gitea and the
+  Paseo relay fall back to IPv4 immediately. The relay's IPv4 address is a port forward on
+  `river`, which `untrusted` may use like the Internet.
 - SSH:
   - From `hi` and `lo` through the routers.
   - From the Internet to the VM's public address (a routed /32 on a `pub` dummy interface,
@@ -129,14 +130,14 @@ from the app don't survive a restart. It:
 ### Connectivity
 
 - The daemon listens on `127.0.0.1:6767` only. The phone app and the browser reach it through our
-  relay on [`middleman`](../colony/shill/containers/middleman.md#paseo-relay)
-  (`paseo-relay.nul.ie`).
+  relay on [`doorman`](sfh/containers/doorman.md) (`paseo-relay.nul.ie`).
 - Traffic through the relay is end-to-end encrypted between the app and the daemon; the relay sees
   only addresses, timing and sizes. The pairing QR code or link is the trust anchor; treat it like a
   password. Switching relays means re-pairing.
 - Push notifications go from the daemon to Expo's push service (`exp.host`), one outbound request
   per notification carrying its text.
-- `middleman` serves the static web app on `slop.nul.ie`. The daemon's own web UI stays off.
+- `doorman` serves the static web app on `slop.nul.ie`, from the same Paseo package as the daemon,
+  so deploy them together. The daemon's own web UI stays off.
 
 ### State
 

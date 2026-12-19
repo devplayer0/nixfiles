@@ -204,7 +204,7 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
 - `slop ssh` and `slop cp` ask, with five-minute and one-hour leases on offer.
 - Agents can publish dev servers with `slop preview` (see
   [Previews](../../slop-broker.md#previews)). Each one asks, with a one-hour lease on offer except
-  for public names. The preview listener (port 8096) is open only to `middleman`.
+  for public names. The preview listener (port 8096) is open only to `doorman`.
 - Agents can tunnel into `lo` (bridge `lan-lo`) and `core` (`lan-core`) with `slop net`, over their
   requests' own connections. Joining asks, with a one-hour lease on offer, and each timed firewall
   grant asks again.
@@ -235,7 +235,7 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
   - `slop-approve log` shows recent requests, answers and results from the audit log
     (`/var/lib/slop-broker/audit.sqlite`, also in the journal).
 - The [approvals web app](../../slop-broker.md#approvals-web-app) listens on TCP port 8095,
-  which the firewall opens only to `middleman`, the reverse proxy for `approve.slop.nul.ie`.
+  which the firewall opens only to `doorman`, the reverse proxy for `approve.slop.nul.ie`.
   Approvers sign in through Pocket ID (client secret in age secret
   `palace/slop-broker-oidc-secret`); its sessions, push subscriptions and push signing key are in
   `/var/lib/slop-broker/web`.

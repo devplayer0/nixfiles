@@ -3,49 +3,12 @@ let
   inherit (builtins) attrValues concatMap filter head mapAttrs toJSON;
   inherit (lib) mkMerge mkDefault genAttrs flatten concatStringsSep concatMapStrings hasSuffix optional optionalAttrs splitString unique;
   inherit (lib.my) net;
-  inherit (lib.my.c) pubDomain home;
+  inherit (lib.my.c) pubDomain;
   inherit (lib.my.c.nginx) proxyHeaders;
   inherit (config.networking) domain;
 
   dualStackListen' = l: map (addr: l // { inherit addr; }) [ "0.0.0.0" "[::]" ];
   dualStackListen = ll: flatten (map dualStackListen' ll);
-
-  # Gate a vhost behind oauth2-proxy, for members of any of the given Pocket ID groups. The
-  # session cookie is host-only, so other `.nul.ie` sites never see it; Pocket ID's own session
-  # makes signing in to the next gated vhost a redirect.
-  oauth2Proxy = config.services.oauth2-proxy.httpAddress;
-  ssoServer = groups: {
-    locations = {
-      "^~ /oauth2/" = {
-        proxyPass = oauth2Proxy;
-        extraConfig = ''
-          auth_request off;
-          ${proxyHeaders}
-          # Where to return after signing in; on a 401 this is still the original request
-          proxy_set_header X-Auth-Request-Redirect $request_uri;
-        '';
-      };
-      # A literal `proxy_pass`: `proxyPass` sets `$nix_proxy_target`, which this subrequest would
-      # overwrite for the main request too
-      "= /oauth2/auth".extraConfig = ''
-        proxy_pass ${oauth2Proxy}/oauth2/auth?allowed_groups=${concatStringsSep "," groups};
-        internal;
-        auth_request off;
-        proxy_pass_request_body off;
-        proxy_set_header Content-Length "";
-        ${proxyHeaders}
-      '';
-    };
-    # A location with its own `add_header` would drop the refreshed cookie
-    extraConfig = ''
-      auth_request /oauth2/auth;
-      error_page 401 = /oauth2/start;
-
-      # Pass on the session cookie when a check refreshes it
-      auth_request_set $sso_cookie $upstream_http_set_cookie;
-      add_header Set-Cookie $sso_cookie;
-    '';
-  };
 
   mkWellKnown = type: content: pkgs.writeTextFile {
     name = "well-known-${type}";
@@ -65,10 +28,6 @@ let
       }))
     ];
   };
-  # Paseo's web app, which connects to daemons through the relay
-  paseoWebUi = pkgs.runCommand "paseo-web-ui-${pkgs.paseo.version}" { } ''
-    cp -r ${pkgs.paseo}/lib/paseo/packages/server/dist/server/web-ui "$out"
-  '';
 
   wellKnown = {
     "/.well-known/" = {
@@ -110,16 +69,6 @@ let
     name = "allow-embed-bots";
     user_agent_regex = "(Discord|Twitter|Slack)bot";
     action = "ALLOW";
-  };
-
-  # `slop-broker`'s previews on `palace`, with upgrades for dev servers' live reloading
-  slopPreview = {
-    locations."/" = {
-      proxyPass = "http://palace.${home.domain}:8096";
-      proxyWebsockets = true;
-      extraConfig = proxyHeaders;
-    };
-    useACMEHost = pubDomain;
   };
 in
 {
@@ -274,43 +223,35 @@ in
         useACMEHost = pubDomain;
       };
 
-      "torrents.${pubDomain}" = mkMerge [
-        {
-          locations."/".proxyPass = "http://jackflix-ctr.${domain}:9091";
-          useACMEHost = pubDomain;
-        }
-        (ssoServer [ "admins" ])
-      ];
+      "torrents.${pubDomain}" = {
+        locations."/".proxyPass = "http://jackflix-ctr.${domain}:9091";
+        useACMEHost = pubDomain;
+        sso.groups = [ "admins" ];
+      };
 
-      "jackett.${pubDomain}" = mkMerge [
-        {
-          locations."/".proxyPass = "http://jackflix-ctr.${domain}:9117";
-          useACMEHost = pubDomain;
-        }
-        (ssoServer [ "admins" ])
-      ];
-      "radarr.${pubDomain}" = mkMerge [
-        {
-          locations."/" = {
-            proxyPass = "http://jackflix-ctr.${domain}:7878";
-            proxyWebsockets = true;
-            extraConfig = proxyHeaders;
-          };
-          useACMEHost = pubDomain;
-        }
-        (ssoServer [ "admins" ])
-      ];
-      "sonarr.${pubDomain}" = mkMerge [
-        {
-          locations."/" = {
-            proxyPass = "http://jackflix-ctr.${domain}:8989";
-            proxyWebsockets = true;
-            extraConfig = proxyHeaders;
-          };
-          useACMEHost = pubDomain;
-        }
-        (ssoServer [ "admins" ])
-      ];
+      "jackett.${pubDomain}" = {
+        locations."/".proxyPass = "http://jackflix-ctr.${domain}:9117";
+        useACMEHost = pubDomain;
+        sso.groups = [ "admins" ];
+      };
+      "radarr.${pubDomain}" = {
+        locations."/" = {
+          proxyPass = "http://jackflix-ctr.${domain}:7878";
+          proxyWebsockets = true;
+          extraConfig = proxyHeaders;
+        };
+        useACMEHost = pubDomain;
+        sso.groups = [ "admins" ];
+      };
+      "sonarr.${pubDomain}" = {
+        locations."/" = {
+          proxyPass = "http://jackflix-ctr.${domain}:8989";
+          proxyWebsockets = true;
+          extraConfig = proxyHeaders;
+        };
+        useACMEHost = pubDomain;
+        sso.groups = [ "admins" ];
+      };
       # estuary's Routinator: only its web UI and the API the UI uses. The bulk exports,
       # metrics and logs are heavy for the router or not meant for the public.
       "rpki.${pubDomain}" =
@@ -456,56 +397,6 @@ in
         useACMEHost = pubDomain;
       };
 
-      "paseo-relay.${pubDomain}" = {
-        locations = {
-          "/" = {
-            proxyPass = "http://127.0.0.1:${toString config.my.paseo-relay.port}";
-            proxyWebsockets = true;
-            extraConfig = ''
-              ${proxyHeaders}
-              proxy_read_timeout 1h;
-              proxy_send_timeout 1h;
-            '';
-          };
-          "= /metrics".return = "404";
-        };
-        useACMEHost = pubDomain;
-      };
-      "slop.${pubDomain}" = {
-        root = paseoWebUi;
-        extraConfig = ''
-          gzip_static on;
-          brotli_static on;
-        '';
-        locations = {
-          "/".tryFiles = "$uri $uri/ /index.html";
-          "= /index.html".extraConfig = ''
-            add_header Cache-Control "no-store";
-          '';
-          "/_expo/".extraConfig = ''
-            add_header Cache-Control "public, max-age=31536000, immutable";
-          '';
-        };
-        useACMEHost = pubDomain;
-      };
-
-      # `slop-broker`'s approvals web app, which handles sign-in itself
-      "approve.slop.${pubDomain}" = {
-        locations."/" = {
-          proxyPass = "http://palace.${home.domain}:8095";
-          extraConfig = proxyHeaders;
-        };
-        useACMEHost = pubDomain;
-      };
-
-      # `slop-broker`'s previews of agents' dev servers, which it finds by `Host`
-      "*.slop.${pubDomain}" = slopPreview;
-      # Previews with `--auth sso`
-      "*.sso.slop.${pubDomain}" = mkMerge [
-        slopPreview
-        (ssoServer [ "admins" ])
-      ];
-
       "id.${pubDomain}" =
       let
         # API keys (including `pocket-id-sync`'s admin key) only work from inside
@@ -567,29 +458,6 @@ in
         useACMEHost = pubDomain;
       };
 
-      "pront.${pubDomain}" = mkMerge [
-        {
-          locations."/" = {
-            proxyPass = "http://stream-hi.${home.domain}:5000";
-            proxyWebsockets = true;
-            extraConfig = proxyHeaders;
-          };
-          locations."~* ^/webcam/(.*)" = {
-            proxyPass = "http://stream-hi.${home.domain}:5050/$1$is_args$args";
-            extraConfig = proxyHeaders;
-          };
-          useACMEHost = pubDomain;
-        }
-        (ssoServer [ "admins" ])
-      ];
-      "hass.${pubDomain}" = {
-        locations."/" = {
-          proxyPass = "http://hass-ctr.${home.domain}:8123";
-          proxyWebsockets = true;
-          extraConfig = proxyHeaders;
-        };
-        useACMEHost = pubDomain;
-      };
       "hass-john.${pubDomain}" = {
         locations."/" = {
           proxyPass = "http://john-valorant-tun.${domain}:8123";
