@@ -544,11 +544,12 @@ in
         useACMEHost = pubDomain;
       };
 
-      # The network's own site, with its geofeed
+      # The network's own site, with its geofeed; anything else goes to the looking glass
       "${lib.my.c.as211024.domain}" = {
+        serverAliases = [ "www.${lib.my.c.as211024.domain}" ];
         useACMEHost = lib.my.c.as211024.domain;
         locations = {
-          "/".return = "404";
+          "/".return = "302 https://lg.${lib.my.c.as211024.domain}/";
           "= /geofeed.csv" = {
             alias = geofeed;
             extraConfig = ''
@@ -557,6 +558,30 @@ in
           };
         };
       };
+
+      # The `treehouse` looking glass. The pages go through Anubis; the JSON API doesn't, for
+      # scripts, but each client may only have a few requests to it at a time.
+      "lg.${lib.my.c.as211024.domain}" =
+        let
+          treehouse = {
+            proxyPass = "http://heimdall-ctr.${domain}:29184";
+            extraConfig = proxyHeaders;
+          };
+        in
+        {
+          anubis.enable = true;
+          locations = {
+            "/" = treehouse;
+            "/api/" = treehouse // {
+              anubis.bypass = true;
+              extraConfig = ''
+                ${proxyHeaders}
+                limit_conn lg_api 4;
+              '';
+            };
+          };
+          useACMEHost = lib.my.c.as211024.domain;
+        };
 
       "nix-cache.${pubDomain}" = {
         locations = {

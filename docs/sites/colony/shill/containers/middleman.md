@@ -120,7 +120,8 @@ protected by [Anubis](#anubis).
 | Host | Upstream | Notes |
 | --- | --- | --- |
 | `nul.ie` (`_`, default) | static | landing page (`index.html`, CV PDF, SSH pubkey); serves Matrix `.well-known`s and redirects `webfinger`/`nodeinfo`/`host-meta` → `toot.nul.ie`, `atproto-did` → `pds.nul.ie`; `forceSSL` (plain HTTP redirects to HTTPS) |
-| `as211024.net` | static | the network's [geofeed](../../../../networking.md#domains) at `/geofeed.csv`, other paths 404; `as211024.net` wildcard certificate (DNS-01 through `estuary`, like `ams1.int.nul.ie`) |
+| `as211024.net`, `www.as211024.net` | static | the network's [geofeed](../../../../networking.md#domains) at `/geofeed.csv`; other paths redirect to `lg.as211024.net`; `as211024.net` wildcard certificate (DNS-01 through `estuary`, like `ams1.int.nul.ie`) |
+| `lg.as211024.net` | `heimdall-ctr:29184` | [`treehouse`](heimdall.md#looking-glass) looking glass; **Anubis**, except the JSON API under `/api/`, which is limited to 4 requests at a time per client; `as211024.net` wildcard certificate |
 | `localhost` | — | loopback-only VTS status page at `/status`; plain HTTP |
 | `id.nul.ie` | `localhost:1411` | Pocket ID; `/setup` only from internal networks; `X-API-Key` stripped |
 | `graphs.nul.ie` | `heimdall-ctr:3000` | [heimdall](heimdall.md) Grafana (websockets, Pocket ID OIDC); `= /vm/api/v1/write` proxies to `heimdall-ctr:8428/api/v1/write` for remote `vmagent` ingest |

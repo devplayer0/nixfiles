@@ -232,5 +232,30 @@ in
       servers) or `peer`. The other attributes are the sessions' options.
     '';
     extraConfig = mkOpt' lines "" "Extra BIRD config.";
+
+    bmp = {
+      enable = mkBoolOpt' false ''
+        Whether to send the routes BIRD's sessions receive, as received and as accepted, to a BMP
+        station such as the `treehouse` looking glass. Routes as received need import tables,
+        which sessions have when RPKI is on. BIRD needs a patch for a full table to arrive, so
+        `package` defaults to `treehouse`'s `bird-bmp` (BIRD 3); `bird2-bmp` is BIRD 2's.
+      '';
+      station = {
+        address = mkOpt' str null "The station's IP address.";
+        port = mkOpt' port 1790 "The station's port.";
+      };
+      systemName = mkOpt' str config.networking.hostName ''
+        The name BIRD gives the station, which identifies the router to it.
+      '';
+      txBufferLimit = mkOpt' ints.positive 64 "MB of backlog before BIRD gives up on the station.";
+      sessions = mkOption {
+        type = listOf attrs;
+        readOnly = true;
+        description = ''
+          The BGP sessions, in the order BIRD's configuration has them, as `treehouse`'s
+          configuration lists a router's sessions (`name`, `neighbor`, `asn`, `description`).
+        '';
+      };
+    };
   };
 }

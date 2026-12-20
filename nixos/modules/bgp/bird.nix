@@ -1,4 +1,4 @@
-# BIRD config generated from `my.bgp`
+# BIRD config generated from `my.bgp` (`text`), and its BGP sessions in order (`sessions`)
 { lib, cfg, sessions, ibgpSessions, irrLists, util }:
 let
   inherit (lib)
@@ -283,13 +283,16 @@ let
     ]
   );
 
-  ibgpProtocol = { name, peer, family }:
+  ibgpName = { name, family, ... }: "ibgp${short family}_${name}";
+  ibgpDescription = { name, family, ... }: "${name} (iBGP, ${familyLabels.${family}})";
+
+  ibgpProtocol = { name, peer, family }@s:
     let
       nextHop = cfg.ibgp.nextHop.${family};
     in
     bgpProtocol {
-      name = "ibgp${short family}_${name}";
-      description = "${name} (iBGP, ${familyLabels.${family}})";
+      name = ibgpName s;
+      description = ibgpDescription s;
       localAddress = cfg.ibgp.localAddress.${family};
       neighbor = peer.neighbor.${family};
       inherit (cfg) asn;
@@ -317,6 +320,24 @@ let
     ])
     (lib.unique (map (s: s.peer.interface) ibgpSessions)));
 
+  # BMP to a station, such as the `treehouse` looking glass
+  bmpProtocol = block "protocol bmp" [
+    "station address ip ${cfg.bmp.station.address} port ${toString cfg.bmp.station.port};"
+    ''system name "${cfg.bmp.systemName}";''
+    ''system description "BIRD on ${cfg.bmp.systemName}";''
+    "monitoring rib in pre_policy;"
+    "monitoring rib in post_policy;"
+    "tx buffer limit ${toString cfg.bmp.txBufferLimit};"
+  ];
+
+  # The sessions in the order of their protocols below, as `treehouse` lists them
+  bmpSessions = mapAttrsToList
+    (name: s: { inherit name; inherit (s) neighbor asn; description = description s; })
+    sessions
+  ++ map
+    (s: { name = ibgpName s; neighbor = s.peer.neighbor.${s.family}; inherit (cfg) asn; description = ibgpDescription s; })
+    ibgpSessions;
+
   sections = [
     header
     (optionalLines rpkiEnabled rpkiConfig)
@@ -330,7 +351,11 @@ let
   ++ map kernelProtocol families
   ++ optional (ibgpEnabled && cfg.ibgp.bfd.enable) ibgpBfd
   ++ mapAttrsToList sessionProtocol sessions
-  ++ map ibgpProtocol ibgpSessions;
+  ++ map ibgpProtocol ibgpSessions
+  ++ optional cfg.bmp.enable bmpProtocol;
 in
-concatMapStringsSep "\n\n" (concatStringsSep "\n") (filter (l: l != [ ]) sections)
-  + "\n" + optionalString (cfg.extraConfig != "") "\n${cfg.extraConfig}"
+{
+  text = concatMapStringsSep "\n\n" (concatStringsSep "\n") (filter (l: l != [ ]) sections)
+    + "\n" + optionalString (cfg.extraConfig != "") "\n${cfg.extraConfig}";
+  sessions = bmpSessions;
+}

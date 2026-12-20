@@ -208,6 +208,9 @@ in
 
                 resolver_timeout 5s;
 
+                # Requests at a time to the looking glass's API, per client
+                limit_conn_zone $binary_remote_addr zone=lg_api:1m;
+
                 # caching
                 proxy_cache_path /var/cache/nginx levels=1:2 keys_zone=CACHE:10m inactive=7d max_size=4g;
 

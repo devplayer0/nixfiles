@@ -79,6 +79,8 @@
     paseo.url = "git+https://git.nul.ie/dev/paseo?ref=fork/jujutsu-v0.22.0";
     slop-broker.url = "git+https://git.nul.ie/dev/slop-broker?ref=refs/tags/v0.8.1";
     slop-broker.inputs.nixpkgs.follows = "nixpkgs-unstable";
+    treehouse.url = "git+https://git.nul.ie/dev/treehouse?ref=refs/tags/v0.1.1";
+    treehouse.inputs.nixpkgs.follows = "nixpkgs-unstable";
     borgthin.url = "github:devplayer0/borg";
     # TODO: Update borgthin so this works
     # borgthin.inputs.nixpkgs.follows = "nixpkgs-mine";
@@ -187,6 +189,7 @@
             myPkgsOverlay
             determinateOverlay
             inputs.slop-broker.overlays.default
+            inputs.treehouse.overlays.default
           ];
 
           config = {

@@ -33,6 +33,8 @@ in
       grafanaPort = 3000;
     in
     {
+      imports = [ ./treehouse.nix ];
+
       config = mkMerge [
         {
           my = {

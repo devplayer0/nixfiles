@@ -595,7 +595,8 @@ counters show nothing legitimate arrives that way.
 
 Both edge routers speak BGP as AS211024. The home routers run `my.bgp` too, but only for
 [iBGP](#ibgp-over-the-mesh). `my.bgp` runs BIRD 3 by default (as on `estuary`);
-`britway` stays on BIRD 2 until BIRD 3 is shown to fit a full table in its 2 GiB.
+`britway` stays on BIRD 2 until BIRD 3 is shown to fit a full table in its 2 GiB. It runs
+`treehouse`'s `bird2-bmp`, BIRD 2 with a fix to BMP's table feed.
 
 - **`my.bgp`:** [`nixos/modules/bgp`](../nixos/modules/bgp) generates the BIRD config
   from structured options. `britway`, `estuary` and the home routers use it.
@@ -622,6 +623,11 @@ Both edge routers speak BGP as AS211024. The home routers run `my.bgp` too, but 
   - **RPKI:** when validators are set, routes that fail route origin validation are rejected, and
     each session keeps an `import table` so the filter re-runs when the validated data changes.
   - **BIRD versions:** the build parses the generated config with both BIRD 2 and BIRD 3.
+  - **BMP:** `bmp` sends the routes BIRD's sessions receive, as received and as accepted, to the
+    [`treehouse` looking glass](sites/colony/shill/containers/heimdall.md#looking-glass).
+    `bmp.sessions` lists the sessions in the order BIRD's config has them, for its configuration.
+    A full table only arrives whole with a patched BIRD, so with `bmp` on, `package` defaults to
+    `treehouse`'s `bird-bmp` (BIRD 3); `britway` sets `bird2-bmp`. `estuary` doesn't send BMP yet.
   - **Checking a change:** `bird-config --diff <rev> estuary britway` shows what it does to the
     generated config.
   - **Layout:** `options.nix` declares the options and `bird.nix` writes the config from them,

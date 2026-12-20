@@ -25,7 +25,9 @@ in
 
       bgp = {
         enable = true;
-        package = pkgs.bird2;
+        # BIRD 3 takes more memory than britway has room for; this BIRD 2 has a fix to BMP's
+        # table feed
+        package = pkgs.bird2-bmp;
         routerIdFrom = "veth0";
         site = lib.my.c.as211024.bgpSites.britway;
 
@@ -51,6 +53,12 @@ in
 
         # estuary's Routinator, over the mesh (britway has no memory to spare for one)
         rpki.validators.estuary.address = allAssignments.estuary.mesh.ipv6.address;
+
+        # To the looking glass
+        bmp = {
+          enable = true;
+          station.address = allAssignments.heimdall.internal.ipv6.address;
+        };
 
         sessions = {
           bgptools = lib.my.bgp.bgptools {

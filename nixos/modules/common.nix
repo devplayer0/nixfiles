@@ -18,6 +18,7 @@ in
     inputs.bootvine.nixosModules.default
     inputs.paseo.nixosModules.paseo
     inputs.slop-broker.nixosModules.default
+    inputs.treehouse.nixosModules.default
   ];
 
   config = mkMerge [

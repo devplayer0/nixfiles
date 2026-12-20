@@ -1191,7 +1191,8 @@
         "openwrt-imagebuilder": "openwrt-imagebuilder",
         "paseo": "paseo",
         "ragenix": "ragenix",
-        "slop-broker": "slop-broker"
+        "slop-broker": "slop-broker",
+        "treehouse": "treehouse"
       }
     },
     "rust-overlay": {
@@ -1405,6 +1406,27 @@
         "owner": "nix-systems",
         "repo": "default",
         "type": "github"
+      }
+    },
+    "treehouse": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797766329,
+        "narHash": "sha256-2NBsKtsAOQxxJ+8rMi8ewFDoP2J3xfZqsUgo5I14fDw=",
+        "ref": "refs/tags/v0.1.1",
+        "rev": "2cfb787ccb6cf3c9f5048031c196e30715810ec9",
+        "revCount": 32,
+        "type": "git",
+        "url": "https://git.nul.ie/dev/treehouse"
+      },
+      "original": {
+        "ref": "refs/tags/v0.1.1",
+        "type": "git",
+        "url": "https://git.nul.ie/dev/treehouse"
       }
     },
     "utils": {

@@ -19,6 +19,8 @@ let
       (filter (family: peer.neighbor.${family} != null) util.families))
     cfg.ibgp.peers));
 
+  bird = import ./bird.nix { inherit lib cfg sessions ibgpSessions irrLists util; };
+
   passwordSessions = filterAttrs (_: s: s.passwordFile != null) sessions;
   dummyPasswords = concatStringsSep "\n"
     (mapAttrsToList (name: _: "echo '\"dummy\"' > ${name}-password.conf") passwordSessions);
@@ -98,7 +100,12 @@ in
       enable = true;
       inherit (cfg) package;
       preCheckConfig = checkIncludes;
-      config = import ./bird.nix { inherit lib cfg sessions ibgpSessions irrLists util; };
+      config = bird.text;
+    };
+    my.bgp = {
+      # Stock BIRD's BMP stops partway through a full table
+      package = mkIf cfg.bmp.enable (mkDefault pkgs.bird-bmp);
+      bmp.sessions = bird.sessions;
     };
 
     system.checks = map checkWith [ pkgs.bird2 pkgs.bird3 ];

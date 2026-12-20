@@ -1,7 +1,8 @@
 # heimdall
 
 Central monitoring container running VictoriaMetrics, Grafana and `vmagent`, published as
-`graphs.nul.ie` through [middleman](middleman.md).
+`graphs.nul.ie` through [middleman](middleman.md), and the [`treehouse`](#looking-glass) looking
+glass, published as `lg.as211024.net`.
 
 - **Source:** [`shill/containers/heimdall/`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall)
 - **Host:** NixOS container on [`shill`](../README.md)
@@ -31,7 +32,34 @@ See the consolidated [network assignments](../../../../networking.md#box-assignm
 
 The firewall restricts `:3000` to `middleman` and `:8428` to `middleman` (for remote boxes pushing
 through `https://graphs.nul.ie/vm/api/v1/write`), [`huginn`](../../../home/sfh/containers/huginn.md) (the `home` site scraper over `mesh`)
-and `britway` (over `mesh`).
+and `britway` (over `mesh`). [`treehouse`](#looking-glass)'s BMP port (`:1790`) is open to the
+routers that feed it, and its HTTP port (`:29184`) to `middleman`.
+
+## Looking glass
+
+[`treehouse`](https://git.nul.ie/dev/treehouse) is a BGP looking glass. The routers stream their
+sessions' routes to it over BMP, as received and as accepted, and it serves them from memory, so
+queries never reach the routers.
+
+- **Routers:** `britway`, `river` and `stream`, each with
+  [`my.bgp.bmp`](../../../../networking.md#bgp) on. `estuary` is to follow.
+- **Sessions:** each router's list comes from its `my.bgp.bmp.sessions`, in the order its BIRD
+  configuration has them, with BIRD's descriptions.
+- **Communities:** ours are labelled from
+  [the list in `networking.md`](../../../../networking.md#bgp-communities), the well-known ones by
+  `treehouse` itself, and other networks' from the NLNOG RING looking glass's lists.
+- **AS names** come from RIPE's `asn.txt`, which covers every RIR. It and NLNOG's lists are
+  downloaded every day (`treehouse-lists.timer`) into `/var/lib/treehouse`, and `treehouse` reads
+  them again as soon as they change, without a restart. Until the first download, pages show no
+  names.
+- **Reaching it:** the routers connect to `heimdall`'s IPv6 address over the mesh, which
+  `estuary` forwards like any other traffic from the mesh's trusted space. The routers' addresses
+  (and the home routers' mesh VIPs) may connect to `:1790`.
+- **Published:** `middleman` serves it at `https://lg.as211024.net` (a CNAME in the
+  `as211024.net` zone on `estuary`); `as211024.net` and `www` redirect there. The pages go through [Anubis](middleman.md#anubis); the JSON
+  API under `/api/` bypasses it for scripts, with a limit on each client's requests at a time.
+- **Memory:** `services.treehouse.memoryMax` caps it. Past the cap it restarts, and the routers
+  send their tables again. It keeps no routes on disk.
 
 ## Persistence
 
@@ -60,4 +88,5 @@ When adding or changing a box or service:
 - [`nixos/boxes/colony/vms/shill/containers/heimdall/default.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/default.nix) — container config, VictoriaMetrics, Grafana and OIDC wiring.
 - [`nixos/boxes/colony/vms/shill/containers/heimdall/dashboards.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/dashboards.nix) — pinned Grafana.com dashboards (`Standard` folder), patched by `patch-dashboard.py`.
 - [`nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards/`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/custom-dashboards) — tailored dashboards (`Custom` folder) for the landing overview, routing, mesh latency, NixOS services, storage, backups, router HA, and home network gear / UPS / Frigate.
+- [`nixos/boxes/colony/vms/shill/containers/heimdall/treehouse.nix`](../../../../../nixos/boxes/colony/vms/shill/containers/heimdall/treehouse.nix) — the looking glass's configuration.
 - [`nixos/modules/monitoring/`](../../../../../nixos/modules/monitoring) — shared `my.monitoring` exporter and `vmagent` scraper module.

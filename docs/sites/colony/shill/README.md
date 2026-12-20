@@ -67,7 +67,7 @@ their current addresses. Each container has its own page:
 | [`waffletail`](containers/waffletail.md) | Tailscale subnet router / exit node |
 | [`qclk`](containers/qclk.md) | WireGuard management appliance |
 | [`gam`](containers/gam.md) | Terraria server |
-| [`heimdall`](containers/heimdall.md) | VictoriaMetrics, Grafana (`graphs.nul.ie`), `colony` `vmagent` |
+| [`heimdall`](containers/heimdall.md) | VictoriaMetrics, Grafana (`graphs.nul.ie`), `colony` `vmagent`, the `treehouse` looking glass (`lg.as211024.net`) |
 
 ### `jam`
 

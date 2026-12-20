@@ -354,6 +354,12 @@ in
                   ipv6 = vips.mesh.v6;
                 };
               };
+
+              # To the looking glass
+              bmp = {
+                enable = true;
+                station.address = allAssignments.heimdall.internal.ipv6.address;
+              };
             };
 
             secrets = {

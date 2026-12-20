@@ -296,6 +296,8 @@ in
               "aAADoSq9xXfrlZjll2O7IRdAGQ9gnJPzljgcVTkwUKoBMO7pG4KXANyqDzhDufjU4bF9XOxnu3938NM+Tt+fs8Bwoc7HMGPQLK+Ay2Wi1azuAOOKyOpd/ckxhXq2xGPnTW11gCsiXguLopg1b7/4kQXWNux6kFwIDAQAB" )
 
             @ IN ALIAS http.${config.networking.domain}.
+            lg IN CNAME http.${config.networking.domain}.
+            www IN CNAME http.${config.networking.domain}.
             _acme-challenge IN NS ns.${config.networking.domain}.
             _acme-challenge IN NS ns2.${config.networking.domain}.
 
