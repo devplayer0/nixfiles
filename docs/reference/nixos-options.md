@@ -315,6 +315,7 @@
 |---|---|---|---|
 | `my.nvme.boot.address` | string | `null` | Address of NVMe-oF target. |
 | `my.nvme.boot.nqn` | null or string | `null` | NQN to connect to on boot |
+| `my.nvme.boot.tcpFallback` | boolean | `false` | Also connect over NVMe/TCP as a second multipath path, so the disk survives the RDMA device going away (e.g. `mlx5` on suspend). The target should mark TCP non-optimised. |
 | `my.nvme.uuid` | null or string | `null` | NVMe host ID |
 
 ## `paseo-relay` — [`nixos/modules/paseo-relay.nix`](../../nixos/modules/paseo-relay.nix)
@@ -422,7 +423,7 @@
 | `my.user.passwordSecret` | null or string | `"user-passwd.txt"` | Name of user password secret. |
 | `my.user.tmphome` | boolean | `true` | Whether to persist home directory files under tmproot |
 
-## `vms` — [`nixos/modules/vms.nix`](../../nixos/modules/vms.nix)
+## `vms` — [`nixos/modules/vms`](../../nixos/modules/vms)
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -448,6 +449,11 @@
 | `my.vms.instances.<name>.hostDevices.<name>.index` | unsigned integer, meaning >=0 | `null` | Index of device in guest (for root port chassis and slot). |
 | `my.vms.instances.<name>.machine` | string | `"q35"` | QEMU machine type. |
 | `my.vms.instances.<name>.memory` | unsigned integer, meaning >=0 | `1024` | Amount of RAM (mebibytes). |
+| `my.vms.instances.<name>.migration.address` | string | `null` | Local address to listen on for incoming migrations. |
+| `my.vms.instances.<name>.migration.enable` | boolean | `false` | Whether the VM can live-migrate between this host and a peer with the same VM definition. Whichever host isn't running it may wait for it in QEMU's incoming mode; `vmctl migrate <vm>` pushes the running guest there. |
+| `my.vms.instances.<name>.migration.home` | boolean | `true` | Whether this is the VM's home, the only host that boots it afresh. Elsewhere it only arrives by migration, and stopping it there migrates it home. |
+| `my.vms.instances.<name>.migration.peer` | string | `null` | Address of the peer host's migration listener. |
+| `my.vms.instances.<name>.migration.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `null` | TCP port for migrations, the same on both hosts. |
 | `my.vms.instances.<name>.networks` | attribute set of (submodule) | `{ }` | Networks to attach VM to. |
 | `my.vms.instances.<name>.networks.<name>.bridge` | null or string | `"‹name›"` | Network bridge to connect to (null to not attach to bridge). |
 | `my.vms.instances.<name>.networks.<name>.extraOptions` | string or (attribute set of unspecified value) convertible to it | `{ }` | Extra QEMU options to set for the NIC. |
