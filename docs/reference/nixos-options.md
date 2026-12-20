@@ -19,7 +19,7 @@
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `my.bgp.allowLocalAs` | boolean | `false` | Whether to accept routes with our own AS in the path from external sessions (they're still rejected for our own prefixes). |
+| `my.bgp.allowLocalAs` | boolean | `false` | Whether to keep routes with our own AS in the path from external sessions, rather than BIRD dropping them on arrival. The import filters still reject them, so they're only kept as filtered: they show how others route to our prefixes, in `show route filtered` and over BMP. |
 | `my.bgp.asn` | unsigned integer, meaning >=0 | `211024` | Our AS number. |
 | `my.bgp.bmp.enable` | boolean | `false` | Whether to send the routes BIRD's sessions receive, as received and as accepted, to a BMP station such as the `treehouse` looking glass. Routes as received need import tables, which sessions have when RPKI is on. BIRD needs a patch for a full table to arrive, so `package` defaults to `treehouse`'s `bird-bmp` (BIRD 3); `bird2-bmp` is BIRD 2's. |
 | `my.bgp.bmp.sessions` | list of (attribute set) | `[ ]` | The BGP sessions, in the order BIRD's configuration has them, as `treehouse`'s configuration lists a router's sessions (`name`, `neighbor`, `asn`, `description`). |
