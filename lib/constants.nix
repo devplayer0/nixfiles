@@ -511,19 +511,19 @@ rec {
     # Mesh routers that run iBGP with each other
     ibgp = [ "estuary" "britway" ] ++ home.routers;
 
+    # Sources trusted across the mesh: home's networks but `untrusted`, which gets what the
+    # Internet gets
     trusted = {
       v4 = [
         colony.prefixes.mesh.v4
         colony.prefixes.all.v4
-        home.prefixes.all.v4
         tailscale.prefix.v4
-      ];
+      ] ++ map (n: home.prefixes.${n}.v4) [ "core" "hi" "lo" ];
       v6 = [
         colony.prefixes.mesh.v6
         colony.prefixes.all.v6
-        home.prefixes.all.v6
         tailscale.prefix.v6
-      ];
+      ] ++ map (n: home.prefixes.${n}.v6) [ "hi" "lo" ];
     };
     nftTrust = lib.my.nft.matchInet trusted (fam: addr: "iifname mesh ${fam} saddr ${addr} accept");
     # Our own space, which never legitimately arrives from outside the network. Leaves out
@@ -585,16 +585,13 @@ rec {
     '';
   };
 
-  # Non-public destinations, plus our own IPv6 prefixes (trusted across the mesh), for keeping
-  # untrusted workloads to the Internet
+  # Non-public destinations, which the Internet can't reach
   internalNets = rec {
     v4 = [
       "0.0.0.0/8" "10.0.0.0/8" "100.64.0.0/10" "127.0.0.0/8" "169.254.0.0/16"
       "172.16.0.0/12" "192.168.0.0/16" "224.0.0.0/4" "240.0.0.0/4"
     ];
-    v6 = [
-      "::/127" "::ffff:0:0/96" "fc00::/7" "fe80::/10" "ff00::/8"
-    ] ++ map (p: colony.prefixes.${p}.v6) [ "home" "all" "cust" "mesh" ];
+    v6 = [ "::/127" "::ffff:0:0/96" "fc00::/7" "fe80::/10" "ff00::/8" ];
     nftReject = lib.my.nft.matchDaddr { inherit v4 v6; } "reject with icmpx admin-prohibited";
   };
 

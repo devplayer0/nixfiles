@@ -415,7 +415,7 @@ in
           # Creating the first admin account is only possible from inside
           "~ ^/(setup|api/signup/setup)$" = pocketId // {
             extraConfig = ''
-              ${concatStringsSep "\n" (map (n: "allow ${n};") (with lib.my.c.internalNets; v4 ++ v6))}
+              ${concatStringsSep "\n" (map (n: "allow ${n};") ([ "127.0.0.0/8" "::1" ] ++ (with lib.my.c.as211024.trusted; v4 ++ v6)))}
               deny all;
               ${pocketIdHeaders}
             '';

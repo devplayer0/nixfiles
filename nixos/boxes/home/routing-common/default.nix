@@ -426,20 +426,25 @@ in
                     meta l4proto udp ct state new jump routing-udp
                     return
                   }
-                  # `untrusted` gets the Internet only: colony trusts all home prefixes across the
-                  # mesh, and many devices trust anything on the LAN. Runs before `forward`, whose
-                  # ICMP rules would otherwise let pings through.
+                  # `untrusted` gets what the Internet gets: many devices trust anything on the LAN,
+                  # so home is as open to it as `filter-routing`, port forwards and `forward`'s
+                  # ICMP rules make it. Over the mesh the other routers don't trust it either
+                  # (`as211024.trusted`), and apply their own rules for the Internet. Runs before
+                  # `forward`, whose ICMP rules would otherwise reach non-public addresses.
                   chain untrusted-internal {
                     ct state established,related return
                     ${untrustedToBroker "return"}
-                    # Port forwards are as open to `untrusted` as to the Internet
                     ct status dnat return
+                    jump filter-routing
                     ${lib.my.c.internalNets.nftReject}
+                    meta l4proto { icmp, ipv6-icmp } return
+                    ${matchDaddr { v6 = lib.my.c.colony.prefixes.home.v6; } "reject with icmpx admin-prohibited"}
                   }
                   chain filter-untrusted {
                     oifname { wan, mesh } accept
                     ${untrustedToBroker "accept"}
                     ct status dnat accept
+                    jump filter-routing
                     reject with icmpx admin-prohibited
                   }
 

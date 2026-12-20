@@ -375,19 +375,23 @@ static v4 VIP keeps resolution working even with v6 down.
 
 #### Untrusted clients
 
-The routers restrict clients on the `untrusted` VLAN to Internet destinations. The filter also
-blocks access to colony, where the home prefixes are trusted across the mesh.
+Clients on the `untrusted` VLAN get what the Internet gets, at home, at colony and on the other
+routers, and nothing more.
 
-- `forward-early` sends new connections from `lan-untrusted` to `untrusted-internal`, which rejects
-  everything in `lib.my.c.internalNets`: private, CGNAT (Tailscale), link-local, multicast and
-  reserved IPv4, IPv6 ULA / link-local / multicast, and our own global IPv6 prefixes. It runs
-  before `forward`, whose ICMP rules would otherwise let pings through.
-- `filter-untrusted` then accepts `wan` and `mesh` (IPv6 Internet transit) and rejects the
-  rest.
-- Both let port forwards (`ct status dnat`) through, so `untrusted` reaches them as the Internet
-  does (such as [`doorman`](sites/home/sfh/containers/doorman.md#ingress) on `river`'s address).
-- Rejecting rather than dropping makes clients fall back from colony's IPv6 addresses (such as
-  `git.nul.ie`'s) to IPv4 immediately.
+- `forward-early` sends new connections from `lan-untrusted` to `untrusted-internal`:
+  - Port forwards (`ct status dnat`) and what `filter-routing` lets in from the Internet go
+    through, such as [`doorman`](sites/home/sfh/containers/doorman.md#ingress) and SSH to boxes
+    with a [public address](#public-addresses-on-boxes).
+  - It rejects everything in `lib.my.c.internalNets` (private, CGNAT (Tailscale), link-local,
+    multicast and reserved IPv4, and IPv6 ULA / link-local / multicast), even ICMP, which
+    `forward` would otherwise let through. ICMP to the rest is left to `forward`, as for the
+    Internet, and anything else to home's IPv6 /48 is rejected.
+- `filter-untrusted` then accepts `wan` and `mesh` (IPv6 Internet transit and colony), the same
+  port forwards and `filter-routing`, and rejects the rest.
+- **Across the mesh:** `lib.my.c.as211024.trusted`, the sources the routers trust there, leaves out
+  `untrusted`'s prefixes. `estuary` treats `untrusted` traffic to colony as it does the
+  Internet's, through its `filter-routing`; middleman's internal-only locations don't admit it
+  either.
 - Replies to connections from `hi` and `lo` are allowed, so trusted boxes can still reach
   `untrusted` hosts. From outside, only SSH to boxes with a
   [public address](#public-addresses-on-boxes) gets in.
