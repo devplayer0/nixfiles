@@ -153,4 +153,4 @@ definitions here, but their guest operating systems are managed out of band.
 
 - [`nixos/boxes/colony/default.nix`](../../../nixos/boxes/colony/default.nix) — host hardware, networkd, firewall, backups.
 - [`nixos/boxes/colony/vms/default.nix`](../../../nixos/boxes/colony/vms/default.nix) — `my.vms.instances` for all six VMs.
-- [`nixos/modules/vms.nix`](../../../nixos/modules/vms.nix) — the `my.vms` module itself.
+- [`nixos/modules/vms/default.nix`](../../../nixos/modules/vms/default.nix) — the `my.vms` module itself.

@@ -7,13 +7,15 @@
     ./slop-cannon.nix
   ];
 
-  nixos.systems.palace.configuration = { lib, pkgs, config, systems, allAssignments, ... }:
+  nixos.systems.palace.configuration = { lib, pkgs, pkgs', config, systems, allAssignments, ... }:
   let
     inherit (lib) mkMerge;
     inherit (config.my.nvme) uuid;
     inherit (lib.my) vm;
     inherit (lib.my.c) networkd;
     inherit (lib.my.c.home) hiMTU;
+
+    migratable = import ../../migratable-vms.nix { inherit lib; pkgs = pkgs'.mine; };
 
     installerDisk = {
       name = "installer";
@@ -308,6 +310,16 @@
               "device usb-host,hostbus=1,hostport=3"
             ];
           };
+
+          migrate-test = mkMerge [
+            migratable.migrate-test
+            {
+              migration = {
+                address = allAssignments.palace.hi.ipv4.address;
+                peer = allAssignments.castle.hi.ipv4.address;
+              };
+            }
+          ];
 
           slop-cannon = {
             uuid = "9de7dc84-7506-445f-8e37-37c4cc6d8ed5";

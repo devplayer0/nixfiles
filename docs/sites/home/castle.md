@@ -60,6 +60,13 @@ Both firewalls are disabled on this trusted `hi` desktop. Other settings include
 emulation for `aarch64-linux`/`armv7l-linux`, `recursive-nix`, Wireshark and `rdma-core`/`qperf`;
 a `drm-amd-display` flicker patch remains commented out.
 
+### Visiting VMs
+
+`castle` can take VMs that live on [`palace`](palace.md#vms) by
+[live migration](../../deployment.md#vm-live-migration) while it's up; it never boots them itself.
+Stopping one, including at shutdown and before suspend, migrates it back to `palace`. So far only
+`migrate-test` does this.
+
 ## Network assignments
 
 See the consolidated [network assignments](../../networking.md#box-assignments) table (this box: `castle`).
@@ -95,6 +102,8 @@ is armed, the patched driver clears `IGC_PHPM_DIS_100_D3` on suspend/shutdown so
 
 - [`nixos/boxes/home/castle/default.nix`](../../../nixos/boxes/home/castle/default.nix) — box
   config: netboot/NVMe-oF boot, 100G networking, GUI/audio, virtualisation.
+- [`nixos/boxes/home/castle/vms.nix`](../../../nixos/boxes/home/castle/vms.nix) — `castle`'s side
+  of the VMs it takes from `palace`.
 - [`nixos/boxes/home/castle/igc-wol.nix`](../../../nixos/boxes/home/castle/igc-wol.nix) —
   out-of-tree `igc` module override installed under `updates/`.
 - [`nixos/boxes/home/castle/igc-wol-allow-100mbps.patch`](../../../nixos/boxes/home/castle/igc-wol-allow-100mbps.patch)

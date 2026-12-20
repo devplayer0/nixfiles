@@ -150,6 +150,7 @@ run before stage-two module loading. `sfh` requires the `frigate` LV before QEMU
 | `sfh` | 8c × 2t | 16 GiB | `sfh-hi` VF 2 (`44:00.3`), `sfh-ctrs` VF 3 (`44:00.4`); two USB host ports | no boot disk — netboots; gets the `hdds/frigate` LV |
 | `slop-cannon` | 16c × 2t | 24 GiB | none (virtio-net on `lan-untrusted`) | disk is NVMe-oF from `cellar`, connected by `palace` (plus an installer ISO); fixed CPU and machine models for migration |
 | `nix-meister` | 16c × 2t | 32 GiB | `nix-meister-ut` VF 6 (`44:00.7`) | disk is NVMe-oF from `cellar`, connected by `palace` (plus an installer ISO) |
+| `migrate-test` | 2c × 1t | 4 GiB | none | not started at boot; a disposable guest for exercising [live migration](../../deployment.md#vm-live-migration) to `castle`, with no disk or network |
 
 `slop-cannon`'s and `nix-meister`'s vCPUs are overcommitted (the VMs total more vCPUs than the
 host's 32 threads) so agents and builds can burst; both units have a low `CPUWeight`, so `cellar`,
@@ -253,5 +254,7 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
   hardware, networkd (links/bridges/SR-IOV), LVM.
 - [`nixos/boxes/home/palace/vms/default.nix`](../../../nixos/boxes/home/palace/vms/default.nix) —
   VM instances, boot ordering and guest disk connections.
+- [`nixos/boxes/home/migratable-vms.nix`](../../../nixos/boxes/home/migratable-vms.nix) — VMs
+  shared with `castle` for live migration.
 - [`nixos/boxes/home/palace/slop-broker.nix`](../../../nixos/boxes/home/palace/slop-broker.nix) —
   the broker's policy for `slop-cannon`, its deploy key and the VM's vsock device.

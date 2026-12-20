@@ -147,17 +147,38 @@ a running custom installer, SSHing as root with `.keys/deploy.key`):
 
 ### VM consoles
 
-The [`my.vms` module](../nixos/modules/vms.nix) provides `doas vm-tty <vm>` on the VM host.
-It opens the serial console in `minicom` via `/run/vms/<vm>/tty.sock`.
+On the VM host, the [`my.vms` module](../nixos/modules/vms/default.nix)'s `vmctl` attaches to a
+VM's Unix sockets under `/run/vms/<vm>/`: `doas vmctl tty <vm>` for the serial console and
+`doas vmctl monitor <vm>` for the QEMU monitor. Both run `socat` in raw mode; exit with `C-]`.
 
-The [devshell commands](../devshell/vm-tasks.nix) forward the VM's Unix sockets from
-`/run/vms/<vm>/` on `<host>` over SSH.
+The [devshell commands](../devshell/vm-tasks.nix) forward the same sockets from `<host>` over SSH
+and attach the same way.
 
 | Command | What it does |
 |---|---|
-| `vm-tty <host> <vm>` | Serial TTY of a VM in `minicom`. |
-| `vm-monitor <host> <vm>` | QEMU monitor socket in `minicom`. |
+| `vm-tty <host> <vm>` | Serial TTY of a VM. |
+| `vm-monitor <host> <vm>` | QEMU monitor of a VM. |
 | `vm-viewer <host> <vm>` | SPICE display in `virt-viewer` (not on Darwin). |
+
+### VM live migration
+
+A VM with `my.vms.instances.<vm>.migration.enable` can live-migrate between two hosts that both
+declare it. Shared definitions keep QEMU's view of the machine identical on both: the home VMs
+that visit `castle` are in [`nixos/boxes/home/migratable-vms.nix`](../nixos/boxes/home/migratable-vms.nix).
+
+- **Standby.** A host that isn't running the guest can run the VM in QEMU's incoming mode,
+  listening on `migration.address`; the home host's firewall lets the peer reach the port.
+- **`vmctl migrate <vm>`** (as root, on the host running it) pushes the guest to the peer's
+  standby over TCP and reports the time taken and the downtime. The source then quits; at home it
+  goes back to standby.
+- **Home.** Only the host with `migration.home` boots the guest afresh, and not while
+  `/var/lib/vms/<vm>/away` exists. `vmctl migrate` creates the marker before the guest leaves, and
+  `vm-arrival-<vm>.service` removes it once the guest runs there again. If the other host dies with
+  the guest, nothing boots it at home until you delete the marker, so there's never a second copy.
+- **Away.** Elsewhere the VM only ever starts in standby. Stopping it, including at shutdown and
+  before suspend (the unit conflicts with `sleep.target`), migrates the guest home first, and only
+  shuts it down if that fails.
+- `vmctl status <vm>` shows QEMU's state and, at home, whether the guest is away.
 
 ## Version control
 

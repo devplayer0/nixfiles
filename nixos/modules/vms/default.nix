@@ -1,9 +1,9 @@
 { lib, pkgs, config, ... }:
 let
-  inherit (builtins) filter any attrNames attrValues fetchGit;
+  inherit (builtins) filter any attrValues readFile replaceStrings toJSON;
   inherit (lib)
     unique optional optionals optionalString flatten concatStringsSep
-    concatMapStringsSep mapAttrsToList mapAttrs' filterAttrs mkIf mkMerge
+    concatMapStringsSep mapAttrsToList mapAttrs' filterAttrs nameValuePair mkIf mkMerge
     mkDefault mkOption;
   inherit (lib.my) mkOpt' mkBoolOpt';
 
@@ -16,39 +16,12 @@ let
   qemuOpts = with lib.types; coercedTo (attrsOf unspecified) flattenQEMUOpts str;
   extraQEMUOpts = o: optionalString (o != "") ",${o}";
 
-  doCleanShutdown =
-  let
-    pyEnv = pkgs.python3.withPackages (ps: with ps; [ qemu ]);
-  in
-    pkgs.writeScript "qemu-clean-shutdown" ''
-      #!${pyEnv}/bin/python
-      import asyncio
-      import sys
-      import os
-
-      import qemu.qmp
-
-      async def main():
-        if len(sys.argv) != 2:
-          print(f'usage: {sys.argv[0]} <qmp unix socket>', file=sys.stderr)
-          sys.exit(1)
-
-        if 'MAINPID' not in os.environ:
-            # Special case: systemd is calling us after QEMU exited on its own
-            sys.exit(0)
-
-        client = qemu.qmp.QMPClient('clean-shutdown')
-        await client.connect(sys.argv[1])
-        await client.execute('system_powerdown')
-        async for event in client.events:
-          if event['event'] == 'SHUTDOWN':
-            break
-        await client.disconnect()
-
-      asyncio.run(main())
-    '';
+  vmctl = pkgs.writers.writePython3Bin "vmctl"
+    { libraries = [ pkgs.python3Packages.qemu ]; }
+    (replaceStrings [ "@socat@" ] [ "${pkgs.socat}/bin/socat" ] (readFile ./vmctl.py));
 
   cfg = config.my.vms;
+  migratable = filterAttrs (_: i: i.migration.enable) cfg.instances;
 
   netOpts = with lib.types; { name, iName, ... }: {
     options = {
@@ -91,6 +64,18 @@ let
       qemuBin = mkOpt' path "${pkgs.qemu_kvm}/bin/qemu-kvm" "Path to QEMU executable.";
       qemuFlags = mkOpt' (listOf str) [ ] "Additional flags to pass to QEMU.";
       autoStart = mkBoolOpt' true "Whether to start the VM automatically at boot.";
+      migration = {
+        enable = mkBoolOpt' false
+          ("Whether the VM can live-migrate between this host and a peer with the same VM " +
+          "definition. Whichever host isn't running it may wait for it in QEMU's incoming mode; " +
+          "`vmctl migrate <vm>` pushes the running guest there.");
+        home = mkBoolOpt' true
+          ("Whether this is the VM's home, the only host that boots it afresh. Elsewhere it only " +
+          "arrives by migration, and stopping it there migrates it home.");
+        address = mkOpt' str null "Local address to listen on for incoming migrations.";
+        peer = mkOpt' str null "Address of the peer host's migration listener.";
+        port = mkOpt' port null "TCP port for migrations, the same on both hosts.";
+      };
       cleanShutdown = {
         enabled = mkBoolOpt' true "Whether to attempt to cleanly shut down the guest.";
         timeout = mkOpt' ints.unsigned 30 "Clean shutdown timeout (in seconds).";
@@ -144,9 +129,9 @@ let
         "nographic"
         "vga ${i.vga}"
         "chardev socket,id=monitor-qmp,path=/run/vms/${n}/monitor-qmp.sock,server=on,wait=off"
-        "mon chardev=monitor-qmp,mode=control"
+        "object monitor-qmp,id=mon-qmp,chardev=monitor-qmp"
         "chardev socket,id=monitor,path=/run/vms/${n}/monitor.sock,server=on,wait=off"
-        "mon chardev=monitor,mode=readline"
+        "object monitor-hmp,id=mon-hmp,chardev=monitor"
         "chardev socket,id=tty,path=/run/vms/${n}/tty.sock,server=on,wait=off"
         "device isa-serial,chardev=tty"
       ] ++
@@ -176,8 +161,15 @@ let
     args = map (v: "-${v}") flags;
   in
   ''
+    ${optionalString i.migration.enable ''
+      # Wait for the guest to migrate in, unless this is its home and it isn't away
+      incoming=()
+      if ${if i.migration.home then ''[ -e "$STATE_DIRECTORY"/away ]'' else "true"}; then
+        incoming=(-incoming tcp:${i.migration.address}:${toString i.migration.port})
+      fi
+    ''}
     exec ${i.qemuBin} \
-      ${concatStringsSep " \\\n  " args}
+      ${concatStringsSep " \\\n  " args}${optionalString i.migration.enable " \"\${incoming[@]}\""}
   '';
 in
 {
@@ -194,12 +186,31 @@ in
       }
     ];
 
-    environment.systemPackages = [
-      (pkgs.writeShellScriptBin "vm-tty" ''
-        [ $# -eq 1 ] || (echo "usage: $0 <vm>" >&2; exit 1)
-        exec ${pkgs.minicom}/bin/minicom -D unix#/run/vms/"$1"/tty.sock
-      '')
-    ];
+    environment = {
+      systemPackages = [ vmctl ];
+
+      # Read by `vmctl`
+      etc = mapAttrs' (n: i: nameValuePair "vms/${n}.json" {
+        text = toJSON {
+          qmp = "/run/vms/${n}/monitor-qmp.sock";
+          monitor = "/run/vms/${n}/monitor.sock";
+          tty = "/run/vms/${n}/tty.sock";
+          state = "/var/lib/vms/${n}";
+          shutdownTimeout = if i.cleanShutdown.enabled then i.cleanShutdown.timeout else null;
+          inherit (i.migration) home;
+          migration = if i.migration.enable then { inherit (i.migration) peer port; } else null;
+        };
+      }) cfg.instances;
+    };
+
+    # Incoming migrations come from the peer
+    my.firewall.extraRules = concatStringsSep "\n" (mapAttrsToList (n: i: ''
+      table inet filter {
+        chain input {
+          ip saddr ${i.migration.peer} tcp dport ${toString i.migration.port} accept
+        }
+      }
+    '') migratable);
 
     services.udev = {
       packages =
@@ -250,11 +261,18 @@ in
           description = "Virtual machine '${n}'";
           # Use `Wants=` instead of `Requires=`. Otherwise restarting the wait-online services will cause the VM to
           # restart as well.
-          wants = dependencies;
-          after = dependencies;
+          wants = dependencies ++ optional i.migration.enable "network-online.target";
+          # Migrations need the network up, including while stopping at shutdown
+          after = dependencies ++ optional i.migration.enable "network-online.target";
+          # Away from home, suspending stops the VM first, which migrates it home
+          conflicts = optional (i.migration.enable && !i.migration.home) "sleep.target";
+          before = optional (i.migration.enable && !i.migration.home) "sleep.target";
           serviceConfig = {
-            ExecStop = mkIf i.cleanShutdown.enabled "${doCleanShutdown} /run/vms/${n}/monitor-qmp.sock";
-            TimeoutStopSec = mkIf i.cleanShutdown.enabled i.cleanShutdown.timeout;
+            ExecStop = mkIf (i.cleanShutdown.enabled || i.migration.enable) "${vmctl}/bin/vmctl stop ${n}";
+            # `vmctl stop` quits QEMU itself once the guest's shutdown times out; away from home,
+            # stopping migrates the guest home first
+            TimeoutStopSec = i.cleanShutdown.timeout + 10 +
+              (if i.migration.enable && !i.migration.home then 300 else 0);
 
             RuntimeDirectory = "vms/${n}";
             StateDirectory = "vms/${n}";
@@ -289,7 +307,7 @@ in
           script = mkQemuScript n i;
           postStart =
             ''
-              socks=(monitor-qmp monitor tty spice)
+              socks=(monitor-qmp monitor tty${optionalString i.spice.enable " spice"})
               for s in ''${socks[@]}; do
                 path="$RUNTIME_DIRECTORY"/''${s}.sock
                 until [ -e "$path" ]; do sleep 0.1; done
@@ -299,6 +317,15 @@ in
             '';
           restartIfChanged = mkDefault false;
           wantedBy = optional i.autoStart "machines.target";
+        };
+
+        # At home, the guest stays marked away until it runs here again
+        services."vm-arrival-${n}" = mkIf (i.migration.enable && i.migration.home) {
+          description = "Note when VM '${n}' runs here";
+          after = [ "vm@${n}.service" ];
+          bindsTo = [ "vm@${n}.service" ];
+          wantedBy = [ "vm@${n}.service" ];
+          serviceConfig.ExecStart = "${vmctl}/bin/vmctl await-arrival ${n}";
         };
       }) cfg.instances));
   };

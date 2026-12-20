@@ -10,7 +10,7 @@
     deploy-rs = ./deploy-rs.nix;
     secrets = ./secrets.nix;
     containers = ./containers.nix;
-    vms = ./vms.nix;
+    vms = ./vms;
     network = ./network.nix;
     pdns = ./pdns.nix;
     pocket-id = ./pocket-id;
