@@ -153,6 +153,7 @@ edit prose there, never the other generated cells.
 |---|---|---|---|---|
 | [`castle`](sites/home/castle.md) | `192.168.68.40/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::3:1/64` | h.nul.ie |  |
 | [`cellar`](sites/home/cellar.md) | `192.168.68.80/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::4:1/64` | h.nul.ie |  |
+| [`doorman`](sites/home/sfh/containers/doorman.md) | `192.168.68.105/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::5:5/64` | h.nul.ie |  |
 | [`hass`](sites/home/sfh/containers/hass.md) | `192.168.68.103/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::5:3/64` | h.nul.ie |  |
 | [`huginn`](sites/home/sfh/containers/huginn.md) | `192.168.68.104/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::5:4/64` | h.nul.ie |  |
 | [`palace`](sites/home/palace.md) | `192.168.68.22/22 gw 192.168.71.254` | `2a0e:97c0:4d0:1::2:1/64` | h.nul.ie |  |

@@ -385,6 +385,16 @@
 | `my.spdk.enable` | boolean | `false` | Whether to enable SPDK target. |
 | `my.spdk.extraArgs` | string | `""` | Extra arguments to pass to spdk_tgt. |
 
+## `sso` — [`nixos/modules/sso.nix`](../../nixos/modules/sso.nix)
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `my.sso.callbackURLs` | list of string | `[ ]` | Callback URLs of this box's gated vhosts, for its Pocket ID client. |
+| `my.sso.clientID` | string | `"sso"` | This box's Pocket ID client. |
+| `my.sso.enable` | boolean | `false` | Whether to run oauth2-proxy against Pocket ID for nginx vhosts with `sso.groups`. |
+| `my.sso.httpAddress` | string | `"http://127.0.0.1:4180"` | Address oauth2-proxy listens on. |
+| `my.sso.keyFile` | null or string | `null` | Environment file with `OAUTH2_PROXY_CLIENT_SECRET` (for `clientID`) and `OAUTH2_PROXY_COOKIE_SECRET`, which signs sessions and so must not be shared with other boxes. |
+
 ## `tmproot` — [`nixos/modules/tmproot.nix`](../../nixos/modules/tmproot.nix)
 
 | Option | Type | Default | Description |
