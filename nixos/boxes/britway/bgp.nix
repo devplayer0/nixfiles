@@ -30,6 +30,8 @@ in
         package = pkgs.bird2-bmp;
         routerIdFrom = "veth0";
         site = lib.my.c.as211024.bgpSites.britway;
+        # Shows others' routes to our prefixes, as filtered
+        allowLocalAs = true;
 
         prefixes = {
           "${assignments.vultr.ipv4.address}/32".announce = false;

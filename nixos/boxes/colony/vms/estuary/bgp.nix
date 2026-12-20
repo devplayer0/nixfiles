@@ -46,6 +46,8 @@ in
       enable = true;
       routerIdFrom = "wan";
       site = lib.my.c.as211024.bgpSites.colony;
+      # Shows others' routes to our prefixes, as filtered
+      allowLocalAs = true;
       rpki.validators.local.address = "::1";
 
       prefixes = {

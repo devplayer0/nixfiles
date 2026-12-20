@@ -132,8 +132,9 @@ in
       site, as routes learned over iBGP keep theirs) are announced externally.
     '';
     allowLocalAs = mkBoolOpt' false ''
-      Whether to accept routes with our own AS in the path from external sessions (they're still
-      rejected for our own prefixes).
+      Whether to keep routes with our own AS in the path from external sessions, rather than
+      BIRD dropping them on arrival. The import filters still reject them, so they're only kept as
+      filtered: they show how others route to our prefixes, in `show route filtered` and over BMP.
     '';
 
     prefixes = mkOpt' (attrsOf (submodule prefixOpts)) { } ''

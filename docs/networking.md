@@ -624,6 +624,11 @@ Both edge routers speak BGP as AS211024. The home routers run `my.bgp` too, but 
       checks.
     - `neighborSpace` accepts the neighbor's internal routes within its own address space at
       any length and with private ASNs (ColoClue's routes to its members).
+  - **Our own AS in a path:** BIRD normally drops such routes on arrival, before any filter.
+    With `allowLocalAs` (`estuary` and `britway`) the sessions take them in and the import filter
+    rejects them, so they're kept as filtered: how others route to our prefixes, in
+    `show route filtered` and in `treehouse`. A path through us is never used, since it's a loop
+    or deliberately poisoned.
   - **RPKI:** when validators are set, routes that fail route origin validation are rejected, and
     each session keeps an `import table` so the filter re-runs when the validated data changes.
   - **BIRD versions:** the build parses the generated config with both BIRD 2 and BIRD 3.

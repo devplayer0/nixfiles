@@ -111,6 +111,8 @@ let
     optionalLines (stripAsns != [ ]) [
       "bgp_path.delete([ ${concatMapStringsSep ", " toString stripAsns} ]);"
     ]
+    ++ optionalLines cfg.allowLocalAs (commented "Kept, but never used: a path through us is a loop, or poisoned"
+      [ "if bgp_path ~ [= * ${asn'} * =] then reject;" ])
     ++ [ "if bgp_unwanted() then reject;" ]
     ++ (if neighborSpace == [ ] then [ "if bgp_implausible() then reject;" ] else
       commented "The neighbor's internal routes"
