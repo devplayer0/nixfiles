@@ -154,8 +154,12 @@
         };
       };
 
+      # Over SSH, so it keeps working if the VM moves to another host; vsock stays as a fallback
       requesters.slop-cannon = {
         vsockCid = slopCannonCid;
+        sshKeys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB9Pb/ALgpDkoNsR9UFJvFdrOXKj09U2Oq+mmX4/CIYL slop requester (slop-cannon)"
+        ];
         policy = "agent";
       };
 

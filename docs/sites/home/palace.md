@@ -190,9 +190,11 @@ root in a guest could forge.
 `palace` runs [`slop-broker`](../../slop-broker.md), which carries out privileged operations for
 the agents on `slop-cannon` after policy and, usually, a human approve them.
 
-- `slop-cannon` reaches it only over vsock: the VM has a `vhost-vsock-pci` device, and the broker
-  identifies it by that device's CID. Policy is set per operation in
-  [`palace/slop-broker.nix`](../../../nixos/boxes/home/palace/slop-broker.nix).
+- `slop-cannon` reaches it over SSH, with a requester key held on the VM, as `castle` and `tower`
+  do. The routers let only `slop-cannon` reach `palace`'s SSH from `untrusted`. Policy is set per
+  operation in [`palace/slop-broker.nix`](../../../nixos/boxes/home/palace/slop-broker.nix).
+  - The VM also still has a `vhost-vsock-pci` device, which the broker accepts by its CID. It stays
+    until SSH has proven itself; it can't follow the VM to another host.
 - The broker holds the deploy key (age secret `palace/slop-broker-deploy.key`). That key is root on
   every box, so `palace` must be treated as being as sensitive as a workstation with `.keys/`.
 - Deploys and cache builds run on [`nix-meister`](nix-meister.md) (`services.slop-broker-builder`),

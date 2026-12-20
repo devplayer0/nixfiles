@@ -24,7 +24,7 @@ in
       };
     };
 
-    configuration = { lib, modulesPath, config, pkgs, assignments, ... }:
+    configuration = { lib, modulesPath, config, pkgs, assignments, systems, ... }:
     let
       inherit (builtins) toJSON;
       inherit (lib) concatStringsSep mkMerge mkOverride;
@@ -220,6 +220,11 @@ in
             key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBCkgBZh/YejY+gDnGa9r5SPo1+aHWPAAAIfENE7t0Om";
             files = {
               "slop-cannon/gitea-token".owner = agentUser;
+              # Requests to `slop-broker` over SSH; agents may read it, as with any requester key
+              "slop-cannon/slop-request.key" = {
+                owner = agentUser;
+                mode = "0400";
+              };
               # `PASEO_PASSWORD=...`
               "slop-cannon/paseo.env" = { };
             };
@@ -282,7 +287,21 @@ in
             };
 
             git.settings.credential.${giteaUrl}.helper = "${gitCredential}";
+
+            slop = {
+              host = "palace.${domain}";
+              request = {
+                enable = true;
+                keyFile = config.age.secrets."slop-cannon/slop-request.key".path;
+              };
+            };
           };
+        };
+
+        # `slop` reaches the broker on `palace` over SSH
+        programs.ssh.knownHosts.palace = {
+          hostNames = [ "palace.${domain}" ];
+          publicKey = systems.palace.configuration.config.my.secrets.key;
         };
 
         # Not editable by the agent user without `doas`; a convenience, not a boundary

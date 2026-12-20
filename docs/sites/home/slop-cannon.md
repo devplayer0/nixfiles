@@ -41,7 +41,7 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 - A static `untrusted` address (outside both routers' DHCP pools), MTU 1500. DNS is Cloudflare,
   as `untrusted`'s DHCP and RAs hand out; the routers' resolvers aren't reachable from
   `untrusted`.
-- The routers keep `untrusted` to the Internet (see
+- The routers keep `untrusted` to the Internet, except SSH to `palace` for `slop-broker` (see
   [Untrusted clients](../../networking.md#untrusted-clients)). `git.nul.ie` and
   `paseo-relay.nul.ie` resolve to colony IPv6 addresses, which are rejected, so Gitea and the
   Paseo relay fall back to IPv4 immediately.
@@ -198,8 +198,10 @@ password or a pairing controls the VM.
 ### Privileged operations
 
 Agents ask [`slop-broker`](../../slop-broker.md) on `palace` for anything needing credentials, with
-the `slop` command (`my.agents.slop.enable`). It connects over vsock (CID 3; see
-[`palace`](palace.md#slop-broker)). The agent guide, `slop guide`, is installed as a Claude rule
+the `slop` command (`my.agents.slop.enable`). It connects over SSH to `palace.h.nul.ie` with a
+requester key (age secret `slop-cannon/slop-request.key`, readable by the agent user), so it keeps
+working if the VM moves to another host. `palace`'s host key is pinned in `programs.ssh.knownHosts`.
+The vsock device (CID 3; see [`palace`](palace.md#slop-broker)) is still there as a fallback. The agent guide, `slop guide`, is installed as a Claude rule
 (`~/.claude/rules/slop.md`) and included in the global `AGENTS.md` for Codex and Antigravity.
 The `my.agents.rules.slop-approvals` rule adds the local guidance on waiting for approval
 and pausing after expiry to each provider's user-level instructions, including in Paseo sessions.

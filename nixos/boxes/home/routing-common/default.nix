@@ -379,6 +379,15 @@ in
               extraRules =
               let
                 aa = allAssignments;
+
+                # The one exception to `untrusted` getting only the Internet: `slop-cannon` reaches
+                # `slop-broker` on `palace` over SSH
+                slopCannon = aa.slop-cannon.untrusted;
+                palace = aa.palace;
+                untrustedToBroker = verdict: ''
+                  ip saddr ${slopCannon.ipv4.address} ip daddr { ${palace.hi.ipv4.address}, ${palace.pub.ipv4.address} } tcp dport ssh ${verdict}
+                  ip6 saddr ${slopCannon.ipv6.address} ip6 daddr ${palace.hi.ipv6.address} tcp dport ssh ${verdict}
+                '';
               in
               ''
                 table inet filter {
@@ -409,10 +418,12 @@ in
                   # ICMP rules would otherwise let pings through.
                   chain untrusted-internal {
                     ct state established,related return
+                    ${untrustedToBroker "return"}
                     ${lib.my.c.internalNets.nftReject}
                   }
                   chain filter-untrusted {
                     oifname { wan, mesh } accept
+                    ${untrustedToBroker "accept"}
                     reject with icmpx admin-prohibited
                   }
 

@@ -25,7 +25,8 @@ in
   config = mkIf cfg.enable {
     my.agents.rules.general = mkDefault (readFile ./rules/general.md);
 
-    home.packages = optional cfg.slop.enable pkgs.slop;
+    # `programs.slop.request` installs its own build of `slop`
+    home.packages = optional (cfg.slop.enable && !config.programs.slop.request.enable) pkgs.slop;
     home.file = mkIf (cfg.antigravity.enable && rules != { }) {
       ".gemini/AGENTS.md".source = agentContext;
     };

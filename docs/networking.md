@@ -389,6 +389,8 @@ blocks access to colony, where the home prefixes are trusted across the mesh.
   `untrusted` hosts. From outside, only SSH to boxes with a
   [public address](#public-addresses-on-boxes) gets in.
 - Traffic to the routers themselves goes through the same `input` rules as `wan`.
+- **One exception:** `slop-cannon` may reach SSH on `palace`, to make requests to
+  [`slop-broker`](../slop-broker.md).
 - Clients on `untrusted` share layer 2 with each other; the routers can't filter that.
 - [`slop-cannon`](sites/home/slop-cannon.md) and [`nix-meister`](sites/home/nix-meister.md) use
   static addresses on the `untrusted` VLAN.
