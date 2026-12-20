@@ -1244,16 +1244,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1797714604,
-        "narHash": "sha256-bZXO4Bww/cVqU6abtUS+QQ8DvYZyf8aOUpPXtXTiN5w=",
-        "ref": "refs/tags/v0.8.1",
-        "rev": "202d3fe135a87b5bdba3f8750d90c55bd17b8b71",
-        "revCount": 130,
+        "lastModified": 1797807709,
+        "narHash": "sha256-It3uvUfAqy6sVsCsO8DlNNrSUV9PQoyqateWisZeGmk=",
+        "ref": "refs/tags/v0.8.2",
+        "rev": "7df584f2f422d20092d07a095e3b5dfc42d545f5",
+        "revCount": 132,
         "type": "git",
         "url": "https://git.nul.ie/dev/slop-broker"
       },
       "original": {
-        "ref": "refs/tags/v0.8.1",
+        "ref": "refs/tags/v0.8.2",
         "type": "git",
         "url": "https://git.nul.ie/dev/slop-broker"
       }
