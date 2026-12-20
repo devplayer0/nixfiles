@@ -205,6 +205,8 @@ in
               basicAuthPasswordFile = config.age.secrets."heimdall/ingest-password.txt".path;
               extraOptions = [
                 "-selfScrapeInterval=15s"
+                # Only listens on IPv4 otherwise
+                "-enableTCP6"
               ];
             };
 
