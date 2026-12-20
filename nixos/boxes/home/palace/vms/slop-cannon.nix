@@ -139,8 +139,7 @@ in
 
       config = {
         boot = {
-          # Load the passed-through ConnectX VF even when PCI probing doesn't autoload it.
-          kernelModules = [ "kvm-amd" "mlx5_core" ];
+          kernelModules = [ "kvm-amd" ];
           kernelParams = [ "console=ttyS0,115200n8" ];
           initrd = {
             availableKernelModules = [ "virtio_pci" "ahci" "sr_mod" "virtio_blk" ];
@@ -314,7 +313,7 @@ in
             links = {
               "10-lan-untrusted" = {
                 matchConfig = {
-                  Driver = "mlx5_core";
+                  Driver = "virtio_net";
                   PermanentMACAddress = "52:54:00:71:22:ea";
                 };
                 linkConfig = {

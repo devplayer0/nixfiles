@@ -153,6 +153,15 @@ in
             netdevs = mkMerge [
               (mkVLAN "lan-hi" vlans.hi)
               (mkVLAN "lan-lo-phy" vlans.lo)
+              (mkVLAN "lan-ut-phy" vlans.untrusted)
+              {
+                # VMs on `untrusted` that must be able to migrate, so can't use a VF
+                "25-lan-untrusted".netdevConfig = {
+                  Name = "lan-untrusted";
+                  Kind = "bridge";
+                  MTUBytes = toString prefixes.untrusted.mtu;
+                };
+              }
               {
                 "25-lan-core" = {
                   netdevConfig = {
@@ -183,7 +192,7 @@ in
 
               "50-uplink-dave" = {
                 matchConfig.Name = "uplink-dave";
-                vlan = [ "lan-hi" ];
+                vlan = [ "lan-hi" "lan-ut-phy" ];
                 networkConfig = networkd.noL3;
                 linkConfig.RequiredForOnline = "no";
                 extraConfig = ''
@@ -223,13 +232,7 @@ in
                   Trust=yes
                   MACSpoofCheck=no
 
-                  # slop-cannon (untrusted)
-                  [SR-IOV]
-                  VirtualFunction=5
-                  VLANId=${toString vlans.untrusted}
-                  LinkState=auto
-                  MACAddress=52:54:00:71:22:ea
-                  MACSpoofCheck=yes
+                  # VF 5 is spare (was `slop-cannon`'s, which is now on the `lan-untrusted` bridge)
 
                   # nix-meister (untrusted)
                   [SR-IOV]
@@ -250,6 +253,19 @@ in
                 networkConfig = {
                   Bridge = "lan-core";
                 } // networkd.noL3;
+              };
+              # `palace` itself has no address on `untrusted`
+              "50-lan-ut-phy" = {
+                matchConfig.Name = "lan-ut-phy";
+                linkConfig.MTUBytes = toString prefixes.untrusted.mtu;
+                networkConfig = {
+                  Bridge = "lan-untrusted";
+                } // networkd.noL3;
+              };
+              "60-lan-untrusted" = {
+                matchConfig.Name = "lan-untrusted";
+                linkConfig.RequiredForOnline = "carrier";
+                networkConfig = networkd.noL3;
               };
               "50-lan-lo-phy" = {
                 matchConfig.Name = "lan-lo-phy";

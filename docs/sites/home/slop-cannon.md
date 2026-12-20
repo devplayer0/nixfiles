@@ -13,7 +13,7 @@ inside it.
 
 | vCPUs | RAM | Disk | Network | Other |
 |---|---|---|---|---|
-| 16c × 2t (overcommitted) | 24 GiB | 512 GiB virtio, NVMe-oF from `cellar` via `palace` | SR-IOV VF 5 (`44:00.6`) on VLAN 120 | installer ISO |
+| 16c × 2t (overcommitted) | 24 GiB | 512 GiB virtio, NVMe-oF from `cellar` via `palace` | virtio-net on `palace`'s `lan-untrusted` bridge (VLAN 120) | installer ISO |
 
 `vm@slop-cannon` has a low `CPUWeight` on `palace`, so `cellar`, `river` and `sfh` win under
 contention. `palace` has `kvm_amd` `nested=1`, so the guest has `/dev/kvm`.
@@ -35,9 +35,13 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 
 ## Network
 
-- The only interface, `lan-untrusted`, is SR-IOV VF 5 on `palace`. The NIC tags and filters VLAN
-  120 and enforces MAC spoof checking on the host side. The guest loads `mlx5_core` at boot.
-  See the [VF attachment table](palace.md#connectx-4-vfs).
+- The only interface, `lan-untrusted`, is a virtio-net device on `palace`'s `lan-untrusted` bridge
+  (VLAN 120 on `uplink-dave`), rather than a VF, so the VM can
+  [migrate](#migration). `palace`'s `vm_guard` nftables table drops frames from it with another
+  source MAC or a VLAN tag, as the NIC did for the VF. The VM's MAC is also a static FDB entry on
+  `uplink-dave`, so the ConnectX-4 delivers frames from VFs on the same NIC (such as `river`'s) to
+  the PF.
+  See the [virtual Ethernet handoffs](palace.md#virtual-ethernet-handoffs).
 - A static `untrusted` address (outside both routers' DHCP pools), MTU 1500. DNS is Cloudflare,
   as `untrusted`'s DHCP and RAs hand out; the routers' resolvers aren't reachable from
   `untrusted`.
@@ -268,6 +272,17 @@ scopes `write:repository` and `write:issue`).
    and open the paired host. If the browser shows “Password required” after opening the link in
    the address bar, remove that host entry and pair again using the paste dialog.
 
+## Migration
+
+The VM is set up so it can live-migrate to [`castle`](castle.md), though the tooling to do so
+doesn't exist yet. These parts must match on both hosts:
+
+- **Requests to `slop-broker`** go over SSH rather than vsock, which only reaches the VM's own host.
+- **Network:** virtio-net on a `lan-untrusted` bridge rather than a VF, which can't migrate.
+- **CPU and machine:** a fixed CPU model (`EPYC-v4`, Zen 1 like `palace`, without `xsaves`) and
+  machine type (`pc-q35-11.1`) instead of the host's own, so `castle` (Zen 4) can run the same
+  guest. Agents keep nested KVM (`svm`).
+
 ## Notable config files
 
 - [`nixos/boxes/home/palace/vms/slop-cannon.nix`](../../../nixos/boxes/home/palace/vms/slop-cannon.nix) —
@@ -276,7 +291,7 @@ scopes `write:repository` and `write:issue`).
   the broker's policy for this box and the VM's vsock device.
 - [`nixos/boxes/home/palace/vms/default.nix`](../../../nixos/boxes/home/palace/vms/default.nix) —
   the VM on `palace` and `slop-cannon-disk.service`.
-- [`nixos/boxes/home/palace/default.nix`](../../../nixos/boxes/home/palace/default.nix) — VF 5, the
-  NVMe host ID and the LVM filter.
+- [`nixos/boxes/home/palace/default.nix`](../../../nixos/boxes/home/palace/default.nix) — the
+  `lan-untrusted` bridge, the NVMe host ID and the LVM filter.
 - [`home-manager/modules/agents/default.nix`](../../../home-manager/modules/agents/default.nix) —
   shared Claude Code and Codex configuration, including the `slop` client and guide.

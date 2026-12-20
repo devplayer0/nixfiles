@@ -67,6 +67,8 @@ BPDUs without a guest-to-host receive-filter synchronization service.
 dave
 └─ palace uplink-dave (ConnectX-4 PF)
    ├─ VLAN 100 ───────────────────────────────> palace lan-hi ───> cellar NVMe/RDMA (guest disks)
+   ├─ VLAN 120 lan-ut-phy ─────> palace lan-untrusted
+   │  └─ vm-slop-cannon ──────────> slop-cannon lan-untrusted
    ├─ VF 0  cellar-hi ────────────────────────> cellar lan-hi
    ├─ VF 1  river-rdma ───────────────────────> river rdma-hi ──> cellar NVMe/RDMA
    ├─ VF 2  sfh-hi ───────────────────────────> sfh lan-hi ─────> cellar NVMe/RDMA
@@ -74,7 +76,6 @@ dave
    │                                             ├─> hass host0
    │                                             └─> unifi host0
    ├─ VF 4  river-dave ───────────────────────> river lan-dave ──┐
-   ├─ VF 5  slop-cannon-ut ───> slop-cannon lan-untrusted        │
    └─ VF 6  nix-meister-ut ───> nix-meister lan-untrusted        │
                                                                  ├─> river lan (RSTP)
 jim                                                              │
@@ -105,7 +106,7 @@ from the host to its guests. Interface names in the destination columns belong t
 
 | Switch port | Host interface | Host networks | Guest handoff |
 |---|---|---|---|
-| `dave` `palace` | `uplink-dave` | VLAN 100 → `lan-hi` | Seven PCI VFs, listed below |
+| `dave` `palace` | `uplink-dave` | VLAN 100 → `lan-hi`; VLAN 120 → `lan-ut-phy` (in the `lan-untrusted` bridge) | Seven PCI VFs, listed below; `vm-slop-cannon` on `lan-untrusted` |
 | `jim` `palace` | `host-jim` | Native `core` → `lan-core`; VLAN 110 → `lan-lo-phy` → `lan-lo` | `sfh-core-tap` and `sfh-lo-tap` |
 | `jim` `river` | `river-jim-phy` | No host L3 configuration | `river-jim-tap` macvtap → `river` `lan-jim` |
 
@@ -120,7 +121,7 @@ All seven VFs belong to `uplink-dave`. VLAN filtering and carrier policy are app
 | 2 / `44:00.3` | `sfh-hi` | [sfh](sfh/README.md) | `lan-hi` | 100 / forced up | NVMe/RDMA root and management |
 | 3 / `44:00.4` | `sfh-ctrs` | [sfh](sfh/README.md#networking) | `ctrs-hi` | 100 / forced up | Container `hi` network |
 | 4 / `44:00.5` | `river-dave` | [river](river.md#virtual-machine-and-network-attachment) | `lan-dave` | Unfiltered trunk / automatic | Preferred RSTP attachment |
-| 5 / `44:00.6` | `slop-cannon-ut` | [slop-cannon](slop-cannon.md#network) | `lan-untrusted` | 120 / automatic | Agents' only network. MAC spoof checking is on. |
+| 5 / `44:00.6` | — | — | — | — | Spare (was `slop-cannon`'s, which moved to a bridge so it can migrate) |
 | 6 / `44:00.7` | `nix-meister-ut` | [nix-meister](nix-meister.md#network) | `lan-untrusted` | 120 / automatic | Builder's only network. MAC spoof checking is on. |
 
 #### Virtual Ethernet handoffs
@@ -130,6 +131,7 @@ All seven VFs belong to `uplink-dave`. VLAN filtering and carrier policy are app
 | `river-jim-tap` | Passthru macvtap on `river-jim-phy` | `river` `lan-jim` | Backup RSTP attachment |
 | `sfh-core-tap` | TAP on `lan-core` | `sfh` `ctrs-core` | `unifi` `lan-core` |
 | `sfh-lo-tap` | TAP on `lan-lo` | `sfh` `ctrs-lo` | PXE boot; `hass` `lan-lo` |
+| `vm-slop-cannon` | TAP on `lan-untrusted` | `slop-cannon` `lan-untrusted` | Agents' only network; `vm_guard` pins its MAC and drops VLAN tags |
 
 `sfh` keeps no L3 configuration on the three `ctrs-*` parents. Its nspawn configuration creates the
 container-side names shown above; `host0` remains the default `hi` interface in both containers.
@@ -146,7 +148,7 @@ run before stage-two module loading. `sfh` requires the `frigate` LV before QEMU
 | `cellar` | 8c × 2t | 16 GiB | `cellar-hi` VF 0 (`44:00.1`); NVMe `41:00.0`–`43:00.0` | pinned to NUMA node 1; split IRQ chip + vIOMMU |
 | `river` | 3c × 2t | 4 GiB | `river-rdma` VF 1 (`44:00.2`), `river-dave` VF 4 (`44:00.5`), `river-jim-tap` | only an ESP local disk (plus an installer ISO) — root is NVMe-oF from `cellar` |
 | `sfh` | 8c × 2t | 16 GiB | `sfh-hi` VF 2 (`44:00.3`), `sfh-ctrs` VF 3 (`44:00.4`); two USB host ports | no boot disk — netboots; gets the `hdds/frigate` LV |
-| `slop-cannon` | 16c × 2t | 24 GiB | `slop-cannon-ut` VF 5 (`44:00.6`) | disk is NVMe-oF from `cellar`, connected by `palace` (plus an installer ISO) |
+| `slop-cannon` | 16c × 2t | 24 GiB | none (virtio-net on `lan-untrusted`) | disk is NVMe-oF from `cellar`, connected by `palace` (plus an installer ISO); fixed CPU and machine models for migration |
 | `nix-meister` | 16c × 2t | 32 GiB | `nix-meister-ut` VF 6 (`44:00.7`) | disk is NVMe-oF from `cellar`, connected by `palace` (plus an installer ISO) |
 
 `slop-cannon`'s and `nix-meister`'s vCPUs are overcommitted (the VMs total more vCPUs than the

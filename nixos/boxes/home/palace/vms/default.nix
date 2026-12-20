@@ -34,6 +34,7 @@
       nqn = "nqn.2016-06.io.spdk:slop-cannon";
       device = "/dev/disk/by-id/nvme-SPDK_bdev_Controller_SPDK00000000000004";
     };
+    slopCannonMac = "52:54:00:71:22:ea";
     nixMeisterDisk = {
       nqn = "nqn.2016-06.io.spdk:nix-meister";
       device = "/dev/disk/by-id/nvme-SPDK_bdev_Controller_SPDK00000000000005";
@@ -156,7 +157,37 @@
       };
     };
 
+    # The ConnectX-4's embedded switch only hands the PF unicast for MACs on its filter list, so
+    # without this, traffic from VFs on the same NIC (e.g. `river`) never reaches bridged guests
+    systemd.network.networks."50-uplink-dave".bridgeFDBs = [
+      {
+        MACAddress = slopCannonMac;
+        AssociatedWith = "self";
+      }
+    ];
+
+    # The NIC enforced these for VFs: guests on a bridge may only send untagged frames from their
+    # own MAC
+    networking.nftables.extraDeletions = ''
+      table bridge vm_guard
+      delete table bridge vm_guard
+    '';
+
     my = {
+      firewall.extraRules = ''
+        table bridge vm_guard {
+          chain forward {
+            type filter hook forward priority filter; policy accept;
+            iifname "vm-slop-cannon" ether saddr != ${slopCannonMac} drop
+            iifname "vm-slop-cannon" ether type { 8021q, 8021ad } drop
+          }
+          chain input {
+            type filter hook input priority filter; policy accept;
+            iifname "vm-slop-cannon" ether saddr != ${slopCannonMac} drop
+          }
+        }
+      '';
+
       vms = {
         instances = {
           cellar = {
@@ -280,7 +311,10 @@
 
           slop-cannon = {
             uuid = "9de7dc84-7506-445f-8e37-37c4cc6d8ed5";
-            cpu = "host,topoext";
+            # Fixed CPU and machine models, so the VM can live-migrate to `castle` (Zen 4) and
+            # back. `EPYC-v4` is Zen 1, like this box; `xsaves` isn't on every host.
+            cpu = "EPYC-v4,-xsaves,+svm,+topoext";
+            machine = "pc-q35-11.1";
             # Overcommitted so agents can burst; `vm@slop-cannon` has a low CPU weight
             smp = {
               cpus = 16;
@@ -292,11 +326,12 @@
               installerDisk
               (mkMerge [ (vm.blockDisk "disk" slopDisk.device) { frontendOpts.bootindex = 0; } ])
             ];
-            hostDevices = {
-              slop-cannon-ut = {
-                index = 0;
-                hostBDF = "44:00.6";
-              };
+            # virtio-net on the `lan-untrusted` bridge rather than a VF, which can't migrate
+            networks.untrusted = {
+              bridge = "lan-untrusted";
+              ifname = "vm-slop-cannon";
+              mac = slopCannonMac;
+              waitOnline = "carrier";
             };
           };
 
