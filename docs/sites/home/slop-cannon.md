@@ -282,6 +282,9 @@ doesn't exist yet. These parts must match on both hosts:
 - **CPU and machine:** a fixed CPU model (`EPYC-v4`, Zen 1 like `palace`, without `xsaves`) and
   machine type (`pc-q35-11.1`) instead of the host's own, so `castle` (Zen 4) can run the same
   guest. Agents keep nested KVM (`svm`).
+- **Disk:** `cellar` lets `castle`'s host NQN connect to the `slop-cannon` subsystem as well as
+  `palace`'s, so both hosts can reach the same disk over RDMA. Nothing stops both connecting at
+  once, so only one may run the VM.
 
 ## Notable config files
 

@@ -46,7 +46,7 @@ in
               secure_channel = false;
             };
           };
-          nvmfBdev = { nqn, hostnqn, bdev, serial }: [
+          nvmfBdev = { nqn, hostnqn, extraHostnqns ? [ ], bdev, serial }: [
             {
               method = "nvmf_create_subsystem";
               params = {
@@ -55,13 +55,10 @@ in
               };
             }
             (nvmfListener nqn)
-            {
-              method = "nvmf_subsystem_add_host";
-              params = {
-                inherit nqn;
-                host = hostnqn;
-              };
-            }
+          ] ++ map (host: {
+            method = "nvmf_subsystem_add_host";
+            params = { inherit nqn host; };
+          }) ([ hostnqn ] ++ extraHostnqns) ++ [
             {
               method = "nvmf_subsystem_add_ns";
               params = {
@@ -146,11 +143,15 @@ in
               "nqn.2014-08.org.nvmexpress:uuid:85d7df36-0de0-431b-b06e-51f7c0a455b4";
             serial = "SPDK00000000000003";
           }) ++ (nvmfBdev {
-            # `slop-cannon`'s disk; `palace` connects it and hands it to the VM
+            # `slop-cannon`'s disk; `palace` connects it and hands it to the VM. `castle` may too,
+            # so the VM can migrate there
             bdev = "NVMeRaidp4";
             nqn = "nqn.2016-06.io.spdk:slop-cannon";
             hostnqn =
               "nqn.2014-08.org.nvmexpress:uuid:a5b573fe-59e0-4760-802d-4b6d2df6dcf2";
+            extraHostnqns = [
+              "nqn.2014-08.org.nvmexpress:uuid:2230b066-a674-4f45-a1dc-f7727b3a9e7b"
+            ];
             serial = "SPDK00000000000004";
           }) ++ (nvmfBdev {
             # `nix-meister`'s disk; `palace` connects it and hands it to the VM

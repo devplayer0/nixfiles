@@ -22,10 +22,13 @@ it, and `slop-cannon`'s and `nix-meister`'s disks live on it.
   | `NVMeRaidp1` | `nqn.2016-06.io.spdk:river` | [`river`](river.md) |
   | `NVMeRaidp2` | `nqn.2016-06.io.spdk:castle` | [`castle`](castle.md) |
   | `NVMeRaidp3` | `nqn.2016-06.io.spdk:sfh` | [`sfh`](sfh/README.md) |
-  | `NVMeRaidp4` | `nqn.2016-06.io.spdk:slop-cannon` | [`palace`](palace.md#guest-disks-on-cellar), for [`slop-cannon`](slop-cannon.md) |
+  | `NVMeRaidp4` | `nqn.2016-06.io.spdk:slop-cannon` | [`palace`](palace.md#guest-disks-on-cellar), for [`slop-cannon`](slop-cannon.md); also [`castle`](castle.md), for [migration](slop-cannon.md#migration) |
   | `NVMeRaidp5` | `nqn.2016-06.io.spdk:nix-meister` | [`palace`](palace.md#guest-disks-on-cellar), for [`nix-meister`](nix-meister.md) |
 
-  Each subsystem is pinned to its consumer's `hostnqn` (the `my.nvme.uuid` on the client side).
+  Each subsystem is pinned to its consumers' `hostnqn`s (the `my.nvme.uuid` on the client side).
+  Changes to the allowed hosts take effect on the next restart, or live with
+  `spdk-rpc nvmf_subsystem_add_host` / `nvmf_subsystem_remove_host` as root (the socket is
+  root-only).
 - `spdk-tgt` doesn't restart on deploy (`restartIfChanged = false`): restarting it takes every
   consumer's disk away, so restart it by hand when they can do without.
 - `spdk-tgt` is ordered after `lan-hi` is online; the RDMA listener binds the `hi` assignment on
