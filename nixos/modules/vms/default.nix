@@ -115,6 +115,9 @@ let
         address = mkOpt' str null "Local address to listen on for incoming migrations.";
         peer = mkOpt' str null "Address of the peer host's migration listener.";
         port = mkOpt' port null "TCP port for migrations, the same on both hosts.";
+        multifdChannels = mkOpt' (nullOr ints.positive) null
+          ("Number of parallel TCP connections for migrations (QEMU's multifd), the same on " +
+          "both hosts; null for a single one.");
       };
       cleanShutdown = {
         enabled = mkBoolOpt' true "Whether to attempt to cleanly shut down the guest.";
@@ -204,10 +207,11 @@ let
   in
   ''
     ${optionalString i.migration.enable ''
-      # Wait for the guest to migrate in, unless this is its home and it isn't away
+      # Wait for the guest to migrate in, unless this is its home and it isn't away; `vmctl listen`
+      # sets up the migration and starts listening once QEMU is up
       incoming=()
       if ${if i.migration.home then ''[ -e "$STATE_DIRECTORY"/away ]'' else "true"}; then
-        incoming=(-incoming tcp:${i.migration.address}:${toString i.migration.port})
+        incoming=(-incoming defer)
       fi
     ''}
     exec ${i.qemuBin} \
@@ -240,7 +244,10 @@ in
           state = "/var/lib/vms/${n}";
           shutdownTimeout = if i.cleanShutdown.enabled then i.cleanShutdown.timeout else null;
           inherit (i.migration) home;
-          migration = if i.migration.enable then { inherit (i.migration) peer port; } else null;
+          migration =
+            if i.migration.enable
+            then { inherit (i.migration) address peer port multifdChannels; }
+            else null;
           fdb = map (net: { dev = net.hostFDB; inherit (net) mac; }) (hostFDBs i);
         };
       }) cfg.instances;
@@ -367,6 +374,7 @@ in
                 chgrp kvm "$path"
                 chmod 770 "$path"
               done
+              ${optionalString i.migration.enable "${vmctl}/bin/vmctl listen ${n}"}
             '';
           restartIfChanged = mkDefault false;
           wantedBy = optional i.autoStart "machines.target";

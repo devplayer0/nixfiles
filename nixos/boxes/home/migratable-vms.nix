@@ -105,6 +105,7 @@ in
       migration = {
         enable = true;
         port = 4441;
+        multifdChannels = 8;
       };
     };
 
@@ -132,6 +133,7 @@ in
       migration = {
         enable = true;
         port = 4440;
+        multifdChannels = 8;
       };
     };
   };

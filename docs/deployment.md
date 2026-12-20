@@ -166,8 +166,12 @@ A VM with `my.vms.instances.<vm>.migration.enable` can live-migrate between two 
 declare it. Shared definitions keep QEMU's view of the machine identical on both: the home VMs
 that visit `castle` are in [`nixos/boxes/home/migratable-vms.nix`](../nixos/boxes/home/migratable-vms.nix).
 
-- **Standby.** A host that isn't running the guest can run the VM in QEMU's incoming mode,
-  listening on `migration.address`; the home host's firewall lets the peer reach the port.
+- **Standby.** A host that isn't running the guest can run the VM in QEMU's incoming mode
+  (`-incoming defer`). Once QEMU is up, `vmctl listen <vm>` applies the migration settings and
+  listens on `migration.address`; the home host's firewall lets the peer reach the port.
+- **multifd.** With `migration.multifdChannels`, a migration uses that many TCP connections in
+  parallel, since one connection can't fill the `hi` network. Both sides must agree, so it's part
+  of the shared definition.
 - **`vmctl migrate <vm>`** (as root, on the host running it) pushes the guest to the peer's
   standby over TCP and reports the time taken and the downtime. The source then goes back to
   standby.

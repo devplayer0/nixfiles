@@ -88,6 +88,17 @@ async def poll_status(cfg, name):
     return status
 
 
+async def set_up_migration(client, mig):
+    """Settings that must match on both sides of a migration."""
+    channels = mig['multifdChannels']
+    await client.execute('migrate-set-capabilities', {'capabilities': [
+        {'capability': 'multifd', 'state': channels is not None},
+    ]})
+    if channels is not None:
+        await client.execute(
+            'migrate-set-parameters', {'multifd-channels': channels})
+
+
 async def migrate(client, cfg):
     """Migrate the running guest to the peer's standby.
 
@@ -102,6 +113,7 @@ async def migrate(client, cfg):
     if marker is not None:
         marker.touch()
 
+    await set_up_migration(client, mig)
     await client.execute(
         'migrate-set-parameters', {'max-bandwidth': MAX_BANDWIDTH})
     log(f'migrating to {uri}')
@@ -162,6 +174,24 @@ async def cmd_migrate(args):
     # comes back waiting for the guest to return
     subprocess.run(['systemctl', 'restart', f'vm@{args.vm}.service'],
                    check=True)
+
+
+async def cmd_listen(args):
+    """Start a standby (`-incoming defer`) listening for the guest."""
+    cfg = load_config(args.vm)
+    mig = cfg['migration']
+    client = await connect(cfg, 'vmctl-listen')
+
+    status = await qemu_status(client)
+    if status != 'inmigrate':
+        await client.disconnect()
+        return
+
+    await set_up_migration(client, mig)
+    uri = f"tcp:{mig['address']}:{mig['port']}"
+    await client.execute('migrate-incoming', {'uri': uri})
+    await client.disconnect()
+    log(f'{args.vm} is waiting for the guest on {uri}')
 
 
 async def cmd_stop(args):
@@ -256,6 +286,8 @@ def main():
          "show QEMU's state and whether the guest is away", {}),
         ('migrate', cmd_migrate,
          "live-migrate the running guest to the peer's standby", {}),
+        ('listen', cmd_listen,
+         "start a standby listening for the guest", {}),
         ('stop', cmd_stop,
          "stop the VM (used as the unit's `ExecStop=`)", {}),
         ('await-arrival', cmd_await_arrival,
