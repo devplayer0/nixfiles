@@ -47,7 +47,7 @@ It then enumerates as `cdc_mbim` with `/dev/cdc-wdm0` and a `wwp*` interface, Mo
 values the module advertises are `(1,2,3,5,11,13,15)` — `1` ECM, `2` MBIM, `3` RNDIS, `5` NCM.
 
 To reach the AT ports (`ttyUSB2` and `ttyUSB3` are the AT ones; ModemManager claims them, so stop it
-first), any serial terminal works — `minicom -D /dev/ttyUSB2`, or a raw `stty`/`exec` pair on the
+first), any serial terminal works — `picocom /dev/ttyUSB2`, or a raw `stty`/`exec` pair on the
 device node.
 
 ### Router-mode features are not in use

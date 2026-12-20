@@ -253,7 +253,7 @@ in
           pwgen
           python3
 
-          minicom
+          picocom
           iperf3
           mosh
           wget

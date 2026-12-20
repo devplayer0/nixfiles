@@ -78,21 +78,23 @@ in
     my.vmTasks = {
       vm-tty = {
         help = "Access remote VM's TTY";
-        packages = with pkgs; [ minicom ];
+        packages = with pkgs; [ socat ];
         script =
           ''
             sock="$(openSock tty)"
-            minicom -D unix#"$sock"
+            echo "Exit with C-]" >&2
+            socat -,rawer,escape=0x1d UNIX-CONNECT:"$sock"
             closeSocks
           '';
       };
       vm-monitor = {
         help = "Access remote VM's QEMU monitor";
-        packages = with pkgs; [ minicom ];
+        packages = with pkgs; [ socat ];
         script =
           ''
             sock="$(openSock monitor)"
-            minicom -D unix#"$sock"
+            echo "Exit with C-]" >&2
+            socat -,rawer,escape=0x1d UNIX-CONNECT:"$sock"
             closeSocks
           '';
       };
