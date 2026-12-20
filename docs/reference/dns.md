@@ -218,6 +218,8 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `dave-core` | `A` | `192.168.64.11` |
 | `dave-lo` | `A` | `192.168.72.11` |
 | `dave-lo` | `AAAA` | `2a0e:97c0:4d0:2::1:2` |
+| `doorman-ctr` | `A` | `192.168.68.105` |
+| `doorman-ctr` | `AAAA` | `2a0e:97c0:4d0:1::5:5` |
 | `dyn` | `NS` | `ns1.dyn.h.nul.ie.` |
 | `dyn` | `NS` | `ns2.dyn.h.nul.ie.` |
 | `frigate` | `CNAME` | `hi.hass-ctr.h.nul.ie.` |
@@ -239,6 +241,8 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `hi.sfh` | `AAAA` | `2a0e:97c0:4d0:1::4:2` |
 | `hi.unifi-ctr` | `A` | `192.168.68.100` |
 | `hi.unifi-ctr` | `AAAA` | `2a0e:97c0:4d0:1::5:1` |
+| `http` | `A` | `84.203.124.128` |
+| `http` | `AAAA` | `2a0e:97c0:4d0:1::5:5` |
 | `huginn-ctr` | `A` | `145.11.157.70` |
 | `huginn-ctr` | `AAAA` | `2a0e:97c0:4d0:1::5:4` |
 | `huginn-ctr-core` | `A` | `192.168.64.22` |
@@ -329,6 +333,7 @@ These zones are served by [`river`](../sites/home/river.md) and
 | `192.168.68.100` | `hi.unifi-ctr.h.nul.ie.` |
 | `192.168.68.103` | `hi.hass-ctr.h.nul.ie.` |
 | `192.168.68.104` | `hi.huginn-ctr.h.nul.ie.` |
+| `192.168.68.105` | `doorman-ctr.h.nul.ie.` |
 | `192.168.71.254` | `router-hi.h.nul.ie.` |
 | `192.168.72.1` | `river-lo.h.nul.ie.` |
 | `192.168.72.2` | `stream-lo.h.nul.ie.` |
