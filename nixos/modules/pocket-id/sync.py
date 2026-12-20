@@ -2,9 +2,10 @@
 
 Usage: pocket-id-sync <spec.json> <base URL>
 
-Credentials come from systemd's $CREDENTIALS_DIRECTORY: `api-key` (the static API key) and
-`client-<id>` (each confidential client's secret). Hashes of the secrets that were set are
-kept in $STATE_DIRECTORY, since Pocket ID only shows a secret's first few characters.
+Credentials come from systemd's $CREDENTIALS_DIRECTORY: `api-key` (the static
+API key) and `client-<id>` (each confidential client's secret). Hashes of the
+secrets that were set are kept in $STATE_DIRECTORY, since Pocket ID only shows
+a secret's first few characters.
 """
 import hashlib
 import json
@@ -17,12 +18,15 @@ from pathlib import Path
 
 # Fields of a client that the update endpoint accepts
 CLIENT_FIELDS = [
-    'name', 'description', 'callbackURLs', 'logoutCallbackURLs', 'backchannelLogoutURL',
-    'isPublic', 'pkceEnabled', 'requiresReauthentication', 'requiresPushedAuthorizationRequests',
-    'skipConsent', 'credentials', 'launchURL', 'hasLogo', 'hasDarkLogo', 'isGroupRestricted',
-    'accessTokenDurationMinutes', 'refreshTokenDurationMinutes',
+    'name', 'description', 'callbackURLs', 'logoutCallbackURLs',
+    'backchannelLogoutURL', 'isPublic', 'pkceEnabled',
+    'requiresReauthentication', 'requiresPushedAuthorizationRequests',
+    'skipConsent', 'credentials', 'launchURL', 'hasLogo', 'hasDarkLogo',
+    'isGroupRestricted', 'accessTokenDurationMinutes',
+    'refreshTokenDurationMinutes',
 ]
 SECRET_PREFIX_LENGTH = 4
+GROUPS_PATH = '/user-groups?pagination[limit]=1000'
 
 
 class NotFound(Exception):
@@ -38,14 +42,18 @@ class API:
         data = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(
             f'{self.base}/api{path}', data=data, method=method,
-            headers={'X-API-Key': self.key, 'Content-Type': 'application/json'})
+            headers={
+                'X-API-Key': self.key,
+                'Content-Type': 'application/json',
+            })
         try:
             with urllib.request.urlopen(req) as res:
                 content = res.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 raise NotFound(path) from e
-            raise RuntimeError(f'{method} {path}: HTTP {e.code}: {e.read().decode()}') from e
+            raise RuntimeError(
+                f'{method} {path}: HTTP {e.code}: {e.read().decode()}') from e
 
         return json.loads(content) if content else None
 
@@ -78,7 +86,7 @@ def read_secret(path, key):
 
 
 def sync_groups(api, groups):
-    existing = {g['name']: g for g in api.request('GET', '/user-groups?pagination[limit]=1000')['data']}
+    existing = {g['name']: g for g in api.request('GET', GROUPS_PATH)['data']}
 
     for group in groups:
         current = existing.get(group['name'])
@@ -89,7 +97,8 @@ def sync_groups(api, groups):
             print(f"Updating group {group['name']}")
             api.request('PUT', f"/user-groups/{current['id']}", group)
 
-    return {g['name']: g['id'] for g in api.request('GET', '/user-groups?pagination[limit]=1000')['data']}
+    groups = api.request('GET', GROUPS_PATH)['data']
+    return {g['name']: g['id'] for g in groups}
 
 
 def sync_secret(api, client_id, value, state_dir):
@@ -97,15 +106,17 @@ def sync_secret(api, client_id, value, state_dir):
     state = state_dir / f'{client_id}.sha256'
     secrets = api.request('GET', f'/oidc/clients/{client_id}/secrets')
 
-    installed = any(s['isActive'] and s['prefix'] == value[:SECRET_PREFIX_LENGTH] for s in secrets)
+    prefix = value[:SECRET_PREFIX_LENGTH]
+    installed = any(s['isActive'] and s['prefix'] == prefix for s in secrets)
     if installed and state.exists() and state.read_text() == digest:
         return
 
     print(f'Setting the secret of client {client_id}')
-    new = api.request('POST', f'/oidc/clients/{client_id}/secrets', {'secret': value})
+    path = f'/oidc/clients/{client_id}/secrets'
+    new = api.request('POST', path, {'secret': value})
     for s in secrets:
         if s['id'] != new['id']:
-            api.request('DELETE', f"/oidc/clients/{client_id}/secrets/{s['id']}")
+            api.request('DELETE', f"{path}/{s['id']}")
     state.write_text(digest)
 
 
@@ -113,7 +124,8 @@ def sync_client(api, client, group_ids, creds, state_dir):
     client_id = client['id']
     settings = client['settings']
 
-    # Update on top of the current client, so fields managed in the UI (like logos) stay
+    # Update on top of the current client, so fields managed in the UI (like
+    # logos) stay
     try:
         current = api.request('GET', f'/oidc/clients/{client_id}')
     except NotFound:
@@ -121,7 +133,8 @@ def sync_client(api, client, group_ids, creds, state_dir):
         api.request('POST', '/oidc/clients', {**settings, 'id': client_id})
     else:
         merged = {**current, **settings}
-        api.request('PUT', f'/oidc/clients/{client_id}', {f: merged.get(f) for f in CLIENT_FIELDS})
+        api.request('PUT', f'/oidc/clients/{client_id}',
+                    {f: merged.get(f) for f in CLIENT_FIELDS})
 
     unknown = [g for g in client['groups'] if g not in group_ids]
     if unknown:

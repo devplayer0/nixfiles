@@ -266,6 +266,10 @@ in churn.
 - New host → box file under `nixos/boxes/` + entry in the `configs` list in `flake.nix`.
 - Custom packages live in `pkgs/` and are registered in `pkgs/default.nix`; the overlay is exposed
   as `overlays.default`.
+- Python scripts built with `pkgs.writers.writePython3` (or `writePython3Bin`) are linted with
+  `flake8` at build time. Keep its defaults, including the 79-character line limit (`E501`),
+  rather than adding to `flakeIgnore`. Keep larger scripts in a `.py` file next to the module
+  and `readFile` it, so they get Python tooling.
 - In prose and commit messages, quote code-like identifiers (commands, options, paths, package and
   attribute names) in backticks.
 - Keep docs and prose plain — avoid vague AI-tell filler. In particular use "layout"/"structure"

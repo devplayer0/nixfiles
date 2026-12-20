@@ -48,9 +48,7 @@ let
     }) cfg.clients;
   });
 
-  sync = pkgs.writers.writePython3 "pocket-id-sync" {
-    flakeIgnore = [ "E501" ];
-  } (builtins.readFile ./sync.py);
+  sync = pkgs.writers.writePython3 "pocket-id-sync" { } (builtins.readFile ./sync.py);
 in
 {
   options.my.pocket-id = with lib.types; {
