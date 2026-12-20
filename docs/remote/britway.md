@@ -26,9 +26,10 @@ control plane, a tailnet exit node, and the BGP speaker for AS211024.
   `mesh` address).
 - **BGP edge** — BIRD 2 speaks BGP as AS211024 to Vultr transit (AS64515, separate v4/v6
   sessions authenticated with a password from `britway/bgp-password-vultr.conf`) and exports
-  everything to a `bgp.tools` monitoring session. It announces the internal, colony and home
-  IPv6 prefixes documented in [networking](../networking.md#domains); the home /48 comes from the
+  everything to a `bgp.tools` monitoring session. It announces the internal and home IPv6
+  prefixes documented in [networking](../networking.md#domains); the home /48 comes from the
   home routers over [iBGP](../networking.md#ibgp-over-the-mesh), and goes out only while it does.
+  Colony's /48 comes from `estuary` the same way, but only `estuary` announces it.
   Vultr starts every path
   with its private ASNs 64515 and 65534, which BIRD strips on import before the
   [bogon checks](../networking.md#bgp).
@@ -57,11 +58,11 @@ See the consolidated [network assignments](../networking.md#box-assignments) tab
 - Two assignments: `vultr` on the provider interface `veth0` (renamed by MAC), and `mesh`
   on the `l2mesh` VXLAN interface (`my.vpns.l2`) — member of the shared mesh (see
   [The AS211024 L2 mesh](../networking.md#the-as211024-l2-mesh)).
-- Colony and home v4 traffic goes over the `mesh` interface, routed by
+- Colony and home traffic goes over the `mesh` interface, routed by
   [iBGP](../networking.md#ibgp-over-the-mesh) with `estuary` and the home routers.
   `britway` sends them Tailscale's prefixes. A separate `ts-extra`
-  routing table with a policy rule on `tailscale0` ingress sends Tailscale-sourced v6
-  traffic for colony via `estuary`, while the box's own v6 uses WAN.
+  routing table with a policy rule on `tailscale0` ingress also sends Tailscale-sourced v6
+  traffic for colony via `estuary`, even while iBGP has no route for it.
 - The firewall trusts the `mesh` prefixes (`lib.my.c.as211024.nftTrust`) and
   `tailscale0`; `iperf3` runs with an open port for bandwidth testing.
 

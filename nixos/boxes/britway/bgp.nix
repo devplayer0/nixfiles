@@ -32,7 +32,8 @@ in
         prefixes = {
           "${assignments.vultr.ipv4.address}/32".announce = false;
           ${v6.internal} = { };
-          ${v6.colony} = { };
+          # Reached over the mesh, but only announced from `estuary`
+          ${v6.colony}.announce = false;
           ${v6.home} = { };
 
           # Internal, for our other routers

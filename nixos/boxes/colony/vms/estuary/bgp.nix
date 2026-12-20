@@ -58,7 +58,8 @@ in
         ${v4} = { };
 
         ${v6.internal} = { };
-        ${v6.colony} = { };
+        # Also to our other routers, so they reach colony over the mesh
+        ${v6.colony}.ibgp = true;
         # Not announced from here: we have issues with sending ICMPv6 too big back on the wrong
         # interface right now...
         ${v6.home}.announce = false;

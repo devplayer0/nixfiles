@@ -141,7 +141,7 @@ Statics originate the site prefixes: the `vip*` ranges via `base` and the
 ams1/internal v6 prefixes via `base`/`mesh`.
 
 - **iBGP:** sessions with `britway` and the home routers over the mesh announce colony's
-  private IPv4 and learn home's IPv4 and /48 (see
+  private IPv4 and IPv6 /48 and learn home's IPv4 and /48 (see
   [iBGP over the mesh](../../networking.md#ibgp-over-the-mesh)). They ignore `britway`'s
   Tailscale routes, as colony reaches the tailnet through its own node,
   [`waffletail`](shill/containers/waffletail.md).

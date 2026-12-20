@@ -121,7 +121,7 @@ in
                     networkConfig.IPv6AcceptRA = mkForce false;
                     routes = [
                       {
-                        # Just when routing traffic from Tailscale nodes, otherwise use WAN
+                        # For traffic from Tailscale nodes, even while iBGP has no route to colony
                         Destination = lib.my.c.colony.prefixes.all.v6;
                         Gateway = allAssignments.estuary.mesh.ipv6.address;
                         Table = "ts-extra";

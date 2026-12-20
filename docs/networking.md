@@ -737,6 +737,9 @@ mesh, which carries all the routes between sites (follow-ups are tracked in
     follows keepalived to whichever is master.
   - The edge routers have no static for the home /48, so `britway` announces it externally only
     while it has the route from a home router.
+  - Colony's IPv6 /48 goes to the other routers so that they reach colony over the mesh. Arriving
+    at `estuary` from the Internet instead, new connections would only get through to public
+    services. `britway` doesn't announce it externally.
 - **Accepted:** only routes within `ibgp.accept` (for our mesh, `own` and Tailscale's IPv4
   prefix), less any in `ibgp.ignore` (prefixes the router reaches some other way), tagged
   `211024:1:4`. They're installed in the kernel at BIRD's metric, and are left out of the
@@ -744,7 +747,7 @@ mesh, which carries all the routes between sites (follow-ups are tracked in
 
 | Router | Announces |
 |---|---|
-| `estuary` | colony's private IPv4 (`10.100.0.0/16`) |
+| `estuary` | colony's private IPv4 (`10.100.0.0/16`) and IPv6 /48 |
 | `britway` | Tailscale (IPv4 and IPv6) |
 | `river`, `stream` | home's private IPv4 (`192.168.64.0/18`), public IPv4 /27 and IPv6 /48, via the mesh VIP |
 
