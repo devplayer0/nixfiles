@@ -185,6 +185,10 @@ that visit `castle` are in [`nixos/boxes/home/migratable-vms.nix`](../nixos/boxe
 - **FDB entries.** A network's `hostFDB` gives the guest's MAC a static FDB entry on a NIC while
   the guest runs on that host, for NICs whose embedded switch keeps VF traffic off the PF.
   `vm-arrival-<vm>.service` adds it once the guest runs and removes it when the VM stops.
+  - **A guest that moves from a VF to a bridge** can leave its MAC on the old VF's filter list.
+    A ConnectX in legacy mode then still delivers VF traffic for that MAC to the old VF, so once
+    the guest migrates away nothing from the host's other VFs reaches it. An FLR doesn't clear the
+    list. Binding the VF to `mlx5_core` and back to `vfio-pci` does, as does a reboot.
 - **Same machine.** Both hosts need the same QEMU and firmware: shared definitions set `qemuBin`
   and `ovmfPackage` from one channel. Each host keeps its own UEFI variables.
 - `vmctl status <vm>` shows QEMU's state and, at home, whether the guest is away.
