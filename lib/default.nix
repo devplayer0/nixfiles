@@ -250,6 +250,8 @@ rec {
       };
       frontend = "virtio-blk";
     };
+    # `nvmeOF` as for the `my.vms` drive option; the host connects it for the VM
+    nvmeOFDisk = name: nvmeOF: blockDisk name nvmeOF.device // { inherit nvmeOF; };
     lvmDisk'' = name: vg: lv: blockDisk name "/dev/${vg}/${lv}";
     lvmDisk' = vg: lv: lvmDisk'' lv vg lv;
     lvmDisk = lvmDisk' "main";

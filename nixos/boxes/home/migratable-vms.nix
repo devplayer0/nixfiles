@@ -1,11 +1,19 @@
-# VMs that live-migrate between `palace` and `castle`. Both hosts build them from this one
-# definition, so QEMU sees the same machine on each; hosts add only their side of `migration`.
-# Everything that reaches the guest comes from `pkgs` (one channel for both hosts) so its store
-# paths match too.
-{ lib, pkgs }:
+# VMs that live-migrate between `palace` (their home) and `castle`. Both import this module, so
+# QEMU sees the same machine on each; `my.vms` works out each host's side of the migration.
+# Everything that reaches the guest comes from one channel so its store paths match too.
+{ lib, pkgs', config, allAssignments, ... }:
 let
-  inherit (lib) mkMerge;
+  inherit (lib) mkIf;
   inherit (lib.my) vm;
+
+  pkgs = pkgs'.mine;
+
+  migration = port: {
+    enable = true;
+    hosts = [ "palace" "castle" ];
+    inherit port;
+    multifdChannels = 8;
+  };
 
   # Common to both hosts' CPUs (`palace` is Zen 1, `castle` Zen 4)
   cpu = "EPYC-v4,-xsaves,+svm,+topoext";
@@ -38,44 +46,21 @@ let
     contents = [ { object = testInit; symlink = "/init"; } ];
   };
 
-  slopCannon = {
-    # On `cellar`'s RAID; each host connects it, so untrusted guests never speak NVMe-oF
-    disk = rec {
-      nqn = "nqn.2016-06.io.spdk:slop-cannon";
-      serial = "SPDK00000000000004";
-      device = "/dev/disk/by-id/nvme-SPDK_bdev_Controller_${serial}";
-    };
-    mac = "52:54:00:71:22:ea";
-  };
+  slopCannonSerial = "SPDK00000000000004";
 in
 {
-  inherit slopCannon;
-
-  # Connects a guest's disk on `cellar` (at `address`) as `hostnqn`, giving up on a dead target
-  # rather than hanging the host's I/O
-  cellarDiskService = { address, hostnqn }: name: disk: {
-    description = "Connect ${name}'s NVMe-oF disk";
-    path = with pkgs; [ nvme-cli systemd ];
-    script = ''
-      until nvme connect -t rdma -a ${address} -s 4420 -n ${disk.nqn} -q ${hostnqn} \
-        --ctrl-loss-tmo 60; do
-        sleep 5
-      done
-      udevadm wait --timeout 30 ${disk.device}
+  # The guests' disks are LVM PVs; never activate their volume groups away from home (`palace`
+  # ignores all NVMe devices)
+  environment.etc."lvm/lvm.conf" = mkIf (config.system.name != "palace") {
+    text = ''
+      devices/global_filter = [ "r|${slopCannonSerial}|" ]
     '';
-    preStop = ''
-      nvme disconnect -n ${disk.nqn}
-    '';
-    # Restarting it takes the VM down with it; a changed connection applies when the VM restarts
-    restartIfChanged = false;
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      TimeoutStartSec = "5min";
-    };
   };
 
-  instances = {
+  # Coding agents yield to storage, the router and the desktop
+  systemd.services."vm@slop-cannon".serviceConfig.CPUWeight = 20;
+
+  my.vms.instances = {
     slop-cannon = {
       uuid = "9de7dc84-7506-445f-8e37-37c4cc6d8ed5";
       qemuBin = "${pkgs.qemu_kvm}/bin/qemu-kvm";
@@ -88,25 +73,26 @@ in
       };
       memory = 24576;
       cleanShutdown.timeout = 120;
+
+      # On `cellar`'s RAID; each host connects it, so untrusted guests never speak NVMe-oF
       drives = [
-        (mkMerge [
-          (vm.blockDisk "disk" slopCannon.disk.device)
-          { frontendOpts.bootindex = 0; }
-        ])
+        (vm.nvmeOFDisk "disk" {
+          nqn = "nqn.2016-06.io.spdk:slop-cannon";
+          address = allAssignments.cellar.hi.ipv4.address;
+          device = "/dev/disk/by-id/nvme-SPDK_bdev_Controller_${slopCannonSerial}";
+        } // { frontendOpts.bootindex = 0; })
       ];
+
       # virtio-net on the `lan-untrusted` bridge rather than a VF, which can't migrate
       networks.untrusted = {
         bridge = "lan-untrusted";
         ifname = "vm-slop-cannon";
-        inherit (slopCannon) mac;
+        mac = "52:54:00:71:22:ea";
         waitOnline = "carrier";
         guard = true;
       };
-      migration = {
-        enable = true;
-        port = 4441;
-        multifdChannels = 8;
-      };
+
+      migration = migration 4441;
     };
 
     # Disposable guest for exercising and timing migrations
@@ -130,11 +116,8 @@ in
         "initrd ${testInitrd}/initrd"
         "append 'console=ttyS0 quiet'"
       ];
-      migration = {
-        enable = true;
-        port = 4440;
-        multifdChannels = 8;
-      };
+
+      migration = migration 4440;
     };
   };
 }

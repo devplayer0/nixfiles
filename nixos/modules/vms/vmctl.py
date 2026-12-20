@@ -35,6 +35,44 @@ def log(msg):
     print(msg, file=sys.stderr, flush=True)
 
 
+def gib(n):
+    return f'{n / 2**30:.1f} GiB'
+
+
+def describe_progress(info):
+    """One line on a running migration, from `query-migrate`."""
+    ram = info.get('ram')
+    if not ram:
+        return info['status']
+
+    total = ram['total'] or 1
+    page_size = ram.get('page-size', 4096)
+    dirty = ram.get('dirty-pages-rate', 0) * page_size / 2**20
+    parts = [
+        f"pass {ram.get('dirty-sync-count', 0)}",
+        f"{gib(ram['transferred'])} sent",
+        f"{gib(ram['remaining'])} of {gib(total)} left",
+        f"{ram['mbps'] / 1000:.1f} Gbit/s",
+        f'dirtying {dirty:.0f} MiB/s',
+    ]
+    if 'expected-downtime' in info:
+        parts.append(f"expected downtime {info['expected-downtime']} ms")
+
+    return f"{info['status']}: " + ', '.join(parts)
+
+
+def set_fdb(cfg, action):
+    for entry in cfg['fdb']:
+        cmd = [BRIDGE, 'fdb', action, entry['mac'], 'dev', entry['dev'],
+               'self']
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode == 0:
+            log(f"FDB: {action} {entry['mac']} on {entry['dev']}")
+        else:
+            log(f"FDB: {action} {entry['mac']} on {entry['dev']} failed: "
+                f'{result.stderr.strip()}')
+
+
 def load_config(vm):
     path = CONFIG_DIR / f'{vm}.json'
     if not path.exists():
@@ -116,11 +154,15 @@ async def migrate(client, cfg):
     await set_up_migration(client, mig)
     await client.execute(
         'migrate-set-parameters', {'max-bandwidth': MAX_BANDWIDTH})
-    log(f'migrating to {uri}')
+    channels = mig['multifdChannels']
+    log(f'migrating to {uri} over '
+        + (f'{channels} connections' if channels else 'one connection'))
     start = time.monotonic()
     await client.execute('migrate', {'uri': uri})
 
-    last = 0.0
+    last_log = 0.0
+    last_status = None
+    last_pass = None
     while True:
         info = await client.execute('query-migrate')
         status = info.get('status')
@@ -131,26 +173,29 @@ async def migrate(client, cfg):
             if marker is not None:
                 marker.unlink(missing_ok=True)
             reason = info.get('error-desc', 'no reason given')
-            log(f'migration {status}: {reason}')
+            log(f'migration {status} after {time.monotonic() - start:.1f} s: '
+                f'{reason}')
             return False
 
+        # Log every state change and pass, and otherwise every few seconds
         now = time.monotonic()
-        ram = info.get('ram')
-        if ram and now - last >= PROGRESS_INTERVAL:
-            last = now
-            log(f"{status}: {ram['transferred'] / 2**30:.1f} GiB sent, "
-                f"{ram['remaining'] / 2**30:.1f} GiB left, "
-                f"{ram['mbps'] / 1000:.1f} Gbit/s, "
-                f"{ram.get('dirty-pages-rate', 0)} dirty pages/s")
+        sync = info.get('ram', {}).get('dirty-sync-count')
+        if (status != last_status or sync != last_pass
+                or now - last_log >= PROGRESS_INTERVAL):
+            log(f'{now - start:5.1f} s {describe_progress(info)}')
+            last_log, last_status, last_pass = now, status, sync
 
         await asyncio.sleep(0.2)
 
+    elapsed = time.monotonic() - start
     ram = info.get('ram', {})
-    log(f'completed in {time.monotonic() - start:.1f} s: '
-        f"QEMU total {info.get('total-time')} ms, "
-        f"setup {info.get('setup-time')} ms, "
+    rate = ram.get('transferred', 0) * 8 / elapsed / 1e9 if elapsed else 0
+    log(f'completed in {elapsed:.1f} s: '
+        f"{gib(ram.get('transferred', 0))} sent "
+        f'(average {rate:.1f} Gbit/s) '
+        f"over {ram.get('dirty-sync-count', 0)} passes, "
         f"downtime {info.get('downtime')} ms, "
-        f"{ram.get('transferred', 0) / 2**30:.1f} GiB sent")
+        f"setup {info.get('setup-time')} ms")
     return True
 
 
@@ -172,6 +217,7 @@ async def cmd_migrate(args):
 
     # Stopping finds the source QEMU in `postmigrate` and just quits it; the VM
     # comes back waiting for the guest to return
+    log(f'restarting vm@{args.vm} to wait for the guest here')
     subprocess.run(['systemctl', 'restart', f'vm@{args.vm}.service'],
                    check=True)
 
@@ -210,6 +256,7 @@ async def cmd_stop(args):
 
     # Away from home, hand the guest back rather than shutting it down
     if cfg['migration'] is not None and not cfg['home']:
+        log(f'{args.vm} is {status} away from home, migrating it back')
         if await migrate(client, cfg):
             await quit_qemu(client)
             return
@@ -241,17 +288,26 @@ async def cmd_await_arrival(args):
     """
     cfg = load_config(args.vm)
 
-    while await poll_status(cfg, 'vmctl-arrival') != 'running':
-        await asyncio.sleep(2)
+    start = time.monotonic()
+    last = None
+    while (status := await poll_status(cfg, 'vmctl-arrival')) != 'running':
+        if status != last:
+            log(f"{args.vm} is {status or 'not running'}, waiting")
+            last = status
+        await asyncio.sleep(1)
+
+    how = 'migrated in' if last == 'inmigrate' else 'running'
+    log(f'{args.vm} {how} here after {time.monotonic() - start:.0f} s')
 
     if cfg['home']:
         away_marker(cfg).unlink(missing_ok=True)
 
-    for entry in cfg['fdb']:
-        subprocess.run([BRIDGE, 'fdb', 'replace', entry['mac'],
-                        'dev', entry['dev'], 'self'], check=True)
+    set_fdb(cfg, 'replace')
 
-    log(f'{args.vm} is running here')
+
+async def cmd_depart(args):
+    """Undo `await-arrival`'s FDB entries as the VM stops or leaves."""
+    set_fdb(load_config(args.vm), 'del')
 
 
 async def cmd_console(args):
@@ -273,29 +329,59 @@ async def cmd_status(args):
         print(f"away: {'yes' if away_marker(cfg).exists() else 'no'}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    sub = parser.add_subparsers(required=True)
+# Name, function, one-line help, longer description and extra defaults
+COMMANDS = [
+    ('status', cmd_status, "show QEMU's state and whether the guest is away",
+     'Show the state QEMU reports (e.g. `running`, or `inmigrate` while a '
+     'standby waits for the guest), and at home whether the guest is away '
+     'on the peer.', {}),
+    ('tty', cmd_console, "attach to the guest's serial console",
+     "Attach to the guest's serial console. Exit with C-].",
+     {'socket': 'tty'}),
+    ('monitor', cmd_console, "attach to QEMU's human monitor",
+     "Attach to QEMU's human monitor (HMP). Exit with C-].",
+     {'socket': 'monitor'}),
+    ('migrate', cmd_migrate,
+     "live-migrate the running guest to the peer's standby",
+     "Live-migrate the guest running here to the peer's standby, logging "
+     'progress, then restart the VM here to wait for the guest. At home, '
+     'the guest is marked away until it comes back. Run as root.', {}),
+    ('listen', cmd_listen,
+     'start a standby listening for the guest (run by `vm@<vm>`)',
+     'Apply the migration settings to a standby QEMU (`-incoming defer`) '
+     "and start listening for the guest. Run by the unit's `ExecStartPost=`.",
+     {}),
+    ('stop', cmd_stop, 'stop the VM (run by `vm@<vm>`)',
+     'Stop the VM: quit a QEMU with no running guest, migrate the guest '
+     'home when away from home, and otherwise shut the guest down, quitting '
+     "QEMU if it takes too long. Run by the unit's `ExecStop=`.", {}),
+    ('await-arrival', cmd_await_arrival,
+     'note when the guest runs here (run by `vm-arrival-<vm>`)',
+     'Wait until the guest runs here, freshly booted or migrated in, then '
+     'clear the away marker (at home) and add its FDB entries. Run by '
+     '`vm-arrival-<vm>.service`.', {}),
+    ('depart', cmd_depart,
+     "remove the guest's FDB entries (run by `vm-arrival-<vm>`)",
+     "Remove the FDB entries `await-arrival` added. Run by "
+     "`vm-arrival-<vm>.service` when it stops.", {}),
+]
 
-    for name, func, help_text, defaults in [
-        ('tty', cmd_console,
-         "attach to the guest's serial console", {'socket': 'tty'}),
-        ('monitor', cmd_console,
-         "attach to QEMU's monitor", {'socket': 'monitor'}),
-        ('status', cmd_status,
-         "show QEMU's state and whether the guest is away", {}),
-        ('migrate', cmd_migrate,
-         "live-migrate the running guest to the peer's standby", {}),
-        ('listen', cmd_listen,
-         "start a standby listening for the guest", {}),
-        ('stop', cmd_stop,
-         "stop the VM (used as the unit's `ExecStop=`)", {}),
-        ('await-arrival', cmd_await_arrival,
-         'clear the away marker once the guest runs here', {}),
-    ]:
-        p = sub.add_parser(name, help=help_text)
-        p.add_argument('vm')
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(
+        title='commands', metavar='<command>', required=True)
+
+    for name, func, help_text, description, defaults in COMMANDS:
+        p = sub.add_parser(name, help=help_text, description=description)
+        p.add_argument('vm', help='VM name, as in `my.vms.instances`')
         p.set_defaults(func=func, **defaults)
+
+    vms = sorted(p.stem for p in CONFIG_DIR.glob('*.json'))
+    if vms:
+        parser.epilog = 'VMs here: ' + ', '.join(vms)
 
     args = parser.parse_args()
     asyncio.run(args.func(args))

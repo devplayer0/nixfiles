@@ -303,11 +303,11 @@ against two copies. Both hosts build the VM from one definition in
 - [`nixos/boxes/home/palace/slop-broker.nix`](../../../nixos/boxes/home/palace/slop-broker.nix) —
   the broker's policy for this box.
 - [`nixos/boxes/home/migratable-vms.nix`](../../../nixos/boxes/home/migratable-vms.nix) — the VM
-  definition both hosts use, and `slop-cannon-disk.service`'s connection.
+  definition both hosts import, including its disk on `cellar` and `castle`'s LVM filter.
 - [`nixos/boxes/home/palace/vms/default.nix`](../../../nixos/boxes/home/palace/vms/default.nix) —
-  `palace`'s side of the VM.
+  `palace`'s side of the VM: its FDB entry and the wait for `cellar`.
 - [`nixos/boxes/home/castle/vms.nix`](../../../nixos/boxes/home/castle/vms.nix) — `castle`'s
-  side: standby VM, `lan-untrusted` bridge, disk connection and LVM filter.
+  side: the `lan-untrusted` bridge.
 - [`nixos/boxes/home/palace/default.nix`](../../../nixos/boxes/home/palace/default.nix) — the
   `lan-untrusted` bridge, the NVMe host ID and the LVM filter.
 - [`home-manager/modules/agents/default.nix`](../../../home-manager/modules/agents/default.nix) —

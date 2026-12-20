@@ -112,7 +112,9 @@ is armed, the patched driver clears `IGC_PHPM_DIS_100_D3` on suspend/shutdown so
 - [`nixos/boxes/home/castle/default.nix`](../../../nixos/boxes/home/castle/default.nix) — box
   config: netboot/NVMe-oF boot, 100G networking, GUI/audio, virtualisation.
 - [`nixos/boxes/home/castle/vms.nix`](../../../nixos/boxes/home/castle/vms.nix) — `castle`'s side
-  of the VMs it takes from `palace`: the `lan-untrusted` bridge, disk connection and LVM filter.
+  of the VMs it takes from `palace`: the `lan-untrusted` bridge. The VMs themselves, their disks
+  and `castle`'s LVM filter are in
+  [`migratable-vms.nix`](../../../nixos/boxes/home/migratable-vms.nix).
 - [`nixos/boxes/home/castle/igc-wol.nix`](../../../nixos/boxes/home/castle/igc-wol.nix) —
   out-of-tree `igc` module override installed under `updates/`.
 - [`nixos/boxes/home/castle/igc-wol-allow-100mbps.patch`](../../../nixos/boxes/home/castle/igc-wol-allow-100mbps.patch)

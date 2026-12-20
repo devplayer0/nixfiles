@@ -162,20 +162,29 @@ and attach the same way.
 
 ### VM live migration
 
-A VM with `my.vms.instances.<vm>.migration.enable` can live-migrate between two hosts that both
-declare it. Shared definitions keep QEMU's view of the machine identical on both: the home VMs
-that visit `castle` are in [`nixos/boxes/home/migratable-vms.nix`](../nixos/boxes/home/migratable-vms.nix).
+A VM with `my.vms.instances.<vm>.migration.enable` can live-migrate between the two systems in
+`migration.hosts`, both of which define it. Put the definition in a module both import, so QEMU's
+view of the machine is identical on each: the home VMs that visit `castle` are in
+[`nixos/boxes/home/migratable-vms.nix`](../nixos/boxes/home/migratable-vms.nix). Each host works
+out its side from the list: the first system is the VM's home, and the hosts migrate over their
+`migration.network` assignment (`hi` by default). The mechanism is in
+[`nixos/modules/vms/migration.nix`](../nixos/modules/vms/migration.nix), and NVMe-oF drives in
+[`nvme-of.nix`](../nixos/modules/vms/nvme-of.nix) beside it.
 
 - **Standby.** A host that isn't running the guest can run the VM in QEMU's incoming mode
   (`-incoming defer`). Once QEMU is up, `vmctl listen <vm>` applies the migration settings and
-  listens on `migration.address`; the home host's firewall lets the peer reach the port.
+  listens on its address; the host's firewall lets the peer reach `migration.port`.
 - **multifd.** With `migration.multifdChannels`, a migration uses that many TCP connections in
   parallel, since one connection can't fill the `hi` network. Both sides must agree, so it's part
   of the shared definition.
 - **`vmctl migrate <vm>`** (as root, on the host running it) pushes the guest to the peer's
-  standby over TCP and reports the time taken and the downtime. The source then goes back to
-  standby.
-- **Home.** Only the host with `migration.home` boots the guest afresh, and not while
+  standby over TCP. The source then goes back to standby.
+- **Logs.** `vmctl migrate` logs each pass and state change, and otherwise progress every few
+  seconds: data sent and left, rate, how fast the guest dirties memory and the expected downtime.
+  It ends with the total time, average rate, passes and downtime. A migration home from stopping
+  the VM logs the same to `vm@<vm>`'s journal. On the receiving host, `vm-arrival-<vm>`'s journal
+  shows when the guest arrived and the FDB entries it added.
+- **Home.** Only the home host boots the guest afresh, and not while
   `/var/lib/vms/<vm>/away` exists. `vmctl migrate` creates the marker before the guest leaves, and
   `vm-arrival-<vm>.service` removes it once the guest runs there again. If the other host dies with
   the guest, nothing boots it at home until you delete the marker, so there's never a second copy.
@@ -184,11 +193,17 @@ that visit `castle` are in [`nixos/boxes/home/migratable-vms.nix`](../nixos/boxe
   shuts it down if that fails. `vm-resume-<vm>.service` puts it back in standby after resuming.
 - **FDB entries.** A network's `hostFDB` gives the guest's MAC a static FDB entry on a NIC while
   the guest runs on that host, for NICs whose embedded switch keeps VF traffic off the PF.
-  `vm-arrival-<vm>.service` adds it once the guest runs and removes it when the VM stops.
+  `vm-arrival-<vm>.service` adds it once the guest runs (`vmctl await-arrival`) and removes it when
+  the VM stops (`vmctl depart`). Activation starts the unit for an `autoStart` VM that's already
+  running, and doesn't restart it, which would drop the entries.
   - **A guest that moves from a VF to a bridge** can leave its MAC on the old VF's filter list.
     A ConnectX in legacy mode then still delivers VF traffic for that MAC to the old VF, so once
     the guest migrates away nothing from the host's other VFs reaches it. An FLR doesn't clear the
     list. Binding the VF to `mlx5_core` and back to `vfio-pci` does, as does a reboot.
+- **Disks.** A drive's `nvmeOF` settings (`lib.my.vm.nvmeOFDisk`) make each host connect the
+  namespace itself as `<vm>-<drive>.service`, which `vm@<vm>` binds to. It gives up on a dead
+  target after a minute rather than hanging the host's I/O, and an RDMA connection disconnects
+  before suspend.
 - **Same machine.** Both hosts need the same QEMU and firmware: shared definitions set `qemuBin`
   and `ovmfPackage` from one channel. Each host keeps its own UEFI variables.
 - `vmctl status <vm>` shows QEMU's state and, at home, whether the guest is away.

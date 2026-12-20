@@ -9,25 +9,10 @@
 
   nixos.systems.palace.configuration = { lib, pkgs, pkgs', config, systems, allAssignments, ... }:
   let
-    inherit (lib) mapAttrs mkMerge;
-    inherit (config.my.nvme) uuid;
+    inherit (lib) mkMerge;
     inherit (lib.my) vm;
     inherit (lib.my.c) networkd;
     inherit (lib.my.c.home) hiMTU;
-
-    migratable = import ../../migratable-vms.nix { inherit lib; pkgs = pkgs'.mine; };
-    # This is their home
-    migratableInstances = mapAttrs
-      (_: i: mkMerge [
-        i
-        {
-          migration = {
-            address = allAssignments.palace.hi.ipv4.address;
-            peer = allAssignments.castle.hi.ipv4.address;
-          };
-        }
-      ])
-      migratable.instances;
 
     installerDisk = {
       name = "installer";
@@ -43,15 +28,17 @@
       };
     };
 
-    inherit (migratable) slopCannon;
-
-    # Guest disks on `cellar`'s RAID, connected here so untrusted guests never speak NVMe-oF
+    # On `cellar`'s RAID, connected here so untrusted guests never speak NVMe-oF
     nixMeisterDisk = {
       nqn = "nqn.2016-06.io.spdk:nix-meister";
+      address = allAssignments.cellar.hi.ipv4.address;
       device = "/dev/disk/by-id/nvme-SPDK_bdev_Controller_SPDK00000000000005";
     };
   in
   {
+    # Guests that can visit `castle`; this is their home
+    imports = [ ../../migratable-vms.nix ];
+
     systemd.network = {
       netdevs = {
         "25-river-jim-tap" = {
@@ -102,15 +89,6 @@
           done
         '';
       };
-
-      # Stops before `cellar` does
-      mkCellarDiskService = name: disk: mkMerge [
-        (awaitVM "cellar")
-        (migratable.cellarDiskService {
-          address = allAssignments.cellar.hi.ipv4.address;
-          hostnqn = "nqn.2014-08.org.nvmexpress:uuid:${uuid}";
-        } name disk)
-      ];
     in
     {
       "vm@cellar" = {
@@ -134,35 +112,20 @@
       ];
       "vm@sfh" = (awaitVM "river");
 
-      slop-cannon-disk = mkCellarDiskService "slop-cannon" slopCannon.disk;
-      "vm@slop-cannon" = {
-        requires = [ "slop-cannon-disk.service" ];
-        bindsTo = [ "slop-cannon-disk.service" ];
-        after = [ "slop-cannon-disk.service" ];
-        # Coding agents; keep storage and the router responsive
-        serviceConfig.CPUWeight = 20;
-      };
-
-      nix-meister-disk = mkCellarDiskService "nix-meister" nixMeisterDisk;
-      "vm@nix-meister" = {
-        requires = [ "nix-meister-disk.service" ];
-        bindsTo = [ "nix-meister-disk.service" ];
-        after = [ "nix-meister-disk.service" ];
-        # Builds for `slop-broker`; keep storage and the router responsive
-        serviceConfig.CPUWeight = 20;
-      };
+      # The disks on `cellar` disconnect before it stops
+      slop-cannon-disk = awaitVM "cellar";
+      nix-meister-disk = awaitVM "cellar";
+      # Builds for `slop-broker`; keep storage and the router responsive
+      "vm@nix-meister".serviceConfig.CPUWeight = 20;
     };
 
     my = {
       vms = {
-        instances = migratableInstances // {
-          slop-cannon = mkMerge [
-            migratableInstances.slop-cannon
-            # The ConnectX-4's embedded switch only hands the PF unicast for MACs on its filter
-            # list, so without this, traffic from VFs on the same NIC (e.g. `river`) never reaches
-            # the guest. Only while it runs here: elsewhere, `river`'s frames must leave the NIC.
-            { networks.untrusted.hostFDB = "uplink-dave"; }
-          ];
+        instances = {
+          # The ConnectX-4's embedded switch only hands the PF unicast for MACs on its filter list,
+          # so without this, traffic from VFs on the same NIC (e.g. `river`) never reaches the
+          # guest. Only while it runs here: elsewhere, `river`'s frames must leave the NIC.
+          slop-cannon.networks.untrusted.hostFDB = "uplink-dave";
 
           cellar = {
             uuid = "b126d135-9fc1-415a-b675-aaf727bf2f38";
@@ -295,7 +258,7 @@
             cleanShutdown.timeout = 120;
             drives = [
               installerDisk
-              (mkMerge [ (vm.blockDisk "disk" nixMeisterDisk.device) { frontendOpts.bootindex = 0; } ])
+              (mkMerge [ (vm.nvmeOFDisk "disk" nixMeisterDisk) { frontendOpts.bootindex = 0; } ])
             ];
             hostDevices = {
               nix-meister-ut = {

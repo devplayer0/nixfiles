@@ -174,9 +174,10 @@ root in a guest could forge.
 
 `palace` hosts `cellar`, so both connections are kept out of `palace`'s own boot and shutdown:
 
-- `slop-cannon-disk.service` and `nix-meister-disk.service` wait for `cellar`'s SSH port, run
-  `nvme connect -t rdma` over `lan-hi` and disconnect on stop. Each is `BindsTo` / `After`
-  `vm@cellar`, and only its own `vm@` unit requires it. Nothing in the initrd, `fileSystems` or
+- `slop-cannon-disk.service` and `nix-meister-disk.service` come from each drive's `nvmeOF`
+  settings ([VM disks](../../deployment.md#vm-live-migration)). They wait for `cellar`'s SSH
+  port, run `nvme connect -t rdma` over `lan-hi` and disconnect on stop. Each is `BindsTo` /
+  `After` `vm@cellar`, and only its own `vm@` unit requires it. Nothing in the initrd, `fileSystems` or
   `multi-user.target` uses these disks.
 - Shutdown runs in reverse: the guest VM, then its disk disconnect, then `cellar`.
 - `--ctrl-loss-tmo 60`: if `cellar` dies, the controller is removed after a minute and QEMU sees
@@ -251,7 +252,7 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
 - [`nixos/boxes/home/palace/default.nix`](../../../nixos/boxes/home/palace/default.nix) — host
   hardware, networkd (links/bridges/SR-IOV), LVM.
 - [`nixos/boxes/home/palace/vms/default.nix`](../../../nixos/boxes/home/palace/vms/default.nix) —
-  VM instances, boot ordering and guest disk connections.
+  VM instances, boot ordering and waits for `cellar`.
 - [`nixos/boxes/home/migratable-vms.nix`](../../../nixos/boxes/home/migratable-vms.nix) — VMs
   shared with `castle` for live migration.
 - [`nixos/boxes/home/palace/slop-broker.nix`](../../../nixos/boxes/home/palace/slop-broker.nix) —
