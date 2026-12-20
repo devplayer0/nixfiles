@@ -6,9 +6,6 @@
     inherit (lib.my.net.cidr) host;
     inherit (lib.my.c.home) prefixes;
 
-    # `slop-cannon`'s vsock address; the kernel reports it for every connection from the guest
-    slopCannonCid = 3;
-
     doorman = allAssignments.doorman.hi;
     webPort = config.services.slop-broker.web.port;
     previewPort = config.services.slop-broker.preview.port;
@@ -44,8 +41,6 @@
           mode = "0400";
         };
       };
-
-      vms.instances.slop-cannon.qemuFlags = [ "device vhost-vsock-pci,guest-cid=${toString slopCannonCid}" ];
 
       firewall.extraRules = ''
         table inet filter {
@@ -154,9 +149,8 @@
         };
       };
 
-      # Over SSH, so it keeps working if the VM moves to another host; vsock stays as a fallback
+      # Over SSH, so it keeps working when the VM moves to `castle`
       requesters.slop-cannon = {
-        vsockCid = slopCannonCid;
         sshKeys = [
           "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB9Pb/ALgpDkoNsR9UFJvFdrOXKj09U2Oq+mmX4/CIYL slop requester (slop-cannon)"
         ];

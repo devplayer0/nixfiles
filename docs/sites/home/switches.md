@@ -211,6 +211,10 @@ The direct connection to `jim` must carry both VLANs: if only `palace`'s `dave` 
 the surviving RSTP path from `river` through `jim` can still traverse `dave` to reach `brian`.
 These are ordinary tagged VLANs with no switch rules.
 
+dave's LAN VLANs `hi`, `lo` and `untrusted` (100, 110, 120) share one bridge VLAN entry, so its
+`castle` port carries `untrusted` tagged along with the other two; VMs that
+[visit `castle`](castle.md#visiting-vms) use it.
+
 **jim (RouterOS)** — the physical `brian-downlink` is the RSTP-protected secondary connection from
 `brian`. VLANs 10 and 140 have `brian-downlink`, `river` and `dave-uplink` as tagged members; no
 translation rules are involved. RSTP selects one tree for the bridge, so VLAN membership must

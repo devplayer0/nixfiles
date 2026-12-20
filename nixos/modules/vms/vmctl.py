@@ -15,7 +15,10 @@ from pathlib import Path
 from qemu.qmp import ConnectError, ExecInterruptedError, QMPClient
 
 CONFIG_DIR = Path(os.environ.get('VMCTL_CONFIG_DIR', '/etc/vms'))
-SOCAT = '@socat@'
+SOCAT = ('@socat@'
+         '/bin/socat')
+BRIDGE = ('@iproute2@'
+          '/bin/bridge')
 
 # QEMU's default migration bandwidth limit is far below what `hi` can do
 MAX_BANDWIDTH = 12_500_000_000
@@ -155,11 +158,10 @@ async def cmd_migrate(args):
     if not ok:
         sys.exit(1)
 
-    # Stopping finds the source QEMU in `postmigrate` and just quits it. The
-    # home host goes back to waiting for the guest; elsewhere the VM only runs
-    # while it's here.
-    action = 'restart' if cfg['home'] else 'stop'
-    subprocess.run(['systemctl', action, f'vm@{args.vm}.service'], check=True)
+    # Stopping finds the source QEMU in `postmigrate` and just quits it; the VM
+    # comes back waiting for the guest to return
+    subprocess.run(['systemctl', 'restart', f'vm@{args.vm}.service'],
+                   check=True)
 
 
 async def cmd_stop(args):
@@ -203,16 +205,22 @@ async def cmd_stop(args):
 
 
 async def cmd_await_arrival(args):
-    """Clear the away marker once the guest runs here.
+    """Wait for the guest to run here, freshly booted or migrated in.
 
-    That's whether it was freshly booted or migrated in.
+    Then clear the away marker (at home) and add the guest's FDB entries.
     """
     cfg = load_config(args.vm)
 
     while await poll_status(cfg, 'vmctl-arrival') != 'running':
         await asyncio.sleep(2)
 
-    away_marker(cfg).unlink(missing_ok=True)
+    if cfg['home']:
+        away_marker(cfg).unlink(missing_ok=True)
+
+    for entry in cfg['fdb']:
+        subprocess.run([BRIDGE, 'fdb', 'replace', entry['mac'],
+                        'dev', entry['dev'], 'self'], check=True)
+
     log(f'{args.vm} is running here')
 
 

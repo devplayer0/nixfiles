@@ -169,15 +169,20 @@ that visit `castle` are in [`nixos/boxes/home/migratable-vms.nix`](../nixos/boxe
 - **Standby.** A host that isn't running the guest can run the VM in QEMU's incoming mode,
   listening on `migration.address`; the home host's firewall lets the peer reach the port.
 - **`vmctl migrate <vm>`** (as root, on the host running it) pushes the guest to the peer's
-  standby over TCP and reports the time taken and the downtime. The source then quits; at home it
-  goes back to standby.
+  standby over TCP and reports the time taken and the downtime. The source then goes back to
+  standby.
 - **Home.** Only the host with `migration.home` boots the guest afresh, and not while
   `/var/lib/vms/<vm>/away` exists. `vmctl migrate` creates the marker before the guest leaves, and
   `vm-arrival-<vm>.service` removes it once the guest runs there again. If the other host dies with
   the guest, nothing boots it at home until you delete the marker, so there's never a second copy.
 - **Away.** Elsewhere the VM only ever starts in standby. Stopping it, including at shutdown and
   before suspend (the unit conflicts with `sleep.target`), migrates the guest home first, and only
-  shuts it down if that fails.
+  shuts it down if that fails. `vm-resume-<vm>.service` puts it back in standby after resuming.
+- **FDB entries.** A network's `hostFDB` gives the guest's MAC a static FDB entry on a NIC while
+  the guest runs on that host, for NICs whose embedded switch keeps VF traffic off the PF.
+  `vm-arrival-<vm>.service` adds it once the guest runs and removes it when the VM stops.
+- **Same machine.** Both hosts need the same QEMU and firmware: shared definitions set `qemuBin`
+  and `ovmfPackage` from one channel. Each host keeps its own UEFI variables.
 - `vmctl status <vm>` shows QEMU's state and, at home, whether the guest is away.
 
 ## Version control

@@ -18,10 +18,43 @@ let
 
   vmctl = pkgs.writers.writePython3Bin "vmctl"
     { libraries = [ pkgs.python3Packages.qemu ]; }
-    (replaceStrings [ "@socat@" ] [ "${pkgs.socat}/bin/socat" ] (readFile ./vmctl.py));
+    (replaceStrings
+      [ "@socat@" "@iproute2@" ]
+      [ "${pkgs.socat}" "${pkgs.iproute2}" ]
+      (readFile ./vmctl.py));
 
   cfg = config.my.vms;
   migratable = filterAttrs (_: i: i.migration.enable) cfg.instances;
+  guarded = flatten (map
+    (i: filter (net: net.guard && net.bridge != null) (attrValues i.networks))
+    (attrValues cfg.instances));
+  hostFDBs = i: filter (net: net.hostFDB != null) (attrValues i.networks);
+  nftables = config.networking.nftables.enable;
+  guardChains =
+  let
+    rules = concatMapStringsSep "\n  " (net: concatStringsSep "\n  " [
+      "iifname \"${net.ifname}\" ether saddr != ${net.mac} drop"
+      "iifname \"${net.ifname}\" ether type { 8021q, 8021ad } drop"
+    ]) guarded;
+  in
+  ''
+    chain forward {
+      type filter hook forward priority filter; policy accept;
+      ${rules}
+    }
+    chain input {
+      type filter hook input priority filter; policy accept;
+      ${rules}
+    }
+  '';
+  # Without a host ruleset, a service loads the table on its own
+  guardScript = pkgs.writeText "vm-guard.nft" ''
+    table bridge vm_guard
+    delete table bridge vm_guard
+    table bridge vm_guard {
+      ${guardChains}
+    }
+  '';
 
   netOpts = with lib.types; { name, iName, ... }: {
     options = {
@@ -33,6 +66,13 @@ let
 
       model = mkOpt' str "virtio-net" "Device type for network interface.";
       mac = mkOpt' str null "Guest MAC address.";
+      hostFDB = mkOpt' (nullOr str) null
+        ("Device to give the guest's MAC as a static FDB entry (`self`) while the guest runs on " +
+        "this host. A NIC's embedded switch otherwise keeps frames from its SR-IOV VFs to that " +
+        "MAC off the PF, where the bridge is.");
+      guard = mkBoolOpt' false
+        ("Whether the bridge drops frames from the guest that carry VLAN tags or don't come from " +
+        "its own MAC, as a NIC does for an SR-IOV VF.");
       extraOptions = mkOpt' qemuOpts { } "Extra QEMU options to set for the NIC.";
     };
   };
@@ -85,6 +125,8 @@ let
       machine = mkOpt' str "q35" "QEMU machine type.";
       enableKVM = mkBoolOpt' true "Whether to enable KVM.";
       enableUEFI = mkBoolOpt' true "Whether to enable UEFI.";
+      ovmfPackage = mkOpt' package cfg.ovmfPackage
+        "OVMF package; migratable VMs need the same one on both hosts.";
       cpu = mkOpt' str "host" "QEMU CPU model.";
       smp = {
         cpus = mkOpt' ints.unsigned 1 "Number of CPU cores.";
@@ -137,7 +179,7 @@ let
       ] ++
       (optional i.enableKVM "enable-kvm") ++
       (optionals i.enableUEFI [
-        "drive if=pflash,format=raw,unit=0,readonly=on,file=${cfg.ovmfPackage.fd}/FV/OVMF_CODE.fd"
+        "drive if=pflash,format=raw,unit=0,readonly=on,file=${i.ovmfPackage.fd}/FV/OVMF_CODE.fd"
         "drive if=pflash,format=raw,unit=1,file=/var/lib/vms/${n}/ovmf_vars.bin"
       ]) ++
       (optional i.spice.enable "spice unix=on,addr=/run/vms/${n}/spice.sock,disable-ticketing=on") ++
@@ -175,7 +217,7 @@ in
 {
   options.my.vms = with lib.types; {
     instances = mkOpt' (attrsOf (submodule vmOpts)) { } "VM instances.";
-    ovmfPackage = mkOpt' package pkgs.OVMF "OVMF package.";
+    ovmfPackage = mkOpt' package pkgs.OVMF "Default OVMF package for VMs.";
   };
 
   config = mkIf (cfg.instances != { }) {
@@ -199,6 +241,7 @@ in
           shutdownTimeout = if i.cleanShutdown.enabled then i.cleanShutdown.timeout else null;
           inherit (i.migration) home;
           migration = if i.migration.enable then { inherit (i.migration) peer port; } else null;
+          fdb = map (net: { dev = net.hostFDB; inherit (net) mac; }) (hostFDBs i);
         };
       }) cfg.instances;
     };
@@ -211,6 +254,12 @@ in
         }
       }
     '') migratable);
+
+    # Part of the host's nftables ruleset where there is one, so reloading it keeps the guard
+    networking.nftables.tables.vm_guard = mkIf (guarded != [ ] && nftables) {
+      family = "bridge";
+      content = guardChains;
+    };
 
     services.udev = {
       packages =
@@ -247,6 +296,9 @@ in
             (filterAttrs (_: net: net.bridge != null) i.networks);
         services."vm@${n}" =
         let
+          guard = optional
+            (!nftables && any (net: net.guard && net.bridge != null) (attrValues i.networks))
+            "vm-guard.service";
           dependencies =
             map
               (net:
@@ -262,8 +314,9 @@ in
           # Use `Wants=` instead of `Requires=`. Otherwise restarting the wait-online services will cause the VM to
           # restart as well.
           wants = dependencies ++ optional i.migration.enable "network-online.target";
+          requires = guard;
           # Migrations need the network up, including while stopping at shutdown
-          after = dependencies ++ optional i.migration.enable "network-online.target";
+          after = dependencies ++ guard ++ optional i.migration.enable "network-online.target";
           # Away from home, suspending stops the VM first, which migrates it home
           conflicts = optional (i.migration.enable && !i.migration.home) "sleep.target";
           before = optional (i.migration.enable && !i.migration.home) "sleep.target";
@@ -284,7 +337,7 @@ in
           in
             ''
               if [ ! -e "$STATE_DIRECTORY"/ovmf_vars.bin ]; then
-                cp "${cfg.ovmfPackage.fd}"/FV/OVMF_VARS.fd "$STATE_DIRECTORY"/ovmf_vars.bin
+                cp "${i.ovmfPackage.fd}"/FV/OVMF_VARS.fd "$STATE_DIRECTORY"/ovmf_vars.bin
               fi
 
               ${optionalString (anyVfioDevs hostDevs) ''
@@ -319,14 +372,56 @@ in
           wantedBy = optional i.autoStart "machines.target";
         };
 
-        # At home, the guest stays marked away until it runs here again
-        services."vm-arrival-${n}" = mkIf (i.migration.enable && i.migration.home) {
+        # Away from home, the VM stopped before suspending; wait for the guest again on resume.
+        # Starting `vm@` directly from the sleep transaction would conflict with stopping it.
+        services."vm-resume-${n}" =
+        let
+          targets = [ "suspend.target" "hibernate.target" "hybrid-sleep.target" "suspend-then-hibernate.target" ];
+        in
+        mkIf (i.migration.enable && !i.migration.home && i.autoStart) {
+          description = "Restart VM '${n}' after resuming";
+          after = targets;
+          wantedBy = targets;
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${config.systemd.package}/bin/systemctl start --no-block vm@${n}.service";
+          };
+        };
+
+        # Once the guest runs here, clears the away marker (at home) and adds its FDB entries; those
+        # go when the VM stops or restarts into standby
+        services."vm-arrival-${n}" = mkIf ((i.migration.enable && i.migration.home) || hostFDBs i != [ ]) {
           description = "Note when VM '${n}' runs here";
           after = [ "vm@${n}.service" ];
           bindsTo = [ "vm@${n}.service" ];
           wantedBy = [ "vm@${n}.service" ];
-          serviceConfig.ExecStart = "${vmctl}/bin/vmctl await-arrival ${n}";
+          serviceConfig = {
+            RemainAfterExit = true;
+            ExecStart = "${vmctl}/bin/vmctl await-arrival ${n}";
+            ExecStop = map
+              (net: "-${pkgs.iproute2}/bin/bridge fdb del ${net.mac} dev ${net.hostFDB} self")
+              (hostFDBs i);
+          };
         };
-      }) cfg.instances));
+      }) cfg.instances) ++
+      [
+        (mkIf (guarded != [ ] && !nftables) {
+          services.vm-guard = {
+            description = "Guard bridged VM interfaces";
+            before = [ "network-pre.target" ];
+            wants = [ "network-pre.target" ];
+            wantedBy = [ "multi-user.target" ];
+            # Replacing the table is atomic; restarting would take the VMs that require it down
+            reloadIfChanged = true;
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStart = "${pkgs.nftables}/bin/nft -f ${guardScript}";
+              ExecReload = "${pkgs.nftables}/bin/nft -f ${guardScript}";
+              ExecStop = "${pkgs.nftables}/bin/nft delete table bridge vm_guard";
+            };
+          };
+        })
+      ]);
   };
 }

@@ -131,7 +131,7 @@ All seven VFs belong to `uplink-dave`. VLAN filtering and carrier policy are app
 | `river-jim-tap` | Passthru macvtap on `river-jim-phy` | `river` `lan-jim` | Backup RSTP attachment |
 | `sfh-core-tap` | TAP on `lan-core` | `sfh` `ctrs-core` | `unifi` `lan-core` |
 | `sfh-lo-tap` | TAP on `lan-lo` | `sfh` `ctrs-lo` | PXE boot; `hass` `lan-lo` |
-| `vm-slop-cannon` | TAP on `lan-untrusted` | `slop-cannon` `lan-untrusted` | Agents' only network; `vm_guard` pins its MAC and drops VLAN tags |
+| `vm-slop-cannon` | TAP on `lan-untrusted` | `slop-cannon` `lan-untrusted` | Agents' only network; the network's `guard` (`vm_guard`) pins its MAC and drops VLAN tags |
 
 `sfh` keeps no L3 configuration on the three `ctrs-*` parents. Its nspawn configuration creates the
 container-side names shown above; `host0` remains the default `hi` interface in both containers.
@@ -148,7 +148,7 @@ run before stage-two module loading. `sfh` requires the `frigate` LV before QEMU
 | `cellar` | 8c × 2t | 16 GiB | `cellar-hi` VF 0 (`44:00.1`); NVMe `41:00.0`–`43:00.0` | pinned to NUMA node 1; split IRQ chip + vIOMMU |
 | `river` | 3c × 2t | 4 GiB | `river-rdma` VF 1 (`44:00.2`), `river-dave` VF 4 (`44:00.5`), `river-jim-tap` | only an ESP local disk (plus an installer ISO) — root is NVMe-oF from `cellar` |
 | `sfh` | 8c × 2t | 16 GiB | `sfh-hi` VF 2 (`44:00.3`), `sfh-ctrs` VF 3 (`44:00.4`); two USB host ports | no boot disk — netboots; gets the `hdds/frigate` LV |
-| `slop-cannon` | 16c × 2t | 24 GiB | none (virtio-net on `lan-untrusted`) | disk is NVMe-oF from `cellar`, connected by `palace` (plus an installer ISO); fixed CPU and machine models for migration |
+| `slop-cannon` | 16c × 2t | 24 GiB | none (virtio-net on `lan-untrusted`) | disk is NVMe-oF from `cellar`, connected by `palace`; [migrates](slop-cannon.md#migration) to `castle` |
 | `nix-meister` | 16c × 2t | 32 GiB | `nix-meister-ut` VF 6 (`44:00.7`) | disk is NVMe-oF from `cellar`, connected by `palace` (plus an installer ISO) |
 | `migrate-test` | 2c × 1t | 4 GiB | none | not started at boot; a disposable guest for exercising [live migration](../../deployment.md#vm-live-migration) to `castle`, with no disk or network |
 
@@ -196,8 +196,6 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
 - `slop-cannon` reaches it over SSH, with a requester key held on the VM, as `castle` and `tower`
   do. The routers let only `slop-cannon` reach `palace`'s SSH from `untrusted`. Policy is set per
   operation in [`palace/slop-broker.nix`](../../../nixos/boxes/home/palace/slop-broker.nix).
-  - The VM also still has a `vhost-vsock-pci` device, which the broker accepts by its CID. It stays
-    until SSH has proven itself; it can't follow the VM to another host.
 - The broker holds the deploy key (age secret `palace/slop-broker-deploy.key`). That key is root on
   every box, so `palace` must be treated as being as sensitive as a workstation with `.keys/`.
 - Deploys and cache builds run on [`nix-meister`](nix-meister.md) (`services.slop-broker-builder`),
@@ -257,4 +255,4 @@ the agents on `slop-cannon` after policy and, usually, a human approve them.
 - [`nixos/boxes/home/migratable-vms.nix`](../../../nixos/boxes/home/migratable-vms.nix) — VMs
   shared with `castle` for live migration.
 - [`nixos/boxes/home/palace/slop-broker.nix`](../../../nixos/boxes/home/palace/slop-broker.nix) —
-  the broker's policy for `slop-cannon`, its deploy key and the VM's vsock device.
+  the broker's policy for `slop-cannon` and its deploy key.

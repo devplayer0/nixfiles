@@ -64,8 +64,17 @@ a `drm-amd-display` flicker patch remains commented out.
 
 `castle` can take VMs that live on [`palace`](palace.md#vms) by
 [live migration](../../deployment.md#vm-live-migration) while it's up; it never boots them itself.
-Stopping one, including at shutdown and before suspend, migrates it back to `palace`. So far only
-`migrate-test` does this.
+Stopping one, including at shutdown and before suspend, migrates it back to `palace`; after
+resuming, `castle` waits for it again. The VMs are [`slop-cannon`](slop-cannon.md#migration) and
+`migrate-test`.
+
+- **Network:** `lan-untrusted` is a bridge on VLAN 120 of `et100g` (`lan-ut-phy`), with no address
+  of `castle`'s own. dave's `castle` port carries VLAN 120 tagged for it.
+- **Guard:** `castle` has no firewall, so `vm-guard.service` loads the `vm_guard` nftables table
+  that pins each guest's MAC and drops VLAN tags.
+- **Disk:** `slop-cannon-disk.service` connects the guest's disk from `cellar` over RDMA while the
+  VM is waiting or running, and disconnects before suspend. LVM ignores it (`global_filter`), so
+  `castle` never activates the guest's volume groups.
 
 ## Network assignments
 
@@ -103,7 +112,7 @@ is armed, the patched driver clears `IGC_PHPM_DIS_100_D3` on suspend/shutdown so
 - [`nixos/boxes/home/castle/default.nix`](../../../nixos/boxes/home/castle/default.nix) — box
   config: netboot/NVMe-oF boot, 100G networking, GUI/audio, virtualisation.
 - [`nixos/boxes/home/castle/vms.nix`](../../../nixos/boxes/home/castle/vms.nix) — `castle`'s side
-  of the VMs it takes from `palace`.
+  of the VMs it takes from `palace`: the `lan-untrusted` bridge, disk connection and LVM filter.
 - [`nixos/boxes/home/castle/igc-wol.nix`](../../../nixos/boxes/home/castle/igc-wol.nix) —
   out-of-tree `igc` module override installed under `updates/`.
 - [`nixos/boxes/home/castle/igc-wol-allow-100mbps.patch`](../../../nixos/boxes/home/castle/igc-wol-allow-100mbps.patch)

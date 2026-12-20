@@ -2,21 +2,21 @@
 
 Coding agents (Claude Code and Codex), driven from the phone or a browser through
 [Paseo](https://github.com/getpaseo/paseo), running in a VM on [`palace`](palace.md) with root
-inside it.
+inside it. It can [live-migrate](#migration) to [`castle`](castle.md) and back.
 
 - **Source:** [`nixos/boxes/home/palace/vms/slop-cannon.nix`](../../../nixos/boxes/home/palace/vms/slop-cannon.nix)
-  (the VM itself in [`palace/vms/default.nix`](../../../nixos/boxes/home/palace/vms/default.nix))
-- **Host:** VM on `palace`
+  (the VM itself in [`migratable-vms.nix`](../../../nixos/boxes/home/migratable-vms.nix))
+- **Host:** VM on `palace`, visiting `castle` at times
 - **nixpkgs:** `mine`
 
 ## VM resources
 
-| vCPUs | RAM | Disk | Network | Other |
-|---|---|---|---|---|
-| 16c × 2t (overcommitted) | 24 GiB | 512 GiB virtio, NVMe-oF from `cellar` via `palace` | virtio-net on `palace`'s `lan-untrusted` bridge (VLAN 120) | installer ISO |
+| vCPUs | RAM | Disk | Network |
+|---|---|---|---|
+| 16c × 2t (overcommitted) | 24 GiB | 512 GiB virtio, NVMe-oF from `cellar` via its host | virtio-net on its host's `lan-untrusted` bridge (VLAN 120) |
 
-`vm@slop-cannon` has a low `CPUWeight` on `palace`, so `cellar`, `river` and `sfh` win under
-contention. `palace` has `kvm_amd` `nested=1`, so the guest has `/dev/kvm`.
+`vm@slop-cannon` has a low `CPUWeight` on both hosts, so `cellar`, `river` and `sfh` win under
+contention on `palace`, and the desktop on `castle`. `palace` has `kvm_amd` `nested=1`, so the guest has `/dev/kvm`.
 
 ## Role
 
@@ -35,12 +35,15 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 
 ## Network
 
-- The only interface, `lan-untrusted`, is a virtio-net device on `palace`'s `lan-untrusted` bridge
-  (VLAN 120 on `uplink-dave`), rather than a VF, so the VM can
-  [migrate](#migration). `palace`'s `vm_guard` nftables table drops frames from it with another
-  source MAC or a VLAN tag, as the NIC did for the VF. The VM's MAC is also a static FDB entry on
-  `uplink-dave`, so the ConnectX-4 delivers frames from VFs on the same NIC (such as `river`'s) to
-  the PF.
+- The only interface, `lan-untrusted`, is a virtio-net device on its host's `lan-untrusted` bridge
+  (VLAN 120), rather than a VF, so the VM can [migrate](#migration). The network's `guard`
+  (`vm_guard` nftables table) drops frames from it with another source MAC or a VLAN tag, as the
+  NIC did for the VF.
+- **On `palace`**, the VM's MAC is a static FDB entry on `uplink-dave` (`hostFDB`) while the guest
+  runs there, so the ConnectX-4 delivers frames from VFs on the same NIC (such as `river`'s) to the
+  PF. `vm-arrival-slop-cannon` adds it once the guest runs and removes it when the VM stops or
+  goes back to standby; while the guest is on `castle`, the entry would keep `river`'s frames on
+  `palace`.
   See the [virtual Ethernet handoffs](palace.md#virtual-ethernet-handoffs).
 - A static `untrusted` address (outside both routers' DHCP pools), MTU 1500. DNS is Cloudflare,
   as `untrusted`'s DHCP and RAs hand out; the routers' resolvers aren't reachable from
@@ -81,7 +84,8 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 | `dev` | Administration; locked password, Dev's SSH key |
 
 - No `user-passwd.txt` (`my.user.passwordSecret = null`): root belongs to the agents, so the box
-  gets no shared secrets. Recovery is through the installer ISO.
+  gets no shared secrets. For recovery, attach an installer ISO to the VM by hand; it isn't part
+  of the VM, since it would have to exist on both hosts.
 - The VM's SSH host key is the age identity for `slop-cannon/paseo.env` and
   `slop-cannon/gitea-token`. Agents can read the host key and decrypt anything encrypted to it.
 
@@ -205,8 +209,8 @@ password or a pairing controls the VM.
 Agents ask [`slop-broker`](../../slop-broker.md) on `palace` for anything needing credentials, with
 the `slop` command (`my.agents.slop.enable`). It connects over SSH to `palace.h.nul.ie` with a
 requester key (age secret `slop-cannon/slop-request.key`, readable by the agent user), so it keeps
-working if the VM moves to another host. `palace`'s host key is pinned in `programs.ssh.knownHosts`.
-The vsock device (CID 3; see [`palace`](palace.md#slop-broker)) is still there as a fallback. The agent guide, `slop guide`, is installed as a Claude rule
+working when the VM is on `castle`. `palace`'s host key is pinned in `programs.ssh.knownHosts`.
+The agent guide, `slop guide`, is installed as a Claude rule
 (`~/.claude/rules/slop.md`) and included in the global `AGENTS.md` for Codex and Antigravity.
 The `my.agents.rules.slop-approvals` rule adds the local guidance on waiting for approval
 and pausing after expiry to each provider's user-level instructions, including in Paseo sessions.
@@ -274,26 +278,36 @@ scopes `write:repository` and `write:issue`).
 
 ## Migration
 
-The VM is set up so it can live-migrate to [`castle`](castle.md), though the tooling to do so
-doesn't exist yet. These parts must match on both hosts:
+`palace` is the VM's home. While `castle` is up it waits for the guest in standby, and
+`vmctl migrate slop-cannon` on `palace` moves it there; stopping it on `castle`, including at
+shutdown and before suspend, moves it back. See
+[VM live migration](../../deployment.md#vm-live-migration) for how it works and what guards
+against two copies. Both hosts build the VM from one definition in
+[`migratable-vms.nix`](../../../nixos/boxes/home/migratable-vms.nix):
 
-- **Requests to `slop-broker`** go over SSH rather than vsock, which only reaches the VM's own host.
-- **Network:** virtio-net on a `lan-untrusted` bridge rather than a VF, which can't migrate.
+- **Requests to `slop-broker`** go over SSH, which works from either host.
+- **Network:** virtio-net on each host's `lan-untrusted` bridge rather than a VF, which can't
+  migrate.
 - **CPU and machine:** a fixed CPU model (`EPYC-v4`, Zen 1 like `palace`, without `xsaves`) and
   machine type (`pc-q35-11.1`) instead of the host's own, so `castle` (Zen 4) can run the same
   guest. Agents keep nested KVM (`svm`).
-- **Disk:** `cellar` lets `castle`'s host NQN connect to the `slop-cannon` subsystem as well as
-  `palace`'s, so both hosts can reach the same disk over RDMA. Nothing stops both connecting at
-  once, so only one may run the VM.
+- **QEMU and firmware** come from one channel (`mine`) on both hosts. Each host keeps its own copy
+  of the UEFI variables, so a variable the guest changes while visiting isn't kept at home.
+- **Disk:** `cellar` lets both hosts' NQNs connect to the `slop-cannon` subsystem over RDMA. Both
+  are connected while `castle` waits in standby; only the host running the guest writes to it.
 
 ## Notable config files
 
 - [`nixos/boxes/home/palace/vms/slop-cannon.nix`](../../../nixos/boxes/home/palace/vms/slop-cannon.nix) —
   the box: users, Paseo, Claude settings, `slop-clone`, `slop-pair`, disk layout, network.
 - [`nixos/boxes/home/palace/slop-broker.nix`](../../../nixos/boxes/home/palace/slop-broker.nix) —
-  the broker's policy for this box and the VM's vsock device.
+  the broker's policy for this box.
+- [`nixos/boxes/home/migratable-vms.nix`](../../../nixos/boxes/home/migratable-vms.nix) — the VM
+  definition both hosts use, and `slop-cannon-disk.service`'s connection.
 - [`nixos/boxes/home/palace/vms/default.nix`](../../../nixos/boxes/home/palace/vms/default.nix) —
-  the VM on `palace` and `slop-cannon-disk.service`.
+  `palace`'s side of the VM.
+- [`nixos/boxes/home/castle/vms.nix`](../../../nixos/boxes/home/castle/vms.nix) — `castle`'s
+  side: standby VM, `lan-untrusted` bridge, disk connection and LVM filter.
 - [`nixos/boxes/home/palace/default.nix`](../../../nixos/boxes/home/palace/default.nix) — the
   `lan-untrusted` bridge, the NVMe host ID and the LVM filter.
 - [`home-manager/modules/agents/default.nix`](../../../home-manager/modules/agents/default.nix) —
