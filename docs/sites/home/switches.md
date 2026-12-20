@@ -213,7 +213,8 @@ These are ordinary tagged VLANs with no switch rules.
 
 dave's LAN VLANs `hi`, `lo` and `untrusted` (100, 110, 120) share one bridge VLAN entry, so its
 `castle` port carries `untrusted` tagged along with the other two; VMs that
-[visit `castle`](castle.md#visiting-vms) use it.
+[visit `castle`](castle.md#visiting-vms) use it. The port is also tagged on the WAN VLANs 130, 140
+and 141, on purpose.
 
 **jim (RouterOS)** — the physical `brian-downlink` is the RSTP-protected secondary connection from
 `brian`. VLANs 10 and 140 have `brian-downlink`, `river` and `dave-uplink` as tagged members; no
