@@ -178,6 +178,8 @@ in
 
                     chain forward {
                       ${lib.my.c.as211024.nftTrust}
+                      # Home's IPv6 default route, which `untrusted` uses as the Internet does
+                      iifname mesh oifname veth0 ip6 saddr ${lib.my.c.as211024.aggregates.v6.home} accept
                       oifname mesh accept
                     }
                   }

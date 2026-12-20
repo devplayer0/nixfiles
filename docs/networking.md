@@ -389,7 +389,8 @@ routers, and nothing more.
 - `filter-untrusted` then accepts `wan` and `mesh` (IPv6 Internet transit and colony), the same
   port forwards and `filter-routing`, and rejects the rest.
 - **Across the mesh:** `lib.my.c.as211024.trusted`, the sources the routers trust there, leaves out
-  `untrusted`'s prefixes. `estuary` treats `untrusted` traffic to colony as it does the
+  `untrusted`'s prefixes. `britway` forwards all of home's IPv6 /48 out to the Internet anyway,
+  as home's IPv6 default route crosses it. `estuary` treats `untrusted` traffic to colony as it does the
   Internet's, through its `filter-routing`; middleman's internal-only locations don't admit it
   either.
 - Replies to connections from `hi` and `lo` are allowed, so trusted boxes can still reach
