@@ -21,6 +21,12 @@
 |---|---|---|---|
 | `my.bgp.allowLocalAs` | boolean | `false` | Whether to accept routes with our own AS in the path from external sessions (they're still rejected for our own prefixes). |
 | `my.bgp.asn` | unsigned integer, meaning >=0 | `211024` | Our AS number. |
+| `my.bgp.bmp.enable` | boolean | `false` | Whether to send the routes BIRD's sessions receive, as received and as accepted, to a BMP station such as the `treehouse` looking glass. Routes as received need import tables, which sessions have when RPKI is on. BIRD needs a patch for a full table to arrive, so `package` defaults to `treehouse`'s `bird-bmp` (BIRD 3); `bird2-bmp` is BIRD 2's. |
+| `my.bgp.bmp.sessions` | list of (attribute set) | `[ ]` | The BGP sessions, in the order BIRD's configuration has them, as `treehouse`'s configuration lists a router's sessions (`name`, `neighbor`, `asn`, `description`). |
+| `my.bgp.bmp.station.address` | string | `null` | The station's IP address. |
+| `my.bgp.bmp.station.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `1790` | The station's port. |
+| `my.bgp.bmp.systemName` | string | `"options-doc"` | The name BIRD gives the station, which identifies the router to it. |
+| `my.bgp.bmp.txBufferLimit` | positive integer, meaning >0 | `64` | MB of backlog before BIRD gives up on the station. |
 | `my.bgp.directInterfaces` | list of string | `[ ]` | Interfaces to import connected routes from. |
 | `my.bgp.enable` | boolean | `false` | Whether to run BIRD as a BGP router. |
 | `my.bgp.extraConfig` | strings concatenated with "\n" | `""` | Extra BIRD config. |
