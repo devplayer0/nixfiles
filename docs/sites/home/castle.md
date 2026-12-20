@@ -42,6 +42,18 @@ up `et100g`/`lan-hi` with `roceBootModules`; the running network keeps
 `KeepConfiguration=static` so networkd does not drop the storage address. The root filesystem is a
 size-limited tmpfs (`my.tmproot`).
 
+**Surviving suspend.** `mlx5` deletes the ConnectX's RDMA device on suspend, and `nvme-rdma` then
+deletes every controller on it for good. So castle also connects over NVMe/TCP
+(`my.nvme.boot.tcpFallback`):
+
+- Native NVMe multipath joins the RDMA and TCP paths into one disk. `cellar` reports RDMA as
+  ANA-optimised and TCP as non-optimised, so I/O uses RDMA while it's there.
+- On suspend the RDMA path goes and I/O carries on over TCP, which rides on `et100g` and reconnects
+  after resume. Both paths retry forever (`--ctrl-loss-tmo -1`).
+- `nvme-boot-paths.service` connects any missing path. A udev rule starts it whenever an RDMA
+  device appears, as on resume, and it runs from `/nix` over the TCP path.
+- Check the paths with `nvme list-subsys`.
+
 ### Other configuration
 
 Both firewalls are disabled on this trusted `hi` desktop. Other settings include `binfmt`

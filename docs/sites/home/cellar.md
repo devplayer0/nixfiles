@@ -32,7 +32,11 @@ it, and `slop-cannon`'s and `nix-meister`'s disks live on it.
 - `spdk-tgt` doesn't restart on deploy (`restartIfChanged = false`): restarting it takes every
   consumer's disk away, so restart it by hand when they can do without.
 - `spdk-tgt` is ordered after `lan-hi` is online; the RDMA listener binds the `hi` assignment on
-  port 4420. The VM itself is pinned to NUMA node 1 on `palace` and gets SR-IOV VF 0.
+  port 4420.
+- `castle`'s subsystem (`tcpFallback` in `spdk.nix`) also has an NVMe/TCP listener on the same
+  address and port, with ANA reporting marking RDMA optimised and TCP non-optimised, so
+  [`castle`](castle.md#nvme-of-root) keeps its disk when its RDMA device goes away on suspend. The
+  firewall opens TCP 4420 to `castle` only; RDMA bypasses it. The VM itself is pinned to NUMA node 1 on `palace` and gets SR-IOV VF 0.
 - `fstrim` and `my.monitoring` metrics (including an SPDK JSON-RPC textfile collector exporting
   NVMe SMART health, bdev I/O stats and NVMe-oF subsystem counts).
 

@@ -1,6 +1,7 @@
-{ lib, pkgs, config, assignments, ... }:
+{ lib, pkgs, config, assignments, allAssignments, ... }:
 let
-  inherit (lib) mapAttrsToList;
+  inherit (lib) mapAttrsToList optionalAttrs;
+  inherit (lib.my.nft) matchSaddr;
 in
 {
   config = {
@@ -11,6 +12,15 @@ in
     };
 
     my = {
+      # NVMe/TCP for hosts with `tcpFallback` (RDMA doesn't pass through netfilter)
+      firewall.extraRules = ''
+        table inet filter {
+          chain input {
+            ${matchSaddr allAssignments.castle.hi "tcp dport 4420 accept"}
+          }
+        }
+      '';
+
       spdk = {
         enable = true;
         extraArgs = "--mem-channels 2 --cpumask 0xffff";
@@ -33,7 +43,7 @@ in
             "NVMe2" = "04:00.0";
           };
 
-          nvmfListener = nqn: {
+          nvmfListener' = trtype: extraParams: nqn: {
             method = "nvmf_subsystem_add_listener";
             params = {
               inherit nqn;
@@ -41,21 +51,28 @@ in
                 adrfam = "IPv4";
                 traddr = assignments.hi.ipv4.address;
                 trsvcid = "4420";
-                trtype = "RDMA";
+                inherit trtype;
               };
               secure_channel = false;
-            };
+            } // extraParams;
           };
-          nvmfBdev = { nqn, hostnqn, extraHostnqns ? [ ], bdev, serial }: [
+          nvmfListener = nvmfListener' "RDMA" { };
+          # `tcpFallback` adds a TCP listener that ANA marks non-optimised, so a host with multipath
+          # prefers RDMA but keeps its disk over TCP when its RDMA device goes away (e.g. on suspend)
+          nvmfBdev = { nqn, hostnqn, extraHostnqns ? [ ], bdev, serial, tcpFallback ? false }: [
             {
               method = "nvmf_create_subsystem";
               params = {
                 inherit nqn;
                 serial_number = serial;
-              };
+              } // optionalAttrs tcpFallback { ana_reporting = true; };
             }
+          ] ++ (if tcpFallback then [
+            (nvmfListener' "RDMA" { ana_state = "optimized"; } nqn)
+            (nvmfListener' "TCP" { ana_state = "non_optimized"; } nqn)
+          ] else [
             (nvmfListener nqn)
-          ] ++ map (host: {
+          ]) ++ map (host: {
             method = "nvmf_subsystem_add_host";
             params = { inherit nqn host; };
           }) ([ hostnqn ] ++ extraHostnqns) ++ [
@@ -73,7 +90,7 @@ in
         in
         {
           # Sized with `scripts/calc-iobuf.py` for the 16-core mask: the bdev and accel caches
-          # plus the RDMA transport's, with headroom for in-flight I/O
+          # plus the RDMA and TCP transports', with headroom for in-flight I/O
           iobuf = [
             {
               method = "iobuf_set_options";
@@ -123,6 +140,15 @@ in
                 iobuf_large_cache_size = 32;
               };
             }
+            {
+              method = "nvmf_create_transport";
+              params = {
+                trtype = "TCP";
+                # Only a fallback path, so it gets by with smaller caches
+                iobuf_small_cache_size = 16;
+                iobuf_large_cache_size = 16;
+              };
+            }
             (nvmfListener "nqn.2014-08.org.nvmexpress.discovery")
           ] ++ (nvmfBdev {
             bdev = "NVMeRaidp1";
@@ -136,6 +162,8 @@ in
             hostnqn =
               "nqn.2014-08.org.nvmexpress:uuid:2230b066-a674-4f45-a1dc-f7727b3a9e7b";
             serial = "SPDK00000000000002";
+            # Its ConnectX's RDMA device is torn down on suspend
+            tcpFallback = true;
           }) ++ (nvmfBdev {
             bdev = "NVMeRaidp3";
             nqn = "nqn.2016-06.io.spdk:sfh";

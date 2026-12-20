@@ -306,6 +306,8 @@ in
             boot = {
               nqn = "nqn.2016-06.io.spdk:castle";
               address = "192.168.68.80";
+              # The ConnectX's RDMA device is torn down on suspend
+              tcpFallback = true;
             };
           };
 
