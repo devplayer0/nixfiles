@@ -60,6 +60,9 @@ in
   # Coding agents yield to storage, the router and the desktop
   systemd.services."vm@slop-cannon".serviceConfig.CPUWeight = 20;
 
+  # Lets each host ask the other for a guest (`vmctl pull`)
+  my.vms.requestPort = 4450;
+
   my.vms.instances = {
     slop-cannon = {
       uuid = "9de7dc84-7506-445f-8e37-37c4cc6d8ed5";
@@ -92,7 +95,7 @@ in
         guard = true;
       };
 
-      migration = migration 4441;
+      migration = migration 4441 // { preferAway = true; };
     };
 
     # Disposable guest for exercising and timing migrations

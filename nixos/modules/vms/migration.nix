@@ -4,7 +4,8 @@
 let
   inherit (builtins) all attrValues elem filter head length;
   inherit (lib)
-    concatStringsSep filterAttrs mapAttrsToList mkAfter mkIf mkMerge mkOption optional;
+    concatStringsSep filterAttrs mapAttrsToList mkAfter mkIf mkMerge mkOption optional
+    optionalString unique;
   inherit (lib.my) mkOpt' mkBoolOpt';
 
   cfg = config.my.vms;
@@ -27,6 +28,10 @@ let
   away = i: i.migration.enable && !(migrationSide i).home;
   hostFDBs = i: filter (net: net.hostFDB != null) (attrValues i.networks);
   migratable = filterAttrs (_: i: i.migration.enable) cfg.instances;
+  peers = unique (mapAttrsToList (_: i: (migrationSide i).peer) migratable);
+  servesRequests = cfg.requestPort != null && migratable != { };
+  # With `preferAway`, the standby away from home asks home to send the guest over
+  asksForGuest = i: away i && i.migration.preferAway;
 
   netOpts = with lib.types; {
     options.hostFDB = mkOpt' (nullOr str) null
@@ -51,6 +56,11 @@ let
         multifdChannels = mkOpt' (nullOr ints.positive) null
           ("Number of parallel TCP connections for migrations (QEMU's multifd), the same on " +
           "both hosts; null for a single one.");
+        preferAway = mkBoolOpt' false
+          ("Whether the guest should run on the peer whenever it's up. While the peer's standby " +
+          "waits, it asks home to send the guest over every minute (needs `my.vms.requestPort`), " +
+          "and home migrates it if it's running there. Stopping the VM on the peer keeps the " +
+          "guest home until the peer next starts it.");
       };
 
       networks = mkOption {
@@ -64,7 +74,8 @@ let
         migration =
           if config.migration.enable then {
             inherit (migrationSide config) address peer;
-            inherit (config.migration) port multifdChannels;
+            inherit (config.migration) port multifdChannels preferAway;
+            inherit (cfg) requestPort;
           } else null;
         fdb = map (net: { dev = net.hostFDB; inherit (net) mac; }) (hostFDBs config);
       };
@@ -117,8 +128,9 @@ let
   };
 
   # Once the guest runs here, clears the away marker (at home) and adds its FDB entries; those go
-  # when the VM stops or restarts into standby
-  mkArrivalService = n: i: mkIf (atHome i || hostFDBs i != [ ]) {
+  # when the VM stops or restarts into standby. Away from home with `preferAway`, it asks home for
+  # the guest while waiting.
+  mkArrivalService = n: i: mkIf (atHome i || hostFDBs i != [ ] || asksForGuest i) {
     description = "Note when VM '${n}' runs here";
     after = [ "vm@${n}.service" ];
     bindsTo = [ "vm@${n}.service" ];
@@ -133,10 +145,39 @@ let
       ExecStop = "${vmctl}/bin/vmctl depart ${n}";
     };
   };
+  # One connection, and one `vmctl serve`, per request from a peer; the request names the VM
+  requestSocket = {
+    description = "Requests about VMs from migration peers";
+    wantedBy = [ "sockets.target" ];
+
+    socketConfig = {
+      ListenStream = toString cfg.requestPort;
+      Accept = true;
+    };
+  };
+
+  requestService = {
+    description = "Request about VMs from a migration peer";
+    # A restart would interrupt a migration in progress
+    restartIfChanged = false;
+
+    serviceConfig = {
+      ExecStart = "${vmctl}/bin/vmctl serve";
+      StandardInput = "socket";
+      StandardOutput = "journal";
+      StandardError = "journal";
+    };
+  };
 in
 {
-  options.my.vms.instances = with lib.types; mkOption {
-    type = attrsOf (submodule vmOpts);
+  options.my.vms = with lib.types; {
+    instances = mkOption {
+      type = attrsOf (submodule vmOpts);
+    };
+
+    requestPort = mkOpt' (nullOr port) null
+      ("TCP port on which this host answers its migration peers' requests about VMs (`vmctl " +
+      "serve`), such as `vmctl pull` asking for a guest; the same on both hosts. Null for none.");
   };
 
   config = mkIf (cfg.instances != { }) {
@@ -147,21 +188,36 @@ in
           (attrValues migratable);
         message = "Migratable VMs need `migration.hosts`: this system and one peer";
       }
+      {
+        assertion = all (i: i.migration.preferAway -> cfg.requestPort != null)
+          (attrValues migratable);
+        message = "VMs with `migration.preferAway` need `my.vms.requestPort`";
+      }
     ];
 
-    # Incoming migrations come from the peer
+    # Incoming migrations and requests come from the peers
     my.firewall.extraRules = concatStringsSep "\n" (mapAttrsToList (n: i: ''
       table inet filter {
         chain input {
           ip saddr ${(migrationSide i).peer} tcp dport ${toString i.migration.port} accept
         }
       }
-    '') migratable);
+    '') migratable ++ optional servesRequests ''
+      table inet filter {
+        chain input {
+          ip saddr { ${concatStringsSep ", " peers} } tcp dport ${toString cfg.requestPort} accept
+        }
+      }
+    '');
 
     systemd.services = mkMerge (mapAttrsToList (n: i: {
       "vm@${n}" = mkVMService n i;
       "vm-resume-${n}" = mkResumeService n i;
       "vm-arrival-${n}" = mkArrivalService n i;
-    }) cfg.instances);
+    }) cfg.instances ++ [
+      { "vmctl@" = mkIf servesRequests requestService; }
+    ]);
+
+    systemd.sockets.vmctl = mkIf servesRequests requestSocket;
   };
 }

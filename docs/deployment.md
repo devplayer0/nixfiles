@@ -184,6 +184,22 @@ out its side from the list: the first system is the VM's home, and the hosts mig
   It ends with the total time, average rate, passes and downtime. A migration home from stopping
   the VM logs the same to `vm@<vm>`'s journal. On the receiving host, `vm-arrival-<vm>`'s journal
   shows when the guest arrived and the FDB entries it added.
+- **Requests between hosts.** With `my.vms.requestPort`, each host answers its migration peers'
+  requests about VMs on that port.
+  - `vmctl.socket` starts a `vmctl@` instance (`vmctl serve`) per connection, so look in
+    `journalctl -u 'vmctl@*'` for what a host answered.
+  - A request and its response are each one line of JSON, such as `{"op": "send", "vm": "<vm>"}`
+    and `{"ok": true, "sending": true, "status": "running"}`. Errors are
+    `{"ok": false, "error": "…"}`. New requests are new `op`s in `vmctl.py`'s `REQUESTS`.
+  - Only a VM's own peer may ask about it, and only the peers can reach the port.
+- **`vmctl pull <vm>`** (as root, on the host with the standby) asks the peer to send the guest
+  over (`send`), and waits for it to arrive. The peer migrates it if it's running there, as
+  `vmctl migrate` would.
+- **Preferring away.** With `migration.preferAway`, the guest moves to the peer whenever it's up:
+  while the peer's standby waits, `vm-arrival-<vm>` there asks home for it once a minute, like
+  `vmctl pull`. Stopping the VM on the peer brings the guest home and keeps it there until the
+  peer starts the VM again (its next boot, resume or deploy). A `vmctl pull` from home only brings
+  it back until the peer asks again.
 - **Home.** Only the home host boots the guest afresh, and not while
   `/var/lib/vms/<vm>/away` exists. `vmctl migrate` creates the marker before the guest leaves, and
   `vm-arrival-<vm>.service` removes it once the guest runs there again. If the other host dies with

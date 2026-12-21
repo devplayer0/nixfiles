@@ -65,7 +65,8 @@ a `drm-amd-display` flicker patch remains commented out.
 `castle` can take VMs that live on [`palace`](palace.md#vms) by
 [live migration](../../deployment.md#vm-live-migration) while it's up; it never boots them itself.
 Stopping one, including at shutdown and before suspend, migrates it back to `palace`; after
-resuming, `castle` waits for it again. The VMs are [`slop-cannon`](slop-cannon.md#migration) and
+resuming, `castle` waits for it again. `slop-cannon` prefers `castle`, so it asks `palace` for it
+as soon as it waits. The VMs are [`slop-cannon`](slop-cannon.md#migration) and
 `migrate-test`.
 
 - **Network:** `lan-untrusted` is a bridge on VLAN 120 of `et100g` (`lan-ut-phy`), with no address

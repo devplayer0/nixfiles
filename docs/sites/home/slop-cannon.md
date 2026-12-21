@@ -278,9 +278,11 @@ scopes `write:repository` and `write:issue`).
 
 ## Migration
 
-`palace` is the VM's home. While `castle` is up it waits for the guest in standby, and
-`vmctl migrate slop-cannon` on `palace` moves it there; stopping it on `castle`, including at
-shutdown and before suspend, moves it back. See
+`palace` is the VM's home, but it runs on `castle` whenever `castle` is up (`preferAway`). Once
+`castle`'s standby is waiting, it asks `palace` to send the guest over, and keeps asking every
+minute; `vmctl pull slop-cannon` on `castle` asks straight away. Stopping it on `castle`,
+including at shutdown and before suspend, moves it back; to keep it on `palace` while `castle` is
+up, stop `vm@slop-cannon` on `castle`. See
 [VM live migration](../../deployment.md#vm-live-migration) for how it works and what guards
 against two copies. Both hosts build the VM from one definition in
 [`migratable-vms.nix`](../../../nixos/boxes/home/migratable-vms.nix):
