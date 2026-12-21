@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from qemu.qmp import ConnectError, ExecInterruptedError, QMPClient
@@ -38,6 +39,9 @@ QUIT_STATES = {
     'guest-panicked',
 }
 
+# Errors from a QMP connection that QEMU ended, as it does when quitting
+QMP_GONE = (EOFError, ConnectionError, ExecInterruptedError)
+
 
 def log(msg):
     print(msg, file=sys.stderr, flush=True)
@@ -45,6 +49,10 @@ def log(msg):
 
 def gib(n):
     return f'{n / 2**30:.1f} GiB'
+
+
+def describe(status):
+    return status or 'not running'
 
 
 def describe_progress(info):
@@ -69,34 +77,16 @@ def describe_progress(info):
     return f"{info['status']}: " + ', '.join(parts)
 
 
-def set_fdb(cfg, action):
-    for entry in cfg['fdb']:
-        cmd = [BRIDGE, 'fdb', action, entry['mac'], 'dev', entry['dev'],
-               'self']
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if result.returncode == 0:
-            log(f"FDB: {action} {entry['mac']} on {entry['dev']}")
-        else:
-            log(f"FDB: {action} {entry['mac']} on {entry['dev']} failed: "
-                f'{result.stderr.strip()}')
-
-
-def load_config(vm):
-    path = CONFIG_DIR / f'{vm}.json'
-    if not path.exists():
-        sys.exit(f'unknown VM {vm!r} (no {path})')
-
-    return json.loads(path.read_text())
-
-
-def away_marker(cfg):
-    return Path(cfg['state']) / 'away'
-
-
-async def connect(cfg, name):
-    client = QMPClient(name)
-    await client.connect(cfg['qmp'])
-    return client
+def describe_completion(info, elapsed):
+    """One line on a completed migration, from `query-migrate`."""
+    ram = info.get('ram', {})
+    sent = ram.get('transferred', 0)
+    rate = sent * 8 / elapsed / 1e9 if elapsed else 0
+    return (f'completed in {elapsed:.1f} s: {gib(sent)} sent '
+            f'(average {rate:.1f} Gbit/s) '
+            f"over {ram.get('dirty-sync-count', 0)} passes, "
+            f"downtime {info.get('downtime')} ms, "
+            f"setup {info.get('setup-time')} ms")
 
 
 async def qemu_status(client):
@@ -107,8 +97,7 @@ async def quit_qemu(client):
     # QEMU usually exits before it replies, which ends the connection
     try:
         await client.execute('quit')
-        await client.disconnect()
-    except (EOFError, ConnectionError, ExecInterruptedError):
+    except QMP_GONE:
         pass
 
 
@@ -118,166 +107,236 @@ async def wait_shutdown(client):
             return
 
 
-async def poll_status(cfg, name):
-    """Query QEMU's status on a fresh connection; None if it isn't listening.
+class VM:
+    """A VM as the module describes it in `<CONFIG_DIR>/<name>.json`."""
 
-    QEMU's QMP socket serves one client at a time, so anything that waits
-    must not hold it.
-    """
-    try:
-        client = await connect(cfg, name)
-    except ConnectError:
-        return None
+    def __init__(self, name, cfg):
+        self.name = name
+        self.cfg = cfg
+        self.home = cfg['home']
+        self.mig = cfg['migration']
+        self.away_marker = Path(cfg['state']) / 'away'
 
-    status = await qemu_status(client)
-    await client.disconnect()
-    return status
+    @classmethod
+    def find(cls, name):
+        """The VM called `name`, or None if there's no such VM here."""
+        if not isinstance(name, str) or '/' in name:
+            return None
 
+        path = CONFIG_DIR / f'{name}.json'
+        if not path.exists():
+            return None
 
-async def set_up_migration(client, mig):
-    """Settings that must match on both sides of a migration."""
-    channels = mig['multifdChannels']
-    await client.execute('migrate-set-capabilities', {'capabilities': [
-        {'capability': 'multifd', 'state': channels is not None},
-    ]})
-    if channels is not None:
+        return cls(name, json.loads(path.read_text()))
+
+    @classmethod
+    def load(cls, name):
+        vm = cls.find(name)
+        if vm is None:
+            sys.exit(f'unknown VM {name!r} (nothing in {CONFIG_DIR})')
+        return vm
+
+    def require_migration(self):
+        if self.mig is None:
+            sys.exit(f'{self.name} is not migratable')
+        return self.mig
+
+    def is_away(self):
+        """Whether the guest is away on the peer (only known at home)."""
+        return self.home and self.away_marker.exists()
+
+    @asynccontextmanager
+    async def qmp(self, purpose, required=True):
+        """A QMP connection to QEMU.
+
+        If QEMU isn't listening, exits when the connection is `required` and
+        otherwise gives None. QEMU's QMP socket serves one client at a time,
+        so anything that waits must not hold it.
+        """
+        client = QMPClient(f'vmctl-{purpose}')
+        try:
+            await client.connect(self.cfg['qmp'])
+        except ConnectError:
+            if required:
+                sys.exit(f'{self.name} is not running (no QMP)')
+            yield None
+            return
+
+        try:
+            yield client
+        finally:
+            try:
+                await client.disconnect()
+            except QMP_GONE:
+                pass
+
+    async def status(self, purpose='status'):
+        """QEMU's status, or None if it isn't running."""
+        async with self.qmp(purpose, required=False) as client:
+            return None if client is None else await qemu_status(client)
+
+    async def wait_while(self, states, purpose):
+        """Poll QEMU's status until it leaves `states`, and return it."""
+        while (status := await self.status(purpose)) in states:
+            await asyncio.sleep(1)
+        return status
+
+    def set_fdb(self, action):
+        for entry in self.cfg['fdb']:
+            what = f"{action} {entry['mac']} on {entry['dev']}"
+            result = subprocess.run(
+                [BRIDGE, 'fdb', action, entry['mac'], 'dev', entry['dev'],
+                 'self'],
+                capture_output=True, text=True)
+            if result.returncode == 0:
+                log(f'FDB: {what}')
+            else:
+                log(f'FDB: {what} failed: {result.stderr.strip()}')
+
+    async def set_up_migration(self, client):
+        """Settings that must match on both sides of a migration."""
+        channels = self.mig['multifdChannels']
+        await client.execute('migrate-set-capabilities', {'capabilities': [
+            {'capability': 'multifd', 'state': channels is not None},
+        ]})
+        if channels is not None:
+            await client.execute(
+                'migrate-set-parameters', {'multifd-channels': channels})
+
+    async def listen(self, client):
+        """Have a standby QEMU listen for the guest."""
+        await self.set_up_migration(client)
+        uri = f"tcp:{self.mig['address']}:{self.mig['port']}"
+        await client.execute('migrate-incoming', {'uri': uri})
+        log(f'{self.name} is waiting for the guest on {uri}')
+
+    async def migrate(self, client):
+        """Migrate the running guest to the peer's standby.
+
+        Returns True once the migration has completed.
+        """
+        uri = f"tcp:{self.mig['peer']}:{self.mig['port']}"
+
+        # At home, mark the guest away first: that stops a fresh boot here
+        # until it's back
+        if self.home:
+            self.away_marker.touch()
+
+        await self.set_up_migration(client)
         await client.execute(
-            'migrate-set-parameters', {'multifd-channels': channels})
+            'migrate-set-parameters', {'max-bandwidth': MAX_BANDWIDTH})
+        channels = self.mig['multifdChannels']
+        log(f'migrating {self.name} to {uri} over '
+            + (f'{channels} connections' if channels else 'one connection'))
+        start = time.monotonic()
+        await client.execute('migrate', {'uri': uri})
+
+        last_log = 0.0
+        last_status = None
+        last_pass = None
+        while True:
+            info = await client.execute('query-migrate')
+            status = info.get('status')
+            elapsed = time.monotonic() - start
+            if status == 'completed':
+                log(describe_completion(info, elapsed))
+                return True
+
+            if status in ('failed', 'cancelled'):
+                if self.home:
+                    self.away_marker.unlink(missing_ok=True)
+                reason = info.get('error-desc', 'no reason given')
+                log(f'migration {status} after {elapsed:.1f} s: {reason}')
+                return False
+
+            # Log every state change and pass, and otherwise every few seconds
+            sync = info.get('ram', {}).get('dirty-sync-count')
+            if (status != last_status or sync != last_pass
+                    or elapsed - last_log >= PROGRESS_INTERVAL):
+                log(f'{elapsed:5.1f} s {describe_progress(info)}')
+                last_log, last_status, last_pass = elapsed, status, sync
+
+            await asyncio.sleep(0.2)
+
+    def restart(self):
+        # Stopping finds the source QEMU in `postmigrate` and just quits it;
+        # the VM comes back waiting for the guest to return
+        log(f'restarting vm@{self.name} to wait for the guest here')
+        subprocess.run(['systemctl', 'restart', f'vm@{self.name}.service'],
+                       check=True)
 
 
-async def migrate(client, cfg):
-    """Migrate the running guest to the peer's standby.
+# Requests between hosts, each a line of JSON either way
 
-    Returns True once the migration has completed.
+async def write_message(writer, msg):
+    writer.write(json.dumps(msg).encode() + b'\n')
+    await writer.drain()
+
+
+async def read_message(reader):
+    """Read one message; raises ValueError if it's malformed."""
+    msg = json.loads(await reader.readline())
+    if not isinstance(msg, dict):
+        raise ValueError('not an object')
+    return msg
+
+
+async def request(vm, op):
+    """Make a request about `vm` of its peer, and return the response."""
+    reader, writer = await asyncio.open_connection(
+        vm.mig['peer'], vm.mig['requestPort'], limit=MAX_MESSAGE)
+    try:
+        await write_message(writer, {'op': op, 'vm': vm.name})
+        return await read_message(reader)
+    finally:
+        writer.close()
+        await writer.wait_closed()
+
+
+async def ask_to_send(vm):
+    """Ask the peer to send the guest here.
+
+    Returns whether it's sending it, and a line on what happened.
     """
-    mig = cfg['migration']
-    uri = f"tcp:{mig['peer']}:{mig['port']}"
-
-    # At home, mark the guest away first: that stops a fresh boot here until
-    # it's back
-    marker = away_marker(cfg) if cfg['home'] else None
-    if marker is not None:
-        marker.touch()
-
-    await set_up_migration(client, mig)
-    await client.execute(
-        'migrate-set-parameters', {'max-bandwidth': MAX_BANDWIDTH})
-    channels = mig['multifdChannels']
-    log(f'migrating to {uri} over '
-        + (f'{channels} connections' if channels else 'one connection'))
-    start = time.monotonic()
-    await client.execute('migrate', {'uri': uri})
-
-    last_log = 0.0
-    last_status = None
-    last_pass = None
-    while True:
-        info = await client.execute('query-migrate')
-        status = info.get('status')
-        if status == 'completed':
-            break
-
-        if status in ('failed', 'cancelled'):
-            if marker is not None:
-                marker.unlink(missing_ok=True)
-            reason = info.get('error-desc', 'no reason given')
-            log(f'migration {status} after {time.monotonic() - start:.1f} s: '
-                f'{reason}')
-            return False
-
-        # Log every state change and pass, and otherwise every few seconds
-        now = time.monotonic()
-        sync = info.get('ram', {}).get('dirty-sync-count')
-        if (status != last_status or sync != last_pass
-                or now - last_log >= PROGRESS_INTERVAL):
-            log(f'{now - start:5.1f} s {describe_progress(info)}')
-            last_log, last_status, last_pass = now, status, sync
-
-        await asyncio.sleep(0.2)
-
-    elapsed = time.monotonic() - start
-    ram = info.get('ram', {})
-    rate = ram.get('transferred', 0) * 8 / elapsed / 1e9 if elapsed else 0
-    log(f'completed in {elapsed:.1f} s: '
-        f"{gib(ram.get('transferred', 0))} sent "
-        f'(average {rate:.1f} Gbit/s) '
-        f"over {ram.get('dirty-sync-count', 0)} passes, "
-        f"downtime {info.get('downtime')} ms, "
-        f"setup {info.get('setup-time')} ms")
-    return True
-
-
-async def migrate_and_restart(client, cfg, vm):
-    ok = await migrate(client, cfg)
-    await client.disconnect()
-    if not ok:
-        sys.exit(1)
-
-    # Stopping finds the source QEMU in `postmigrate` and just quits it; the VM
-    # comes back waiting for the guest to return
-    log(f'restarting vm@{vm} to wait for the guest here')
-    subprocess.run(['systemctl', 'restart', f'vm@{vm}.service'], check=True)
-
-
-async def cmd_migrate(args):
-    cfg = load_config(args.vm)
-    if cfg['migration'] is None:
-        sys.exit(f'{args.vm} is not migratable')
-
-    client = await connect(cfg, 'vmctl-migrate')
-    status = await qemu_status(client)
-    if status != 'running':
-        await client.disconnect()
-        sys.exit(f'{args.vm} is {status}, not running')
-
-    await migrate_and_restart(client, cfg, args.vm)
-
-
-def read_request(conn):
-    """Read a request: one line of JSON. None if it's malformed or slow."""
-    conn.settimeout(REQUEST_TIMEOUT)
+    peer = f"{vm.mig['peer']}:{vm.mig['requestPort']}"
     try:
-        req = json.loads(conn.makefile('rb').readline(MAX_MESSAGE))
-    except (OSError, ValueError):
-        return None
+        resp = await asyncio.wait_for(request(vm, 'send'), REQUEST_TIMEOUT)
+    except asyncio.TimeoutError:
+        return False, f"couldn't ask {peer} for {vm.name}: timed out"
+    except OSError as e:
+        return False, f"couldn't ask {peer} for {vm.name}: {e.strerror}"
+    except ValueError as e:
+        return False, f'{peer} gave a bad response: {e}'
 
-    return req if isinstance(req, dict) else None
+    if not resp.get('ok'):
+        return False, f"{peer} refused: {resp.get('error')}"
+    if resp.get('sending'):
+        return True, f'{peer} is sending {vm.name}'
+    return False, (f"{peer} isn't sending {vm.name}: it's "
+                   f"{describe(resp.get('status'))} there")
 
 
-def reply(conn, **response):
-    """Answer a request with one line of JSON and end the connection."""
-    try:
-        conn.sendall(json.dumps(response).encode() + b'\n')
-        conn.shutdown(socket.SHUT_RDWR)
-    except OSError:
-        pass
-    conn.close()
-
-
-async def handle_send(conn, cfg, vm):
+async def handle_send(vm, respond):
     """The peer's standby asks for the guest: migrate it there if it's here.
 
     Answers before migrating, so the peer doesn't wait for the migration.
     """
-    try:
-        client = await connect(cfg, 'vmctl-send')
-        status = await qemu_status(client)
-    except ConnectError:
-        client, status = None, None
+    peer = vm.mig['peer']
+    async with vm.qmp('send', required=False) as client:
+        status = None if client is None else await qemu_status(client)
+        sending = status == 'running' and not vm.is_away()
+        await respond(ok=True, sending=sending, status=status)
 
-    sending = status == 'running' and not away_marker(cfg).exists()
-    reply(conn, ok=True, sending=sending, status=status)
+        if not sending:
+            log(f'{peer} asked for {vm.name}, which is {describe(status)} '
+                'here; not sending it')
+            return
 
-    peer = cfg['migration']['peer']
-    if not sending:
-        if client is not None:
-            await client.disconnect()
-        log(f"{peer} asked for {vm}, which is {status or 'not running'} "
-            'here; not sending it')
-        return
+        log(f'{peer} is waiting for {vm.name}, sending it over')
+        if not await vm.migrate(client):
+            sys.exit(1)
 
-    log(f'{peer} is waiting for {vm}, sending it over')
-    await migrate_and_restart(client, cfg, vm)
+    vm.restart()
 
 
 # Requests a peer can make about a VM, by `op`
@@ -287,192 +346,165 @@ REQUESTS = {
 
 
 def check_request(req, addr):
-    """The VM's config if the request is one we take from `addr`.
+    """The VM a request is about, if we take it from `addr`.
 
     Otherwise the error to answer with.
     """
-    if req is None:
-        return None, 'malformed request'
     if req.get('op') not in REQUESTS:
         return None, f"unknown op {req.get('op')!r}"
 
-    vm = req.get('vm')
-    path = CONFIG_DIR / f'{vm}.json'
-    if not isinstance(vm, str) or '/' in vm or not path.exists():
-        return None, f'unknown VM {vm!r}'
+    vm = VM.find(req.get('vm'))
+    if vm is None:
+        return None, f"unknown VM {req.get('vm')!r}"
+    if vm.mig is None or vm.mig['peer'] != addr:
+        return None, f'{addr} is not the peer for {vm.name!r}'
 
-    cfg = json.loads(path.read_text())
-    mig = cfg['migration']
-    if mig is None or mig['peer'] != addr:
-        return None, f'{addr} is not the peer for {vm!r}'
-
-    return cfg, None
+    return vm, None
 
 
-async def cmd_serve(args):
+# Commands
+
+async def cmd_status(vm, args):
+    print(f'qemu: {describe(await vm.status())}')
+    if vm.mig is not None and vm.home:
+        print(f"away: {'yes' if vm.is_away() else 'no'}")
+
+
+async def cmd_console(vm, args):
+    sock = vm.cfg[args.socket]
+    if not Path(sock).exists():
+        sys.exit(f'{vm.name} is not running (no {sock})')
+
+    log('Exit with C-]')
+    os.execv(SOCAT, ['socat', '-,rawer,escape=0x1d', f'UNIX-CONNECT:{sock}'])
+
+
+async def cmd_migrate(vm, args):
+    vm.require_migration()
+    async with vm.qmp('migrate') as client:
+        status = await qemu_status(client)
+        if status != 'running':
+            sys.exit(f'{vm.name} is {status}, not running')
+
+        if not await vm.migrate(client):
+            sys.exit(1)
+
+    vm.restart()
+
+
+async def cmd_pull(vm, args):
+    if vm.require_migration()['requestPort'] is None:
+        sys.exit(f'{vm.name} has no peer to ask (no `my.vms.requestPort`)')
+
+    status = await vm.status('pull')
+    if status != 'inmigrate':
+        sys.exit(f'{vm.name} is {describe(status)} here, '
+                 'not waiting for the guest')
+
+    sending, result = await ask_to_send(vm)
+    log(result)
+    if not sending:
+        sys.exit(1)
+
+    start = time.monotonic()
+    status = await vm.wait_while({'inmigrate'}, 'pull')
+    if status != 'running':
+        sys.exit(f'{vm.name} is {describe(status)} here')
+    log(f'{vm.name} arrived after {time.monotonic() - start:.1f} s')
+
+
+async def cmd_serve(vm, args):
     """Answer one request from a peer, on the connection systemd passed us.
 
     Requests and responses are one line of JSON each: `{"op": ..., "vm":
     ...}`, answered with `{"ok": true, ...}` or `{"ok": false, "error":
     ...}`.
     """
-    conn = socket.socket(fileno=0)
-    addr = conn.getpeername()[0].removeprefix('::ffff:')
+    reader, writer = await asyncio.open_connection(
+        sock=socket.socket(fileno=0), limit=MAX_MESSAGE)
+    addr = writer.get_extra_info('peername')[0].removeprefix('::ffff:')
 
-    req = read_request(conn)
-    cfg, error = check_request(req, addr)
+    async def respond(**response):
+        try:
+            await write_message(writer, response)
+            writer.close()
+            await writer.wait_closed()
+        except OSError:
+            pass
+
+    try:
+        req = await asyncio.wait_for(read_message(reader), REQUEST_TIMEOUT)
+    except (asyncio.TimeoutError, OSError, ValueError):
+        req, vm, error = None, None, 'malformed request'
+    else:
+        vm, error = check_request(req, addr)
+
     if error is not None:
         log(f'refused a request from {addr} ({error}): {req!r}')
-        reply(conn, ok=False, error=error)
+        await respond(ok=False, error=error)
         return
 
-    await REQUESTS[req['op']](conn, cfg, req['vm'])
+    await REQUESTS[req['op']](vm, respond)
 
 
-async def cmd_listen(args):
-    """Start a standby (`-incoming defer`) listening for the guest."""
-    cfg = load_config(args.vm)
-    mig = cfg['migration']
-    client = await connect(cfg, 'vmctl-listen')
-
-    status = await qemu_status(client)
-    if status != 'inmigrate':
-        await client.disconnect()
-        return
-
-    await set_up_migration(client, mig)
-    uri = f"tcp:{mig['address']}:{mig['port']}"
-    await client.execute('migrate-incoming', {'uri': uri})
-    await client.disconnect()
-    log(f'{args.vm} is waiting for the guest on {uri}')
+async def cmd_listen(vm, args):
+    async with vm.qmp('listen') as client:
+        if await qemu_status(client) == 'inmigrate':
+            await vm.listen(client)
 
 
-async def cmd_stop(args):
+async def cmd_stop(vm, args):
     # Called as `ExecStop=`; no `MAINPID` means QEMU already exited on its own
     if 'MAINPID' not in os.environ:
         return
 
-    cfg = load_config(args.vm)
-    client = await connect(cfg, 'vmctl-stop')
-    status = await qemu_status(client)
-
-    if status in QUIT_STATES:
-        log(f'{args.vm} is {status}, quitting')
-        await quit_qemu(client)
-        return
-
-    # Away from home, hand the guest back rather than shutting it down
-    if cfg['migration'] is not None and not cfg['home']:
-        log(f'{args.vm} is {status} away from home, migrating it back')
-        if await migrate(client, cfg):
+    async with vm.qmp('stop') as client:
+        status = await qemu_status(client)
+        if status in QUIT_STATES:
+            log(f'{vm.name} is {status}, quitting')
             await quit_qemu(client)
             return
 
-        log('migration failed; shutting the guest down instead')
+        # Away from home, hand the guest back rather than shutting it down
+        if vm.mig is not None and not vm.home:
+            log(f'{vm.name} is {status} away from home, migrating it back')
+            if await vm.migrate(client):
+                await quit_qemu(client)
+                return
 
-    if cfg['shutdownTimeout'] is None:
-        log(f'{args.vm} is {status}, quitting')
-        await quit_qemu(client)
-        return
+            log('migration failed; shutting the guest down instead')
 
-    log(f'{args.vm} is {status}, shutting the guest down')
-    await client.execute('system_powerdown')
-    timeout = cfg['shutdownTimeout']
-    try:
-        await asyncio.wait_for(wait_shutdown(client), timeout)
-    except asyncio.TimeoutError:
-        log(f"{args.vm} didn't shut down within {timeout} s, quitting")
-        await quit_qemu(client)
-        return
+        timeout = vm.cfg['shutdownTimeout']
+        if timeout is None:
+            log(f'{vm.name} is {status}, quitting')
+            await quit_qemu(client)
+            return
 
-    await client.disconnect()
-
-
-async def request(host, port, req):
-    """Send a request to the peer and return its response."""
-    reader, writer = await asyncio.open_connection(host, port)
-    try:
-        writer.write(json.dumps(req).encode() + b'\n')
-        await writer.drain()
-        line = await reader.readline()
-    finally:
-        writer.close()
-        await writer.wait_closed()
-
-    response = json.loads(line)
-    if not isinstance(response, dict):
-        raise ValueError('not an object')
-    return response
+        log(f'{vm.name} is {status}, shutting the guest down')
+        await client.execute('system_powerdown')
+        try:
+            await asyncio.wait_for(wait_shutdown(client), timeout)
+        except asyncio.TimeoutError:
+            log(f"{vm.name} didn't shut down within {timeout} s, quitting")
+            await quit_qemu(client)
 
 
-async def ask_to_send(vm, mig):
-    """Ask the peer to send the guest here.
-
-    Returns whether it's sending it, and a line on what happened.
-    """
-    peer, port = mig['peer'], mig['requestPort']
-    try:
-        resp = await asyncio.wait_for(
-            request(peer, port, {'op': 'send', 'vm': vm}), REQUEST_TIMEOUT)
-    except asyncio.TimeoutError:
-        return False, f"couldn't ask {peer}:{port} for {vm}: timed out"
-    except OSError as e:
-        return False, f"couldn't ask {peer}:{port} for {vm}: {e.strerror}"
-    except ValueError as e:
-        return False, f'{peer}:{port} gave a bad response: {e}'
-
-    if not resp.get('ok'):
-        return False, f"{peer}:{port} refused: {resp.get('error')}"
-    if resp.get('sending'):
-        return True, f'{peer} is sending {vm}'
-    return False, (f"{peer} isn't sending {vm}: it's "
-                   f"{resp.get('status') or 'not running'} there")
-
-
-async def cmd_pull(args):
-    """Ask the peer to send the guest to this host's standby."""
-    cfg = load_config(args.vm)
-    mig = cfg['migration']
-    if mig is None or mig['requestPort'] is None:
-        sys.exit(f'{args.vm} has no peer to ask (no `my.vms.requestPort`)')
-
-    status = await poll_status(cfg, 'vmctl-pull')
-    if status != 'inmigrate':
-        sys.exit(f"{args.vm} is {status or 'not running'} here, "
-                 'not waiting for the guest')
-
-    sending, result = await ask_to_send(args.vm, mig)
-    log(result)
-    if not sending:
-        sys.exit(1)
-
-    start = time.monotonic()
-    while (status := await poll_status(cfg, 'vmctl-pull')) == 'inmigrate':
-        await asyncio.sleep(1)
-
-    if status != 'running':
-        sys.exit(f"{args.vm} is {status or 'not running'} here")
-    log(f'{args.vm} arrived after {time.monotonic() - start:.1f} s')
-
-
-async def cmd_await_arrival(args):
+async def cmd_await_arrival(vm, args):
     """Wait for the guest to run here, freshly booted or migrated in.
 
     Then clear the away marker (at home) and add the guest's FDB entries.
     Away from home, a standby for a guest that prefers to be away keeps
     asking home to send it over.
     """
-    cfg = load_config(args.vm)
-    mig = cfg['migration']
-    asking = not cfg['home'] and mig is not None and mig['preferAway']
+    asking = not vm.home and vm.mig is not None and vm.mig['preferAway']
 
     start = time.monotonic()
     last = None
     last_ask = None
     asked_at = None
-    while (status := await poll_status(cfg, 'vmctl-arrival')) != 'running':
+    while (status := await vm.status('arrival')) != 'running':
         if status != last:
-            log(f"{args.vm} is {status or 'not running'}, waiting")
+            log(f'{vm.name} is {describe(status)}, waiting')
             last = status
 
         # Log what asking did only when it changes, not every time
@@ -480,7 +512,7 @@ async def cmd_await_arrival(args):
         if (asking and status == 'inmigrate'
                 and (asked_at is None or now - asked_at >= ASK_INTERVAL)):
             asked_at = now
-            _, result = await ask_to_send(args.vm, mig)
+            _, result = await ask_to_send(vm)
             if result != last_ask:
                 log(result)
                 last_ask = result
@@ -488,39 +520,20 @@ async def cmd_await_arrival(args):
         await asyncio.sleep(1)
 
     how = 'migrated in' if last == 'inmigrate' else 'running'
-    log(f'{args.vm} {how} here after {time.monotonic() - start:.0f} s')
+    log(f'{vm.name} {how} here after {time.monotonic() - start:.0f} s')
 
-    if cfg['home']:
-        away_marker(cfg).unlink(missing_ok=True)
+    if vm.home:
+        vm.away_marker.unlink(missing_ok=True)
 
-    set_fdb(cfg, 'replace')
-
-
-async def cmd_depart(args):
-    """Undo `await-arrival`'s FDB entries as the VM stops or leaves."""
-    set_fdb(load_config(args.vm), 'del')
+    vm.set_fdb('replace')
 
 
-async def cmd_console(args):
-    cfg = load_config(args.vm)
-    sock = cfg[args.socket]
-    if not Path(sock).exists():
-        sys.exit(f'{args.vm} is not running (no {sock})')
-
-    log('Exit with C-]')
-    os.execv(SOCAT, ['socat', '-,rawer,escape=0x1d', f'UNIX-CONNECT:{sock}'])
+async def cmd_depart(vm, args):
+    vm.set_fdb('del')
 
 
-async def cmd_status(args):
-    cfg = load_config(args.vm)
-    status = await poll_status(cfg, 'vmctl-status')
-
-    print(f"qemu: {status or 'not running'}")
-    if cfg['migration'] is not None and cfg['home']:
-        print(f"away: {'yes' if away_marker(cfg).exists() else 'no'}")
-
-
-# Name, function, one-line help, longer description and extra defaults
+# Name, function, one-line help, longer description and extra defaults; a
+# `vm` default means the command takes no VM argument
 COMMANDS = [
     ('status', cmd_status, "show QEMU's state and whether the guest is away",
      'Show the state QEMU reports (e.g. `running`, or `inmigrate` while a '
@@ -585,7 +598,8 @@ def main():
         parser.epilog = 'VMs here: ' + ', '.join(vms)
 
     args = parser.parse_args()
-    asyncio.run(args.func(args))
+    vm = None if args.vm is None else VM.load(args.vm)
+    asyncio.run(args.func(vm, args))
 
 
 if __name__ == '__main__':
