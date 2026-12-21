@@ -1415,16 +1415,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1797810838,
-        "narHash": "sha256-dWyOSVqeNYH2GLdnycrjrmR+gXsr27djfSeLBzjr1GA=",
-        "ref": "refs/heads/irr",
-        "rev": "61170eed2577a16ad6471e5ca5ec480c657b15dd",
-        "revCount": 38,
+        "lastModified": 1797848754,
+        "narHash": "sha256-wmSgg2HXzXiufEdfbEAreVAYl5llcCR04gimAsmWmqc=",
+        "ref": "refs/heads/churn",
+        "rev": "9c5fc0c6b76f9bd27102ef2abd2947e7f77aeed6",
+        "revCount": 42,
         "type": "git",
         "url": "https://git.nul.ie/dev/treehouse"
       },
       "original": {
-        "ref": "refs/heads/irr",
+        "ref": "refs/heads/churn",
         "type": "git",
         "url": "https://git.nul.ie/dev/treehouse"
       }
