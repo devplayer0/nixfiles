@@ -635,7 +635,8 @@ Both edge routers speak BGP as AS211024. The home routers run `my.bgp` too, but 
   - **BIRD versions:** the build parses the generated config with both BIRD 2 and BIRD 3.
   - **BMP:** `bmp` sends the routes BIRD's sessions receive, as received and as accepted, to the
     [`treehouse` looking glass](sites/colony/shill/containers/heimdall.md#looking-glass).
-    `bmp.sessions` lists the sessions in the order BIRD's config has them, for its configuration.
+    `bmp.sessions` lists the sessions in the order BIRD's config has them, for its configuration,
+    with the AS-set of those checked against IRR.
     A full table only arrives whole with a patched BIRD, so with `bmp` on, `package` defaults to
     `treehouse`'s `bird-bmp` (BIRD 3), as on `estuary`; `britway` sets `bird2-bmp`.
   - **Checking a change:** `bird-config --diff <rev> estuary britway` shows what it does to the

@@ -187,9 +187,10 @@ estuary runs [Routinator](https://routinator.docs.nlnetlabs.nl/) in
 [`rpki.nix`](../../../nixos/boxes/colony/vms/estuary/rpki.nix) for the edge routers' route origin
 validation.
 
-- RTR on port 3323 listens on loopback and on the `mesh` addresses, for
-  [`britway`](../../remote/britway.md)'s BIRD across the mesh. The firewall lets it in only from
-  the mesh.
+- RTR on port 3323 listens on loopback, on the `mesh` addresses, for
+  [`britway`](../../remote/britway.md)'s BIRD across the mesh, and on the `base` addresses, for
+  the [looking glass](shill/containers/heimdall.md#looking-glass). The firewall lets it in only
+  from the mesh and from `heimdall`.
 - The web UI and API on port 8323 listen on the `base` addresses, and the firewall lets only
   `middleman` in: it publishes them at `rpki.nul.ie`, so nothing reaches Routinator's HTTP
   server except through nginx.

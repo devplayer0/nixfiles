@@ -48,6 +48,11 @@ queries never reach the routers.
 - **Communities:** ours are labelled from
   [the list in `networking.md`](../../../../networking.md#bgp-communities), the well-known ones by
   `treehouse` itself, and other networks' from the NLNOG RING looking glass's lists.
+- **RPKI:** routes are validated against `estuary`'s
+  [Routinator](../../../estuary.md#rpki-validator) over RTR, as the routers validate theirs.
+- **IRR:** sessions whose routes BIRD checks against IRR give `treehouse` their AS-set
+  (`as_set` in `my.bgp.bmp.sessions`), and `treehouse` fetches the same prefix lists with
+  `bgpq4` every 6 hours (`treehouse-irr.timer`).
 - **AS names** come from RIPE's `asn.txt`, which covers every RIR. It and NLNOG's lists are
   downloaded every day (`treehouse-lists.timer`) into `/var/lib/treehouse`, and `treehouse` reads
   them again as soon as they change, without a restart. Until the first download, pages show no
@@ -58,8 +63,10 @@ queries never reach the routers.
 - **Published:** `middleman` serves it at `https://lg.as211024.net` (a CNAME in the
   `as211024.net` zone on `estuary`); `as211024.net` and `www` redirect there. The pages go through [Anubis](middleman.md#anubis); the JSON
   API under `/api/` bypasses it for scripts, with a limit on each client's requests at a time.
+- **History:** sessions going up and down, route counts and each route's changes are kept in
+  SQLite in `/var/lib/treehouse`, for the history pages and the most changed routes.
 - **Memory:** `services.treehouse.memoryMax` caps it. Past the cap it restarts, and the routers
-  send their tables again. It keeps no routes on disk.
+  send their tables again. It keeps no routes on disk, only their history.
 
 ## Persistence
 
