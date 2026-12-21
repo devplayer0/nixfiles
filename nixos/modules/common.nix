@@ -19,6 +19,7 @@ in
     inputs.paseo.nixosModules.paseo
     inputs.slop-broker.nixosModules.default
     inputs.treehouse.nixosModules.default
+    inputs.treehouse.nixosModules.treehouse-probe
   ];
 
   config = mkMerge [

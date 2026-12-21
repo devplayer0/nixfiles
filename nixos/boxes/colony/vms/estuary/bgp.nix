@@ -54,6 +54,11 @@ in
       bmp = {
         enable = true;
         station.address = allAssignments.heimdall.internal.ipv6.address;
+        # Traceroute and ping from here, over the mesh
+        probe = {
+          enable = true;
+          address = assignments.mesh.ipv6.address;
+        };
       };
 
       prefixes = {

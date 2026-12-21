@@ -118,18 +118,34 @@ in
 
     my.bgp.rpsl = import ./rpsl.nix { inherit lib sessions util; };
 
-    my.firewall.extraRules = mkIf (ibgpSessions != [ ]) ''
-      table inet filter {
-        chain input {
-          ${concatStringsSep "\n" (concatLists (mapAttrsToList
-            (_: peer: map
-              (rule: lib.my.nft.matchSaddr { v4 = peer.neighbor.ipv4; v6 = peer.neighbor.ipv6; }
-                "iifname ${peer.interface} ${rule} accept")
-              ([ "tcp dport bgp" ] ++ optional cfg.ibgp.bfd.enable "udp dport 3784"))
-            cfg.ibgp.peers))}
+    services.treehouse-probe = mkIf cfg.bmp.probe.enable {
+      enable = true;
+      listen = [ "[${cfg.bmp.probe.address}]:${toString cfg.bmp.probe.port}" ];
+      tokenFile = config.age.secrets."treehouse/probe-token.txt".path;
+    };
+    my.secrets.files = mkIf cfg.bmp.probe.enable { "treehouse/probe-token.txt" = { }; };
+
+    my.firewall.extraRules = mkMerge [
+      (mkIf cfg.bmp.probe.enable ''
+        table inet filter {
+          chain input {
+            ip6 saddr ${cfg.bmp.station.address} tcp dport ${toString cfg.bmp.probe.port} accept
+          }
         }
-      }
-    '';
+      '')
+      (mkIf (ibgpSessions != [ ]) ''
+        table inet filter {
+          chain input {
+            ${concatStringsSep "\n" (concatLists (mapAttrsToList
+              (_: peer: map
+                (rule: lib.my.nft.matchSaddr { v4 = peer.neighbor.ipv4; v6 = peer.neighbor.ipv6; }
+                  "iifname ${peer.interface} ${rule} accept")
+                ([ "tcp dport bgp" ] ++ optional cfg.ibgp.bfd.enable "udp dport 3784"))
+              cfg.ibgp.peers))}
+          }
+        }
+      '')
+    ];
 
     systemd = mkIf irrLists.enabled {
       # BIRD doesn't wait for IRR servers: it starts with the last lists, or placeholders

@@ -249,6 +249,15 @@ in
         The name BIRD gives the station, which identifies the router to it.
       '';
       txBufferLimit = mkOpt' ints.positive 64 "MB of backlog before BIRD gives up on the station.";
+      probe = {
+        enable = mkBoolOpt' false ''
+          Whether to run `treehouse`'s probe agent (`services.treehouse-probe`), which runs
+          traceroute and ping from the router for the station, with the token in the
+          `treehouse/probe-token.txt` secret. Only the station may reach it.
+        '';
+        address = mkOpt' str null "The IPv6 address the agent listens on, which the station reaches.";
+        port = mkOpt' port 29185 "The agent's port.";
+      };
       sessions = mkOption {
         type = listOf attrs;
         readOnly = true;

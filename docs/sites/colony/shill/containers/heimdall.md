@@ -34,6 +34,7 @@ The firewall restricts `:3000` to `middleman` and `:8428` to `middleman` (for re
 through `https://graphs.nul.ie/vm/api/v1/write`), [`huginn`](../../../home/sfh/containers/huginn.md) (the `home` site scraper over `mesh`)
 and `britway` (over `mesh`). [`treehouse`](#looking-glass)'s BMP port (`:1790`) is open to the
 routers that feed it, and its HTTP port (`:29184`) to `middleman`.
+The routers' probe agents (`:29185`) let only `heimdall` in.
 
 ## Looking glass
 
@@ -63,6 +64,10 @@ queries never reach the routers.
 - **Published:** `middleman` serves it at `https://lg.as211024.net` (a CNAME in the
   `as211024.net` zone on `estuary`); `as211024.net` and `www` redirect there. The pages go through [Anubis](middleman.md#anubis); the JSON
   API under `/api/` bypasses it for scripts, with a limit on each client's requests at a time.
+- **Traceroute and ping** run on the routers, through each router's `treehouse-probe` agent
+  ([`my.bgp.bmp.probe`](../../../../networking.md#bgp)), which listens on the router's `mesh`
+  address. `treehouse` and the agents share a token, the `treehouse/probe-token.txt` secret.
+  `middleman` passes the client's address in `X-Real-IP` for the limits on each client's probes.
 - **History:** sessions going up and down, route counts and each route's changes are kept in
   SQLite in `/var/lib/treehouse`, for the history pages and the most changed routes.
 - **Memory:** `services.treehouse.memoryMax` caps it. Past the cap it restarts, and the routers
