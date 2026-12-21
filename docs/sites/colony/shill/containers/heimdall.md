@@ -70,8 +70,9 @@ queries never reach the routers.
 
 ## Persistence
 
-VictoriaMetrics (`/var/lib/private/victoriametrics`), Grafana (`/var/lib/grafana`) and the
-`vmagent` remote-write buffer (`/var/cache/private/vmagent`) are persisted through
+VictoriaMetrics (`/var/lib/private/victoriametrics`), Grafana (`/var/lib/grafana`), the
+`vmagent` remote-write buffer (`/var/cache/private/vmagent`) and `treehouse`'s state
+(`/var/lib/private/treehouse`) are persisted through
 `my.tmproot.persistence` under `/persist` (bind-mounted from `shill`'s `/persist/containers/heimdall`).
 
 ## Adding monitoring and dashboards

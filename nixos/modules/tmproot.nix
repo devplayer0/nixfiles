@@ -300,6 +300,9 @@ in
       (mkIf config.services.vmagent.enable {
         my.tmproot.persistence.config.directories = [ "/var/cache/private/vmagent" ];
       })
+      (mkIf config.services.treehouse.enable {
+        my.tmproot.persistence.config.directories = [ "/var/lib/private/treehouse" ];
+      })
       (mkIf config.services.grafana.enable {
         my.tmproot.persistence.config.directories = [
           {
