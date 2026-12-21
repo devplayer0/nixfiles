@@ -151,6 +151,9 @@ ams1/internal v6 prefixes via `base`/`mesh`.
   peers (Meta included) and route servers alike.
 - **RPKI:** routes that fail route origin validation against the local
   [Routinator](#rpki-validator) are rejected on import, as on britway.
+- **Looking glass:** BIRD sends its sessions' routes over BMP to the
+  [looking glass](shill/containers/heimdall.md#looking-glass), so it runs `treehouse`'s
+  `bird-bmp`, BIRD 3 with a fix to BMP's table feed.
 - **ColoClue's internal routes:** ColoClue sends routes to its members that are longer than
   /24 or /48, or carry the members' private ASNs. The ColoClue sessions accept them within
   ColoClue's registered space (`neighborSpace`); otherwise traffic to other members would take

@@ -41,8 +41,8 @@ routers that feed it, and its HTTP port (`:29184`) to `middleman`.
 sessions' routes to it over BMP, as received and as accepted, and it serves them from memory, so
 queries never reach the routers.
 
-- **Routers:** `britway`, `river` and `stream`, each with
-  [`my.bgp.bmp`](../../../../networking.md#bgp) on. `estuary` is to follow.
+- **Routers:** `estuary`, `britway`, `river` and `stream`, each with
+  [`my.bgp.bmp`](../../../../networking.md#bgp) on.
 - **Sessions:** each router's list comes from its `my.bgp.bmp.sessions`, in the order its BIRD
   configuration has them, with BIRD's descriptions.
 - **Communities:** ours are labelled from

@@ -10,7 +10,7 @@ let
   httpPort = 29184;
 
   # The routers that send their sessions' routes
-  routers = [ "britway" "river" "stream" ];
+  routers = [ "estuary" "britway" "river" "stream" ];
   bgpOf = router: systems.${router}.configuration.config.my.bgp;
 
   # Every address a router has, which its BMP session may come from: the home routers' include the
@@ -43,7 +43,7 @@ in
   services.treehouse = {
     enable = true;
     # Past it, `treehouse` restarts and the routers send their tables again
-    memoryMax = "2G";
+    memoryMax = "4G";
 
     # RIPE's AS names and NLNOG's lists of other networks' communities, downloaded every day
     lists = {

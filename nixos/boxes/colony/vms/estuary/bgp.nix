@@ -50,6 +50,12 @@ in
       allowLocalAs = true;
       rpki.validators.local.address = "::1";
 
+      # To the looking glass
+      bmp = {
+        enable = true;
+        station.address = allAssignments.heimdall.internal.ipv6.address;
+      };
+
       prefixes = {
         "${assignments.internal.ipv4.address}/32".announce = false;
         # Colony VIPs, announced only to ColoClue
