@@ -22,7 +22,10 @@
 | `my.bgp.allowLocalAs` | boolean | `false` | Whether to keep routes with our own AS in the path from external sessions, rather than BIRD dropping them on arrival. The import filters still reject them, so they're only kept as filtered: they show how others route to our prefixes, in `show route filtered` and over BMP. |
 | `my.bgp.asn` | unsigned integer, meaning >=0 | `211024` | Our AS number. |
 | `my.bgp.bmp.enable` | boolean | `false` | Whether to send the routes BIRD's sessions receive, as received and as accepted, to a BMP station such as the `treehouse` looking glass. Routes as received need import tables, which sessions have when RPKI is on. BIRD needs a patch for a full table to arrive, so `package` defaults to `treehouse`'s `bird-bmp` (BIRD 3); `bird2-bmp` is BIRD 2's. |
-| `my.bgp.bmp.sessions` | list of (attribute set) | `[ ]` | The BGP sessions, in the order BIRD's configuration has them, as `treehouse`'s configuration lists a router's sessions (`name`, `neighbor`, `asn`, `description`). |
+| `my.bgp.bmp.probe.address` | string | `null` | The IPv6 address the agent listens on, which the station reaches. |
+| `my.bgp.bmp.probe.enable` | boolean | `false` | Whether to run `treehouse`'s probe agent (`services.treehouse-probe`), which runs traceroute and ping from the router for the station, with the token in the `treehouse/probe-token.txt` secret. Only the station may reach it. |
+| `my.bgp.bmp.probe.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `29185` | The agent's port. |
+| `my.bgp.bmp.sessions` | list of (attribute set) | `[ ]` | The BGP sessions, in the order BIRD's configuration has them, as `treehouse`'s configuration lists a router's sessions (`name`, `neighbor`, `asn`, `description`, and `as_set` for those whose routes are checked against IRR). |
 | `my.bgp.bmp.station.address` | string | `null` | The station's IP address. |
 | `my.bgp.bmp.station.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `1790` | The station's port. |
 | `my.bgp.bmp.systemName` | string | `"options-doc"` | The name BIRD gives the station, which identifies the router to it. |
@@ -481,7 +484,9 @@
 | `my.vms.instances.<name>.migration.multifdChannels` | null or (positive integer, meaning >0) | `null` | Number of parallel TCP connections for migrations (QEMU's multifd), the same on both hosts; null for a single one. |
 | `my.vms.instances.<name>.migration.network` | string | `"hi"` | Assignment whose IPv4 addresses the hosts migrate over. |
 | `my.vms.instances.<name>.migration.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `null` | TCP port for migrations, the same on both hosts. |
+| `my.vms.instances.<name>.migration.preferAway` | boolean | `false` | Whether the guest should run on the peer whenever it's up. While the peer's standby waits, it asks home to send the guest over every minute (needs `my.vms.requestPort`), and home migrates it if it's running there. Stopping the VM on the peer keeps the guest home until the peer next starts it. |
 | `my.vms.instances.<name>.networks.<name>.hostFDB` | null or string | `null` | Device to give the guest's MAC as a static FDB entry (`self`) while the guest runs on this host. A NIC's embedded switch otherwise keeps frames from its SR-IOV VFs to that MAC off the PF, where the bridge is. |
+| `my.vms.requestPort` | null or 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `null` | TCP port on which this host answers its migration peers' requests about VMs (`vmctl serve`), such as `vmctl pull` asking for a guest; the same on both hosts. Null for none. |
 
 ## `nvme-of` — [`nixos/modules/vms/nvme-of.nix`](../../nixos/modules/vms/nvme-of.nix)
 
