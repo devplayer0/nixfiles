@@ -49,6 +49,8 @@ in
     lists = {
       asNames.enable = true;
       nlnog.enable = true;
+      # The sessions' prefix lists, fetched as the routers fetch theirs
+      irr.enable = true;
     };
 
     settings = {
@@ -57,6 +59,8 @@ in
       web.title = "AS${a} looking glass";
 
       communities.labels = communityLabels;
+      # estuary's Routinator, which the routers validate against
+      rpki.rtr = "[${allAssignments.estuary.base.ipv6.address}]:3323";
 
       routers = genAttrs routers (router: {
         sys_name = (bgpOf router).bmp.systemName;

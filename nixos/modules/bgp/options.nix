@@ -254,7 +254,8 @@ in
         readOnly = true;
         description = ''
           The BGP sessions, in the order BIRD's configuration has them, as `treehouse`'s
-          configuration lists a router's sessions (`name`, `neighbor`, `asn`, `description`).
+          configuration lists a router's sessions (`name`, `neighbor`, `asn`, `description`, and
+          `as_set` for those whose routes are checked against IRR).
         '';
       };
     };

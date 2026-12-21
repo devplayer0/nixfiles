@@ -3,7 +3,7 @@
 let
   inherit (lib)
     attrNames concatMap concatMapStringsSep concatStringsSep filter filterAttrs genAttrs head length
-    mapAttrsToList optional optionalString splitString;
+    mapAttrsToList optional optionalAttrs optionalString splitString;
   inherit (util)
     families familyOf short familyLabels prefixesOf roles block block' optionalLines prefixSet
     bogonAsns bogonPrefixes;
@@ -332,9 +332,11 @@ let
     "tx buffer limit ${toString cfg.bmp.txBufferLimit};"
   ];
 
-  # The sessions in the order of their protocols below, as `treehouse` lists them
+  # The sessions in the order of their protocols below, as `treehouse` lists them, with the AS-set
+  # of those whose routes are checked against IRR
   bmpSessions = mapAttrsToList
-    (name: s: { inherit name; inherit (s) neighbor asn; description = description s; })
+    (name: s: { inherit name; inherit (s) neighbor asn; description = description s; }
+      // optionalAttrs (irrLists.sessions' ? ${name}) { as_set = s.asSet; })
     sessions
   ++ map
     (s: { name = ibgpName s; neighbor = s.peer.neighbor.${s.family}; inherit (cfg) asn; description = ibgpDescription s; })
