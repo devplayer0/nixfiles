@@ -427,13 +427,11 @@
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `my.vms.instances` | attribute set of (submodule) | `{ }` | VM instances. |
 | `my.vms.instances.<name>.autoStart` | boolean | `true` | Whether to start the VM automatically at boot. |
 | `my.vms.instances.<name>.boot` | string or (attribute set of unspecified value) convertible to it | `{ menu = "on"; splash-time = 5000; }` | Boot options. |
 | `my.vms.instances.<name>.cleanShutdown.enabled` | boolean | `true` | Whether to attempt to cleanly shut down the guest. |
 | `my.vms.instances.<name>.cleanShutdown.timeout` | unsigned integer, meaning >=0 | `30` | Clean shutdown timeout (in seconds). |
 | `my.vms.instances.<name>.cpu` | string | `"host"` | QEMU CPU model. |
-| `my.vms.instances.<name>.drives` | list of (submodule) | `[ ]` | Drives to attach to VM. |
 | `my.vms.instances.<name>.drives.*.backend` | string or (attribute set of unspecified value) convertible to it | `{ }` | Backend blockdev options. |
 | `my.vms.instances.<name>.drives.*.format` | string or (attribute set of unspecified value) convertible to it | `{ }` | Format blockdev options. |
 | `my.vms.instances.<name>.drives.*.formatBackendProp` | string | `"file"` | Property that references the backend blockdev. |
@@ -449,12 +447,6 @@
 | `my.vms.instances.<name>.hostDevices.<name>.index` | unsigned integer, meaning >=0 | `null` | Index of device in guest (for root port chassis and slot). |
 | `my.vms.instances.<name>.machine` | string | `"q35"` | QEMU machine type. |
 | `my.vms.instances.<name>.memory` | unsigned integer, meaning >=0 | `1024` | Amount of RAM (mebibytes). |
-| `my.vms.instances.<name>.migration.address` | string | `null` | Local address to listen on for incoming migrations. |
-| `my.vms.instances.<name>.migration.enable` | boolean | `false` | Whether the VM can live-migrate between this host and a peer with the same VM definition. Whichever host isn't running it may wait for it in QEMU's incoming mode; `vmctl migrate <vm>` pushes the running guest there. |
-| `my.vms.instances.<name>.migration.home` | boolean | `true` | Whether this is the VM's home, the only host that boots it afresh. Elsewhere it only arrives by migration, and stopping it there migrates it home. |
-| `my.vms.instances.<name>.migration.peer` | string | `null` | Address of the peer host's migration listener. |
-| `my.vms.instances.<name>.migration.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `null` | TCP port for migrations, the same on both hosts. |
-| `my.vms.instances.<name>.networks` | attribute set of (submodule) | `{ }` | Networks to attach VM to. |
 | `my.vms.instances.<name>.networks.<name>.bridge` | null or string | `"‹name›"` | Network bridge to connect to (null to not attach to bridge). |
 | `my.vms.instances.<name>.networks.<name>.extraOptions` | string or (attribute set of unspecified value) convertible to it | `{ }` | Extra QEMU options to set for the NIC. |
 | `my.vms.instances.<name>.networks.<name>.ifname` | string | `"vm-‹name›"` | TAP device to create / use. |
@@ -462,6 +454,7 @@
 | `my.vms.instances.<name>.networks.<name>.model` | string | `"virtio-net"` | Device type for network interface. |
 | `my.vms.instances.<name>.networks.<name>.tapFD` | null or (unsigned integer, meaning >=0) | `null` | FD to use to pass existing TAP device. |
 | `my.vms.instances.<name>.networks.<name>.waitOnline` | boolean or string | `true` | Whether to wait for networkd to consider the bridge / existing TAP device online. Pass a string to set the OPERSTATE will wait for. |
+| `my.vms.instances.<name>.ovmfPackage` | package | `<derivation OVMF-202611>` | OVMF package; migratable VMs need the same one on both hosts. |
 | `my.vms.instances.<name>.qemuBin` | absolute path | `"/nix/store/ngz8f1f05cirvcpxyk3ygv5mk84c5csi-qemu-host-cpu-only-11.1.2/bin/qemu-kvm"` | Path to QEMU executable. |
 | `my.vms.instances.<name>.qemuFlags` | list of string | `[ ]` | Additional flags to pass to QEMU. |
 | `my.vms.instances.<name>.smp.cpus` | unsigned integer, meaning >=0 | `1` | Number of CPU cores. |
@@ -469,4 +462,35 @@
 | `my.vms.instances.<name>.spice.enable` | boolean | `true` | Whether to enable SPICE. |
 | `my.vms.instances.<name>.uuid` | string | `null` | QEMU machine UUID. |
 | `my.vms.instances.<name>.vga` | string | `"virtio"` | VGA card type. |
-| `my.vms.ovmfPackage` | package | `<derivation OVMF-202611>` | OVMF package. |
+| `my.vms.ovmfPackage` | package | `<derivation OVMF-202611>` | Default OVMF package for VMs. |
+
+## `guard` — [`nixos/modules/vms/guard.nix`](../../nixos/modules/vms/guard.nix)
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `my.vms.instances` | attribute set of (submodule) | `{ }` | VM instances. |
+| `my.vms.instances.<name>.networks` | attribute set of (submodule) | `{ }` | Networks to attach VM to. |
+| `my.vms.instances.<name>.networks.<name>.guard` | boolean | `false` | Whether the bridge drops frames from the guest that carry VLAN tags or don't come from its own MAC, as a NIC does for an SR-IOV VF. |
+
+## `migration` — [`nixos/modules/vms/migration.nix`](../../nixos/modules/vms/migration.nix)
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `my.vms.instances.<name>.migration.enable` | boolean | `false` | Whether the VM can live-migrate between this host and a peer with the same VM definition. Whichever host isn't running it may wait for it in QEMU's incoming mode; `vmctl migrate <vm>` pushes the running guest there. |
+| `my.vms.instances.<name>.migration.hosts` | list of string | `[ ]` | The two systems (`system.name`) the VM migrates between, both of which define it. The first is its home, the only one that boots it afresh; elsewhere it only arrives by migration, and stopping it there migrates it home. |
+| `my.vms.instances.<name>.migration.multifdChannels` | null or (positive integer, meaning >0) | `null` | Number of parallel TCP connections for migrations (QEMU's multifd), the same on both hosts; null for a single one. |
+| `my.vms.instances.<name>.migration.network` | string | `"hi"` | Assignment whose IPv4 addresses the hosts migrate over. |
+| `my.vms.instances.<name>.migration.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `null` | TCP port for migrations, the same on both hosts. |
+| `my.vms.instances.<name>.networks.<name>.hostFDB` | null or string | `null` | Device to give the guest's MAC as a static FDB entry (`self`) while the guest runs on this host. A NIC's embedded switch otherwise keeps frames from its SR-IOV VFs to that MAC off the PF, where the bridge is. |
+
+## `nvme-of` — [`nixos/modules/vms/nvme-of.nix`](../../nixos/modules/vms/nvme-of.nix)
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `my.vms.instances.<name>.drives` | list of (submodule) | `[ ]` | Drives to attach to VM. |
+| `my.vms.instances.<name>.drives.*.nvmeOF` | null or (submodule) | `null` | NVMe-oF namespace backing the drive. The host connects it as `<vm>-<drive>.service`, which the VM binds to, using `my.nvme.uuid` as its host ID. |
+| `my.vms.instances.<name>.drives.*.nvmeOF.address` | string | `null` | Target address. |
+| `my.vms.instances.<name>.drives.*.nvmeOF.device` | string | `null` | Block device the namespace appears as, e.g. under `/dev/disk/by-id`. |
+| `my.vms.instances.<name>.drives.*.nvmeOF.nqn` | string | `null` | Subsystem NQN. |
+| `my.vms.instances.<name>.drives.*.nvmeOF.port` | 16 bit unsigned integer; between 0 and 65535 (both inclusive) | `4420` | Target port. |
+| `my.vms.instances.<name>.drives.*.nvmeOF.transport` | one of "rdma", "tcp" | `"rdma"` | NVMe-oF transport. |
