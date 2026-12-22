@@ -2,9 +2,11 @@
 
 import base64
 import os
+import re
 import shlex
 import struct
 import subprocess
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,6 +22,32 @@ NIX_EXPORT_MAGIC = 0x4558494E  # "NIXE"
 # Profiles rooting cached paths: `nixfiles` for the CI build of `master`, `openwrt-feeds` for
 # OpenWrt image sources cached when the feed pin moves.
 PROFILES = ["nixfiles", "openwrt-feeds"]
+
+# Every generation of a profile stays for `KEEP_ALL_DAYS`, then the newest of each calendar week
+# until `KEEP_WEEKLY_DAYS`. Weeks count from the epoch so the choice is stable between runs.
+KEEP_ALL_DAYS = 7
+KEEP_WEEKLY_DAYS = 60
+
+DAY = 24 * 60 * 60
+WEEK = 7 * DAY
+
+
+def generations_to_delete(generations: dict[int, float], current: int | None, now: float) -> list[int]:
+    """Pick the generations (number -> mtime) to delete under the retention schedule."""
+    keep = {current}
+    newest_in_week: dict[int, int] = {}
+
+    for number, mtime in generations.items():
+        age = now - mtime
+        if age <= KEEP_ALL_DAYS * DAY:
+            keep.add(number)
+        elif age <= KEEP_WEEKLY_DAYS * DAY:
+            week = int(mtime // WEEK)
+            if number > newest_in_week.get(week, -1):
+                newest_in_week[week] = number
+
+    keep.update(newest_in_week.values())
+    return sorted(set(generations) - keep)
 
 
 class Cache:
@@ -91,14 +119,39 @@ class Cache:
         print(f"Updating profile {profile} to {farm}...")
         self.run("nix-env", "-p", f"{PROFILE_DIR}/{profile}", "--set", farm)
 
+    def list_generations(self, profile: str) -> tuple[dict[int, float], int | None]:
+        """A profile's generations (number -> mtime) and its current generation."""
+        # Generations point into the logical /nix/store, so only the links themselves are inspected:
+        # `readlink` names the current generation, and `find` lists each with its mtime.
+        out = self.run(
+            "sh", "-c", 'readlink "$1"; find "$2" -maxdepth 1 -type l -name "$3" -printf "%f %T@\\n"',
+            "-", f"{PROFILE_DIR}/{profile}", PROFILE_DIR, f"{profile}-*-link",
+            capture=True, check=False,
+        ).stdout.decode()
+        link = re.compile(rf"{re.escape(profile)}-(\d+)-link")
+
+        current = None
+        generations = {}
+        for line in out.splitlines():
+            name, _, mtime = line.partition(" ")
+            if match := link.fullmatch(name):
+                if mtime:
+                    generations[int(match.group(1))] = float(mtime)
+                else:
+                    current = int(match.group(1))
+
+        return generations, current
+
     def collect_garbage(self):
-        """Delete old generations of each profile, then collect what they no longer root."""
+        """Thin each profile's generations, then collect what they no longer root."""
         print("Collecting garbage...")
+        now = time.time()
         for profile in PROFILES:
-            # Profile generations point into the logical /nix/store, so test the link itself.
-            link = f"{PROFILE_DIR}/{profile}"
-            if self.run("test", "-L", link, check=False).returncode == 0:
-                self.run("nix-env", "-p", link, "--delete-generations", "60d")
+            generations, current = self.list_generations(profile)
+            delete = generations_to_delete(generations, current, now)
+            print(f"{profile}: keeping {len(generations) - len(delete)} of {len(generations)} generations")
+            if delete:
+                self.run("nix-env", "-p", f"{PROFILE_DIR}/{profile}", "--delete-generations", *map(str, delete))
 
         self.run("nix-collect-garbage")
 

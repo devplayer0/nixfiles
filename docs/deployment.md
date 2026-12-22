@@ -399,11 +399,14 @@ derivation disabled. It then runs
 
 The script works in stages:
 
-- **Collect garbage.** It deletes generations older than their retention period from the cache's
-  profiles (`nixfiles`, and `openwrt-feeds` for [openwrt-feeds updates](#openwrt-feeds-updates)),
-  then collects unreachable paths so a full cache cannot prevent collection from being reached.
-  Paths pushed by `slop build` survive collection through their own GC roots (see
-  [`slop-broker.md`](slop-broker.md#binary-cache)).
+- **Collect garbage.** It thins the generations of the cache's profiles (`nixfiles`, and
+  `openwrt-feeds` for [openwrt-feeds updates](#openwrt-feeds-updates)), then collects unreachable
+  paths so a full cache cannot prevent collection from being reached.
+  - Every generation from the last week stays, then the newest of each calendar week, up to
+    [`ci/harmonia.py`](../ci/harmonia.py)'s weekly retention limit; the current generation always
+    stays.
+  - Paths pushed by `slop build` survive collection through their own GC roots (see
+    [`slop-broker.md`](slop-broker.md#binary-cache)).
 - **Evaluate.** [`nix-eval-jobs`](https://github.com/nix-community/nix-eval-jobs) evaluates the
   attributes in a pool of workers. Each worker reuses one evaluation of the flake for several
   jobs, and the worker count and per-worker memory bound (`CI_EVAL_WORKERS`,

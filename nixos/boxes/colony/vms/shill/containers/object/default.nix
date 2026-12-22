@@ -74,6 +74,11 @@ in
         };
       };
 
+      # Hard-links identical files and symlinks as paths arrive in Harmonia's store. Its
+      # generations of whole-box closures repeat most of their files, and without this they
+      # exhaust the filesystem's inodes long before its space.
+      nix.settings.auto-optimise-store = true;
+
       my = {
         deploy.enable = false;
         server.enable = true;
