@@ -32,6 +32,8 @@ in
 
       groups = {
         admins.friendlyName = "Admins";
+        # Friends who share the media library: Sonarr, Radarr and Transmission on `jackflix`
+        media.friendlyName = "Media";
       };
 
       clients = {
@@ -41,7 +43,8 @@ in
           name = "nul.ie SSO";
           callbackURLs = config.my.sso.callbackURLs;
           pkce = true;
-          allowedGroups = [ "admins" ];
+          # Each vhost then checks its own groups
+          allowedGroups = config.my.sso.groups;
           extraSettings.skipConsent = true;
           secret = {
             file = config.age.secrets."middleman/oauth2-proxy.env".path;
@@ -52,7 +55,7 @@ in
           name = "nul.ie SSO (home)";
           callbackURLs = systems.doorman.configuration.config.my.sso.callbackURLs;
           pkce = true;
-          allowedGroups = [ "admins" ];
+          allowedGroups = systems.doorman.configuration.config.my.sso.groups;
           extraSettings.skipConsent = true;
           secret = {
             file = config.age.secrets."doorman/oauth2-proxy.env".path;

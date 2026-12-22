@@ -66,11 +66,13 @@ switch.
 [`doorman`](../../../home/sfh/containers/doorman.md#sso).
 
 - A vhost's `sso.groups` gates it with nginx `auth_request`, allowing members of any of the given
-  Pocket ID groups. The gated vhosts currently allow `admins`.
+  Pocket ID groups. The gated vhosts allow `admins`; `torrents`, `sonarr` and `radarr` also
+  allow `media`, for friends who share the media library.
 - Each gated vhost serves oauth2-proxy's `/oauth2/` endpoints itself. Its session cookie is
   host-only, so other `.nul.ie` sites never receive it. Pocket ID's own session turns signing in
   to another gated vhost into a redirect.
-- The `sso` client's callback URLs are derived from the gated vhosts (`my.sso.callbackURLs`).
+- The `sso` client's callback URLs and allowed groups are derived from the gated vhosts
+  (`my.sso.callbackURLs` and `my.sso.groups`), so a vhost's groups are all it takes.
   `doorman` has its own client, `sso-home`, declared here from its gated vhosts, so deploy
   `middleman` after gating a vhost on `doorman`. The wildcard vhost for `slop-broker`'s SSO previews gives a wildcard callback URL (`https://*.sso.slop.nul.ie/...`),
   which Pocket ID matches against any host under it; every such host is that vhost.

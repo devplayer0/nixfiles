@@ -1,6 +1,6 @@
 { lib, config, ... }:
 let
-  inherit (lib) concatStringsSep filterAttrs mapAttrsToList mkIf mkMerge mkOption types;
+  inherit (lib) attrValues concatMap concatStringsSep filterAttrs mapAttrsToList mkIf mkMerge mkOption types unique;
   inherit (lib.my) mkOpt' mkBoolOpt';
   inherit (lib.my.c) pubDomain;
   inherit (lib.my.c.nginx) proxyHeaders;
@@ -74,6 +74,11 @@ in
         readOnly = true;
         description = "Callback URLs of this box's gated vhosts, for its Pocket ID client.";
       };
+      groups = mkOption {
+        type = listOf str;
+        readOnly = true;
+        description = "Pocket ID groups any of this box's gated vhosts allow, for its Pocket ID client.";
+      };
     };
 
     services.nginx.virtualHosts = mkOption {
@@ -85,6 +90,7 @@ in
     {
       my.sso.callbackURLs = mapAttrsToList (n: v:
         "https://${if v.serverName != null then v.serverName else n}/oauth2/callback") gatedVhosts;
+      my.sso.groups = unique (concatMap (v: v.sso.groups) (attrValues gatedVhosts));
 
       assertions = [
         {

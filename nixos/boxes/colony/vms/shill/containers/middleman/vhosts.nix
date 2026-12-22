@@ -226,7 +226,7 @@ in
       "torrents.${pubDomain}" = {
         locations."/".proxyPass = "http://jackflix-ctr.${domain}:9091";
         useACMEHost = pubDomain;
-        sso.groups = [ "admins" ];
+        sso.groups = [ "admins" "media" ];
       };
 
       "jackett.${pubDomain}" = {
@@ -241,7 +241,7 @@ in
           extraConfig = proxyHeaders;
         };
         useACMEHost = pubDomain;
-        sso.groups = [ "admins" ];
+        sso.groups = [ "admins" "media" ];
       };
       "sonarr.${pubDomain}" = {
         locations."/" = {
@@ -250,7 +250,7 @@ in
           extraConfig = proxyHeaders;
         };
         useACMEHost = pubDomain;
-        sso.groups = [ "admins" ];
+        sso.groups = [ "admins" "media" ];
       };
       # estuary's Routinator: only its web UI and the API the UI uses. The bulk exports,
       # metrics and logs are heavy for the router or not meant for the public.
