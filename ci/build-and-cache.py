@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from harmonia import PUSH, link_farm_export
+from harmonia import connect, link_farm_export
 
 
 SYSTEM = "x86_64-linux"
@@ -76,21 +76,6 @@ def evaluate(nix_options: list[str], work: Path) -> tuple[bool, list[dict]]:
     return ok, [job for job in jobs if "error" not in job]
 
 
-def missing_from_cache(paths: list[str]) -> set[str]:
-    """Return the subset of store paths not yet valid in Harmonia."""
-    if not paths:
-        return set()
-
-    result = subprocess.run(
-        [PUSH, "--check-missing"],
-        input="\0".join(paths).encode(),
-        stdout=subprocess.PIPE,
-        check=True,
-    )
-
-    return set(result.stdout.decode().splitlines())
-
-
 def partition_outputs(
     jobs: list[dict], missing: set[str]
 ) -> tuple[dict[str, str], list[tuple[str, str, str, str | None]]]:
@@ -131,11 +116,11 @@ def main():
     allow_ifd = os.environ.get("CI_IFD_REQUIRED", "false") == "true"
     nix_options = ["--option", "allow-import-from-derivation", str(allow_ifd).lower()]
 
-    with group("Collect cache garbage"):
-        subprocess.run([PUSH, "--gc"], check=True)
-
-    with TemporaryDirectory() as work:
+    with connect() as cache, TemporaryDirectory() as work:
         work = Path(work)
+
+        with group("Collect cache garbage"):
+            cache.collect_garbage()
 
         with group("Evaluate"):
             ok, jobs = evaluate(nix_options, work)
@@ -150,7 +135,7 @@ def main():
                     for path in job["outputs"].values()
                     if path is not None
                 })
-                missing = missing_from_cache(candidate_paths)
+                missing = cache.missing(candidate_paths)
                 cached, pending = partition_outputs(jobs, missing)
 
                 total = len(cached) + len(pending)
@@ -166,7 +151,7 @@ def main():
         # Cache whatever built, even when the run fails
         if built:
             with group("Cache"):
-                subprocess.run([PUSH, *built.values()], check=True)
+                cache.push(list(built.values()))
 
         if not ok:
             sys.exit(1)
@@ -177,7 +162,7 @@ def main():
 
         with group("Update cache profile"):
             export = link_farm_export(cached | built, work)
-            subprocess.run([PUSH, "--update-profile", "nixfiles"], input=export, check=True)
+            cache.update_profile("nixfiles", export)
 
 
 if __name__ == "__main__":

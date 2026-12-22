@@ -408,17 +408,15 @@ The script works in stages:
   attributes in a pool of workers. Each worker reuses one evaluation of the flake for several
   jobs, and the worker count and per-worker memory bound (`CI_EVAL_WORKERS`,
   `CI_EVAL_WORKER_MEMORY`) cap the evaluation's memory on the runner.
-- **Check cache.** [`ci/push-to-cache.sh`](../ci/push-to-cache.sh) (`--check-missing`) queries
-  Harmonia for which evaluated output paths are missing, so unchanged outputs are not downloaded
-  into the runner's store.
+- **Check cache.** It queries Harmonia for which evaluated output paths are missing, so unchanged
+  outputs are not downloaded into the runner's store.
 - **Build.** One `nix build --keep-going` builds only the outputs missing from Harmonia, so a
   failing job doesn't stop the others.
-- **Cache.** Every newly built output is pushed to the Harmonia cache with
-  [`ci/push-to-cache.sh`](../ci/push-to-cache.sh). Any evaluation or build failure fails the run
-  at this point.
+- **Cache.** Every newly built output is pushed to the Harmonia cache. Any evaluation or build
+  failure fails the run at this point.
 - **Update the profile.** A link farm referencing all evaluated outputs (both already-cached and
-  newly built) is serialized as a `nix-store --export` stream and imported directly into Harmonia
-  with `--update-profile`, advancing the `nixfiles` profile without realizing unchanged outputs on
+  newly built) is serialized as a `nix-store --export` stream and imported directly into Harmonia,
+  advancing the `nixfiles` profile without realizing unchanged outputs on
   the runner.
 
 When `.#ciIfdReasons.x86_64-linux` lists an active exception, CI logs a warning with the reason
@@ -428,7 +426,8 @@ profile. CI checks [the shared runtime replacement list](../lib/runtime-dependen
 against the nixpkgs channels used by its systems and standalone homes. A matching entry
 requires reading generated store reference graphs during evaluation.
 
-The SSH store uses `/var/lib/harmonia`, `HARMONIA_SSH_KEY`, and pinned `ci/known_hosts`; clients
+[`ci/harmonia.py`](../ci/harmonia.py) does all of this over one SSH connection to the store at
+`/var/lib/harmonia`, with `HARMONIA_SSH_KEY` and the host key pinned in `ci/known_hosts`; clients
 use `https://nix-cache.nul.ie` through `lib.my.c.nix.cache`.
 
 ### `installer.yaml`

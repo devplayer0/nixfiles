@@ -16,7 +16,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from gitea import api, close_pull_request, commit_and_push, find_pull_request
-from harmonia import PUSH, link_farm_export
+from harmonia import connect, link_farm_export
 
 
 BASE = "master"
@@ -89,11 +89,11 @@ def build(name: str) -> dict[str, str] | None:
 
 def cache(outputs: dict[str, str]) -> None:
     """Push the outputs to Harmonia and root them in their own profile."""
-    subprocess.run([PUSH, *outputs.values()], check=True)
+    with connect() as cache, TemporaryDirectory() as work:
+        cache.push(list(outputs.values()))
 
-    with TemporaryDirectory() as work:
         export = link_farm_export(outputs, Path(work), name=PROFILE)
-        subprocess.run([PUSH, "--update-profile", PROFILE], input=export, check=True)
+        cache.update_profile(PROFILE, export)
 
 
 def close_obsolete(pull) -> None:
