@@ -221,6 +221,10 @@ in
               settings = {
                 "sidebar.position_start" = false;
 
+                "browser.newtabpage.activity-stream.feeds.section.highlights" = true;
+                "browser.newtabpage.activity-stream.feeds.section.topstories" = false;
+                "browser.newtabpage.activity-stream.showSponsoredTopSites" = false;
+
                 # Show the full URL in the address bar.
                 "browser.urlbar.trimURLs" = false;
                 "browser.urlbar.trimHttps" = false;
