@@ -17,7 +17,8 @@ PROFILES="nixfiles openwrt-feeds"
 collect_garbage() {
   echo "Collecting garbage..."
   for profile in $PROFILES; do
-    if remote_cmd test -e "$REMOTE_STORE/nix/var/nix/profiles/$profile"; then
+    # Profile generations point into the logical /nix/store, so test the link itself.
+    if remote_cmd test -L "$REMOTE_STORE/nix/var/nix/profiles/$profile"; then
       remote_cmd nix-env \
         -p "$REMOTE_STORE/nix/var/nix/profiles/$profile" \
         --delete-generations 60d
