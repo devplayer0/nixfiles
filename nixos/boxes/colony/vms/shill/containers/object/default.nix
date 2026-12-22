@@ -189,13 +189,6 @@ in
             };
           };
 
-          harmonia-dev = {
-            # environment.RUST_LOG = mkForce "trace";
-            # serviceConfig = {
-            #   StateDirectory = "harmonia";
-            #   DynamicUser = mkForce false;
-            # };
-          };
         };
       };
 
@@ -237,14 +230,14 @@ in
           enable = true;
           user = "harmonia";
           store = "/var/lib/harmonia";
-          # As `ci/harmonia.py` does; `harmonia-dev`'s runtime directory
+          # As `ci/harmonia.py` does; `harmonia`'s runtime directory
           home = "/run/harmonia";
           brokerKeys = [
             "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJMx9rrKaPGFnwdvdEKCHyonMjWi/kDWMkbZkSEHijhp slop-broker cache (palace)"
           ];
         };
 
-        harmonia-dev = {
+        harmonia = {
           cache = {
             enable = true;
             signKeyPaths = [ config.age.secrets."nix-cache.key".path ];

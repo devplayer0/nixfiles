@@ -14,7 +14,6 @@ in
     inputs.impermanence.nixosModules.default
     inputs.ragenix.nixosModules.age
     inputs.copyparty.nixosModules.default
-    inputs.harmonia.nixosModules.harmonia
     inputs.bootvine.nixosModules.default
     inputs.paseo.nixosModules.paseo
     inputs.slop-broker.nixosModules.default

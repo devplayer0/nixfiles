@@ -58,9 +58,6 @@
     boardie.inputs.nixpkgs.follows = "nixpkgs-unstable";
     nixGL.url = "github:nix-community/nixGL";
     nixGL.inputs.nixpkgs.follows = "nixpkgs-unstable";
-    harmonia.url = "github:nix-community/harmonia";
-    # harmonia.url = "github:devplayer0/harmonia/cache-config-daemon-store";
-    harmonia.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
     # Firmware building for the OpenWrt boxes, which aren't managed by this flake otherwise.
     # `openwrt-feeds` pins the package feeds; without it, evaluation would reach the OpenWrt
