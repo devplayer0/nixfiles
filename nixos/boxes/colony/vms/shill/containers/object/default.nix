@@ -24,7 +24,7 @@ in
 
     configuration = { lib, pkgs, config, assignments, ... }:
     let
-      inherit (lib) mkForce;
+      inherit (lib) fileContents makeBinPath mkForce;
       inherit (lib.my) networkdAssignment;
       inherit (lib.my.c.ids) uids gids;
 
@@ -32,6 +32,11 @@ in
 
       garageSetup = pkgs.writers.writePython3 "garage-setup" { }
         (builtins.readFile ./garage-setup.py);
+
+      # Limits CI's key to what `ci/harmonia.py` runs
+      harmoniaCICommand = pkgs.writers.writePython3 "harmonia-ci-command" { }
+        (builtins.readFile ./ci-command.py);
+      harmoniaCIPath = makeBinPath [ config.nix.package pkgs.coreutils pkgs.findutils ];
 
       garageSpec = pkgs.writeText "garage-setup.json" (builtins.toJSON {
         layout = {
@@ -125,10 +130,12 @@ in
             isSystemUser = true;
             group = "harmonia";
             shell = pkgs.bashInteractive;
-            openssh.authorizedKeys.keyFiles = [
-              lib.my.c.sshKeyFiles.harmonia
-              lib.my.c.sshKeyFiles.me
-            ];
+            openssh.authorizedKeys = {
+              keys = [
+                ''restrict,command="${harmoniaCICommand} /var/lib/harmonia /run/harmonia ${harmoniaCIPath}" ${fileContents lib.my.c.sshKeyFiles.harmonia}''
+              ];
+              keyFiles = [ lib.my.c.sshKeyFiles.me ];
+            };
           };
         };
         groups = {

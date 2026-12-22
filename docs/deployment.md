@@ -433,6 +433,10 @@ requires reading generated store reference graphs during evaluation.
 `/var/lib/harmonia`, with `HARMONIA_SSH_KEY` and the host key pinned in `ci/known_hosts`; clients
 use `https://nix-cache.nul.ie` through `lib.my.c.nix.cache`.
 
+A forced command on `object` limits CI's key to the commands that script runs. A new command has to
+be allowed in [`ci-command.py`](../nixos/boxes/colony/vms/shill/containers/object/ci-command.py)
+and deployed before CI can use it.
+
 ### `installer.yaml`
 
 Pushing the `installer` tag (refreshed by `update-installer`) builds `my.buildAs.iso` and

@@ -72,6 +72,7 @@ class Cache:
     def close(self):
         subprocess.run(["ssh", *self.ssh_options, "-O", "exit", HOST], stderr=subprocess.DEVNULL)
 
+    # `object` limits CI's key to the commands used here, in its `ci-command.py`
     def run(
         self, *command: str, input: bytes | None = None, capture: bool = False, check: bool = True,
     ) -> subprocess.CompletedProcess:
@@ -121,26 +122,24 @@ class Cache:
 
     def list_generations(self, profile: str) -> tuple[dict[int, float], int | None]:
         """A profile's generations (number -> mtime) and its current generation."""
-        # Generations point into the logical /nix/store, so only the links themselves are inspected:
-        # `readlink` names the current generation, and `find` lists each with its mtime.
-        out = self.run(
-            "sh", "-c", 'readlink "$1"; find "$2" -maxdepth 1 -type l -name "$3" -printf "%f %T@\\n"',
-            "-", f"{PROFILE_DIR}/{profile}", PROFILE_DIR, f"{profile}-*-link",
-            capture=True, check=False,
-        ).stdout.decode()
+        # Generations point into the logical /nix/store, so only the links themselves are inspected.
+        # The profile may not exist yet, which leaves `readlink` with nothing to say.
+        current = self.run("readlink", f"{PROFILE_DIR}/{profile}", capture=True, check=False)
+        links = self.run(
+            "find", PROFILE_DIR, "-maxdepth", "1", "-type", "l",
+            "-name", f"{profile}-*-link", "-printf", "%f %T@\\n",
+            capture=True,
+        )
+
         link = re.compile(rf"{re.escape(profile)}-(\d+)-link")
-
-        current = None
         generations = {}
-        for line in out.splitlines():
-            name, _, mtime = line.partition(" ")
+        for line in links.stdout.decode().splitlines():
+            name, mtime = line.split(" ")
             if match := link.fullmatch(name):
-                if mtime:
-                    generations[int(match.group(1))] = float(mtime)
-                else:
-                    current = int(match.group(1))
+                generations[int(match.group(1))] = float(mtime)
 
-        return generations, current
+        match = link.fullmatch(current.stdout.decode().strip())
+        return generations, int(match.group(1)) if match else None
 
     def collect_garbage(self):
         """Thin each profile's generations, then collect what they no longer root."""
