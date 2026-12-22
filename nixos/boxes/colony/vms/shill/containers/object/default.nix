@@ -143,6 +143,7 @@ in
         tmpfiles.rules = [
           "d /mnt/garage/meta 0750 garage garage -"
           "d /mnt/garage/data 0750 garage garage -"
+          "d /var/lib/harmonia 0755 harmonia harmonia -"
         ];
 
         network.networks."80-container-host0" = networkdAssignment "host0" assignments.internal;
@@ -187,18 +188,6 @@ in
             #   StateDirectory = "harmonia";
             #   DynamicUser = mkForce false;
             # };
-          };
-          harmonia-daemon = {
-            # environment.RUST_LOG = mkForce "trace";
-            preStart = ''
-              ${config.nix.package}/bin/nix store info --store /var/lib/harmonia
-            '';
-            serviceConfig = {
-              User = "harmonia";
-              Group = "harmonia";
-              StateDirectory = "harmonia";
-              DynamicUser = mkForce false;
-            };
           };
         };
       };
@@ -249,11 +238,6 @@ in
         };
 
         harmonia-dev = {
-          daemon = {
-            enable = true;
-            storeDir = "/nix/store";
-            dbPath = "/var/lib/harmonia/nix/var/nix/db/db.sqlite";
-          };
           cache = {
             enable = true;
             signKeyPaths = [ config.age.secrets."nix-cache.key".path ];
