@@ -220,6 +220,11 @@ in
                 map $upstream_status $nix_expires {
                   "~20(0|6)" "Thu, 31 Dec 2037 23:55:55 GMT";
                 }
+                # Garbage collection can remove a path, so don't advertise it for long
+                map $upstream_status $nix_narinfo_cache_control {
+                  "~20(0|6)" "public, max-age=3600";
+                  default $upstream_http_cache_control;
+                }
               '';
 
               virtualHosts."_monitoring_vts" = mkIf (config.my.monitoring.enable && config.my.monitoring.exporters.nginxVts.enable) {

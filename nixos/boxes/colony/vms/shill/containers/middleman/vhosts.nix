@@ -477,7 +477,7 @@ in
         ignore_invalid_headers off;
       '';
 
-      nixCacheableRegex = ''^\/(\S+\.narinfo|nar\/\S+\.nar.*|serve\/.+)$'';
+      nixCacheableRegex = ''^\/(nar\/\S+\.nar.*|serve\/.+)$'';
       nixCacheHeaders = ''
         add_header Cache-Control $nix_cache_control;
         add_header Expires $nix_expires;
@@ -591,6 +591,13 @@ in
           "~ ${nixCacheableRegex}" = {
             proxyPass = "http://${host}:5000";
             extraConfig = nixCacheHeaders;
+          };
+          "~ \\.narinfo$" = {
+            proxyPass = "http://${host}:5000";
+            extraConfig = ''
+              proxy_hide_header Cache-Control;
+              add_header Cache-Control $nix_narinfo_cache_control always;
+            '';
           };
         };
         useACMEHost = pubDomain;
