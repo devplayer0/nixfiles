@@ -16,7 +16,7 @@ in
         inherit domain;
         ipv4.address = net.cidr.host 11 prefixes.ctrs.v4;
         ipv6 = {
-          iid = "::11";
+          iid = "::b";
           address = net.cidr.host 11 prefixes.ctrs.v6;
         };
       };
