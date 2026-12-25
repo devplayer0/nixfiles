@@ -2,7 +2,7 @@
 let
   inherit (lib.my) net mkVLAN;
   inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.home) domain vlans prefixes vips vlanDns hiMTU;
+  inherit (lib.my.c.home) domain vlans prefixes vlanDns hiMTU;
 in
 {
   imports = [ ./slop-broker.nix ./vms ];
@@ -11,30 +11,6 @@ in
     system = "x86_64-linux";
     nixpkgs = "mine-stable";
     home-manager = "mine-stable";
-
-    assignments = lib.my.withPub { name = "palace"; index = 2; block = lib.my.c.as211024.blocks.v4.home; } {
-      inherit domain;
-      mtu = hiMTU;
-      ipv4 = {
-        address = net.cidr.host 22 prefixes.hi.v4;
-        mask = 22;
-        gateway = vips.hi.v4;
-      };
-      ipv6 = {
-        iid = "::2:1";
-        address = net.cidr.host (65536*2+1) prefixes.hi.v6;
-      };
-    } // {
-      core = {
-        inherit domain;
-        name = "palace-core";
-        mtu = 1500;
-        ipv4 = {
-          address = net.cidr.host 20 prefixes.core.v4;
-          gateway = null;
-        };
-      };
-    };
 
     configuration = { lib, pkgs, modulesPath, config, systems, assignments, allAssignments, ... }:
       let

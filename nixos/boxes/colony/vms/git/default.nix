@@ -2,37 +2,14 @@
 let
   inherit (builtins) mapAttrs;
   inherit (lib) mkMerge mkDefault;
-  inherit (lib.my) net;
   inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.colony) domain prefixes firewallForwards;
+  inherit (lib.my.c.colony) firewallForwards;
   inherit (lib.my.c.nginx) baseHttpConfig proxyHeaders;
 in
 {
   nixos.systems.git = {
     system = "x86_64-linux";
     nixpkgs = "mine";
-
-    assignments = {
-      routing = {
-        name = "git-vm-routing";
-        inherit domain;
-        ipv4.address = net.cidr.host 4 prefixes.vms.v4;
-      };
-      internal = {
-        name = "git-vm";
-        inherit domain;
-        ipv4 = {
-          address = net.cidr.host 0 prefixes.vip3;
-          mask = 32;
-          gateway = null;
-          genPTR = false;
-        };
-        ipv6 = {
-          iid = "::4";
-          address = net.cidr.host 4 prefixes.vms.v6;
-        };
-      };
-    };
 
     configuration = { lib, pkgs, modulesPath, config, assignments, allAssignments, ... }:
       let

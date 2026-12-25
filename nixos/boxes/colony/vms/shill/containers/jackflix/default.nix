@@ -1,27 +1,14 @@
 { lib, ... }:
 let
   inherit (lib) concatStringsSep;
-  inherit (lib.my) net;
   inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.colony) domain prefixes;
+  inherit (lib.my.c.colony) prefixes;
 in
 {
   nixos.systems.jackflix = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = {
-      internal = {
-        name = "jackflix-ctr";
-        inherit domain;
-        ipv4.address = net.cidr.host 6 prefixes.ctrs.v4;
-        ipv6 = {
-          iid = "::6";
-          address = net.cidr.host 6 prefixes.ctrs.v6;
-        };
-      };
-    };
 
     configuration = { lib, pkgs, config, allAssignments, ... }:
     let

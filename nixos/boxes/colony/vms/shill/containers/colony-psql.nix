@@ -1,26 +1,9 @@
 { lib, ... }:
-let
-  inherit (lib.my) net;
-  inherit (lib.my.c.colony) domain prefixes;
-in
 {
   nixos.systems.colony-psql = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = {
-      internal = {
-        name = "colony-psql-ctr";
-        altNames = [ "colony-psql" ];
-        inherit domain;
-        ipv4.address = net.cidr.host 4 prefixes.ctrs.v4;
-        ipv6 = {
-          iid = "::4";
-          address = net.cidr.host 4 prefixes.ctrs.v6;
-        };
-      };
-    };
 
     configuration = { lib, pkgs, config, assignments, ... }:
     let

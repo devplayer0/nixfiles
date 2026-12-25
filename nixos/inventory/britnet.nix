@@ -4,6 +4,8 @@ let
 in
 {
   nixos.inventory = {
+    sites.britnet.code = "bhx1";
+
     # All Host's network in Birmingham
     networks.allhost = {
       kind = "uplink";

@@ -1,27 +1,14 @@
 { lib, ... }:
 let
-  inherit (lib.my) net;
   inherit (lib.my.c) pubDomain;
   inherit (lib.my.c.nginx) baseHttpConfig;
-  inherit (lib.my.c.colony) domain prefixes;
+  inherit (lib.my.c.colony) domain;
 in
 {
   nixos.systems.middleman = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = {
-      internal = {
-        name = "middleman-ctr";
-        inherit domain;
-        ipv4.address = net.cidr.host 2 prefixes.ctrs.v4;
-        ipv6 = {
-          iid = "::2";
-          address = net.cidr.host 2 prefixes.ctrs.v6;
-        };
-      };
-    };
 
     configuration = { lib, pkgs, config, assignments, allAssignments, ... }:
     let

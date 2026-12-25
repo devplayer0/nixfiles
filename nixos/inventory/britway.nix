@@ -1,9 +1,11 @@
 { lib, ... }:
 let
-  inherit (lib.my.c) as211024 britway;
+  inherit (lib.my.c) britway;
 in
 {
   nixos.inventory = {
+    sites.britway.code = "lon1";
+
     # Vultr's network in London
     networks.vultr = {
       kind = "uplink";
@@ -13,8 +15,10 @@ in
         inherit (britway.prefixes.vultr) v6;
       };
       inherit (britway) domain;
-      # IPv6 routes come from router advertisements
-      gateway.v4 = "45.76.140.1";
+      gateway = {
+        v4 = "45.76.140.1";
+        ra = true;
+      };
     };
 
     hosts.britway.onLink = {
@@ -27,7 +31,6 @@ in
         v4 = 5;
         v6 = "::2:0:0:1";
         name = "mesh.britway";
-        domain = "lon1.${as211024.domain}";
       };
     };
   };

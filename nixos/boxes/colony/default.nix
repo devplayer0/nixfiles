@@ -1,7 +1,6 @@
 { lib, ... }:
 let
-  inherit (lib.my) net;
-  inherit (lib.my.c.colony) domain prefixes custRouting firewallForwards;
+  inherit (lib.my.c.colony) prefixes custRouting firewallForwards;
 in
 {
   imports = [ ./vms ];
@@ -10,37 +9,6 @@ in
     system = "x86_64-linux";
     nixpkgs = "mine-stable";
     home-manager = "mine-stable";
-
-    assignments = {
-      routing = {
-        name = "colony-routing";
-        inherit domain;
-        ipv4.address = net.cidr.host 2 prefixes.base.v4;
-      };
-      internal = {
-        altNames = [ "vm" ];
-        inherit domain;
-        ipv4 = {
-          address = net.cidr.host 0 prefixes.vip1;
-          mask = 32;
-          gateway = null;
-          genPTR = false;
-        };
-        ipv6 = {
-          iid = "::2";
-          address = net.cidr.host 2 prefixes.base.v6;
-        };
-      };
-      vms = {
-        name = "colony-vms";
-        inherit domain;
-        ipv4 = {
-          address = net.cidr.host 1 prefixes.vms.v4;
-          gateway = null;
-        };
-        ipv6.address = net.cidr.host 1 prefixes.vms.v6;
-      };
-    };
 
     configuration = { lib, pkgs, modulesPath, config, systems, assignments, allAssignments, ... }:
       let

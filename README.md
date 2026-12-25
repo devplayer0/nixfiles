@@ -33,7 +33,7 @@ The general topics — the module system, network and deployment — live next t
 [`docs/reference/nixos-options.md`](docs/reference/nixos-options.md).
 
 The high-level site diagrams and box hierarchy live in [`docs/README.md`](docs/README.md).
-Networking is largely defined by per-box `assignments` plus the AS211024 L2 VXLAN mesh; see
+Networking is largely defined by the network inventory plus the AS211024 L2 VXLAN mesh; see
 [`docs/networking.md`](docs/networking.md) for the full picture and
 [`docs/architecture.md`](docs/architecture.md) for the implementation mechanics.
 
