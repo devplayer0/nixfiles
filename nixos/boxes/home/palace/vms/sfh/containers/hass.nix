@@ -1,44 +1,13 @@
 { lib, ... }:
 let
-  inherit (lib.my) net;
   inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.home) domain prefixes vips vlanDns hiMTU;
+  inherit (lib.my.c.home) domain vlanDns;
 in
 {
   nixos.systems.hass = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = lib.my.withPub { name = "hass-ctr"; index = 5; block = lib.my.c.as211024.blocks.v4.home; } {
-      altNames = [ "frigate" ];
-      inherit domain;
-      mtu = hiMTU;
-      ipv4 = {
-        address = net.cidr.host 103 prefixes.hi.v4;
-        mask = 22;
-        gateway = vips.hi.v4;
-      };
-      ipv6 = {
-        iid = "::5:3";
-        address = net.cidr.host (65536*5+3) prefixes.hi.v6;
-      };
-    } // {
-      lo = {
-        name = "hass-ctr-lo";
-        inherit domain;
-        mtu = 1500;
-        ipv4 = {
-          address = net.cidr.host 103 prefixes.lo.v4;
-          mask = 21;
-          gateway = null;
-        };
-        ipv6 = {
-          iid = "::5:3";
-          address = net.cidr.host (65536*5+3) prefixes.lo.v6;
-        };
-      };
-    };
 
     configuration = { lib, config, pkgs, pkgs', inputs, assignments, ... }:
     let

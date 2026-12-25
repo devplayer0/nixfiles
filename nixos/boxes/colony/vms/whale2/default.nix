@@ -1,62 +1,12 @@
 { lib, ... }:
 let
-  inherit (builtins) mapAttrs;
   inherit (lib.my) net;
-  inherit (lib.my.c.colony) domain prefixes;
+  inherit (lib.my.c.colony) prefixes;
 in
 {
   nixos.systems.whale2 = {
     system = "x86_64-linux";
     nixpkgs = "mine";
-
-    assignments = {
-      routing = {
-        name = "whale-vm-routing";
-        inherit domain;
-        ipv4.address = net.cidr.host 3 prefixes.vms.v4;
-      };
-      internal = {
-        name = "whale-vm";
-        altNames = [ "oci" ];
-        inherit domain;
-        ipv4 = {
-          address = net.cidr.host 2 prefixes.vip1;
-          mask = 32;
-          gateway = null;
-          genPTR = false;
-        };
-        ipv6 = {
-          iid = "::3";
-          address = net.cidr.host 3 prefixes.vms.v6;
-        };
-      };
-      oci = {
-        name = "whale-vm-oci";
-        inherit domain;
-        ipv4 = {
-          address = net.cidr.host 1 prefixes.oci.v4;
-          gateway = null;
-        };
-        ipv6.address = net.cidr.host 1 prefixes.oci.v6;
-      };
-    };
-
-    extraAssignments = mapAttrs (n: i: {
-      internal = {
-        name = n;
-        inherit domain;
-        ipv4.address = net.cidr.host i prefixes.oci.v4;
-        ipv6.address = net.cidr.host i prefixes.oci.v6;
-      };
-    }) {
-      valheim-oci = 2;
-      simpcraft-oci = 3;
-      simpcraft-staging-oci = 4;
-      enshrouded-oci = 5;
-      kevcraft-oci = 6;
-      kinkcraft-oci = 7;
-      graeme-oci = 8;
-    };
 
     configuration = { lib, pkgs, modulesPath, config, assignments, allAssignments, ... }:
       let

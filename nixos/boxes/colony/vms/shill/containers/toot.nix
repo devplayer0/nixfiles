@@ -1,26 +1,13 @@
 { lib, ... }:
 let
   inherit (lib) mkForce;
-  inherit (lib.my) net;
-  inherit (lib.my.c.colony) domain prefixes s3Keys;
+  inherit (lib.my.c.colony) s3Keys;
 in
 {
   nixos.systems.toot = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = {
-      internal = {
-        name = "toot-ctr";
-        inherit domain;
-        ipv4.address = net.cidr.host 8 prefixes.ctrs.v4;
-        ipv6 = {
-          iid = "::8";
-          address = net.cidr.host 8 prefixes.ctrs.v6;
-        };
-      };
-    };
 
     configuration = { lib, pkgs, config, assignments, allAssignments, ... }:
     let

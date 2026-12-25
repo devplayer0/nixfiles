@@ -17,9 +17,9 @@ OCI containers run under podman (`virtualisation.oci-containers`) with the netav
 
 ### Routable game servers
 
-Each server gets an address from `extraAssignments` (`valheim-oci`, `simpcraft-oci`, …) on the
-`colony` netavark network. That network is backed by the `oci` interface and `prefixes.oci` v4/v6
-ranges; `lib.my.dockerNetAssignment` supplies the address through `--network=colony:ip=…`.
+Each server is a host in the network inventory (`valheim-oci`, `simpcraft-oci`, …) with
+an address on the `colony` netavark network. That network is backed by the `oci` interface and
+`prefixes.oci` v4/v6 ranges; `lib.my.dockerNetAssignment` supplies the address through `--network=colony:ip=…`.
 `estuary` forwards the public game ports, while IPv6 reaches the containers directly.
 
 ### Storage
@@ -33,7 +33,7 @@ See the consolidated [network assignments](../../networking.md#box-assignments) 
 ## Game servers
 
 The OCI containers are documented here (they have no pages of their own).
-Their per-container `extraAssignments` on the `oci` network are listed in the generated
+Their addresses on the `oci` network are listed in the generated
 [network assignments](../../networking.md#box-assignments) table. Ports below are the public ones
 forwarded by `estuary`.
 
@@ -75,7 +75,7 @@ disaster recovery; the `oci` LV itself is covered by `colony`'s `borgthin`.
 
 ## Notable config files
 
-- [`nixos/boxes/colony/vms/whale2/default.nix`](../../../nixos/boxes/colony/vms/whale2/default.nix) — VM config, podman/netavark setup, `extraAssignments`.
+- [`nixos/boxes/colony/vms/whale2/default.nix`](../../../nixos/boxes/colony/vms/whale2/default.nix) — VM config, podman/netavark setup.
 - [`nixos/boxes/colony/vms/whale2/valheim.nix`](../../../nixos/boxes/colony/vms/whale2/valheim.nix) — Valheim server.
 - [`nixos/boxes/colony/vms/whale2/minecraft/default.nix`](../../../nixos/boxes/colony/vms/whale2/minecraft/default.nix) — the Minecraft servers + world backup job.
 - [`nixos/boxes/colony/vms/whale2/enshrouded.nix`](../../../nixos/boxes/colony/vms/whale2/enshrouded.nix) — Enshrouded server (disabled, not imported).

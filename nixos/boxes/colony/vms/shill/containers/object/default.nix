@@ -1,26 +1,13 @@
 { lib, ... }:
 let
-  inherit (lib.my) net;
   inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.colony) domain prefixes s3Keys;
+  inherit (lib.my.c.colony) domain s3Keys;
 in
 {
   nixos.systems.object = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = {
-      internal = {
-        name = "object-ctr";
-        inherit domain;
-        ipv4.address = net.cidr.host 7 prefixes.ctrs.v4;
-        ipv6 = {
-          iid = "::7";
-          address = net.cidr.host 7 prefixes.ctrs.v6;
-        };
-      };
-    };
 
     configuration = { lib, pkgs, config, assignments, ... }:
     let

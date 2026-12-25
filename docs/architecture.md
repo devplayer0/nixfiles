@@ -65,8 +65,8 @@ Each entry of `nixos.systems` is a submodule defined by `systemOpts` in
 | `home-manager` | same enum, defaults to `nixpkgs` | home-manager channel. |
 | `hmNixpkgs` | same enum, defaults to `nixpkgs` | nixpkgs channel used for home-manager's own pkgs when it doesn't share the system's. |
 | `docCustom` | bool, default `false` | Include nixfiles' custom modules in the generated NixOS manual (slow). |
-| `assignments` | attrsOf `assignmentOpts` | The box's network assignments (see [networking.md](networking.md)). |
-| `extraAssignments` | attrsOf attrsOf `assignmentOpts` | Extra assignments for things not on the box itself (e.g. the routers' floating VIP entries). |
+| `assignments` | attrsOf `assignmentOpts` | The box's network assignments, generated for boxes in the [network inventory](networking.md#network-inventory). |
+| `extraAssignments` | attrsOf attrsOf `assignmentOpts` | Extra assignments for things not on the box itself. No longer used: these are hosts in the network inventory. |
 | `configuration` | custom merged type | The actual NixOS configuration module(s); merging runs `mkSystem`. |
 | `rendered` | unspecified, default `configuration` | What ends up in `nixosConfigurations.<name>` — overridden for boxes built as something other than a plain system (e.g. `installer` renders `config.my.asISO`, containers render `config.my.asContainer`). |
 

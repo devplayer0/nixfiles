@@ -190,25 +190,6 @@ rec {
       UseDomains = true;
     };
   };
-  # A box's assignment `a` on the network `on`, plus a public /32 (`pub`) at host `index` of
-  # `block`. The box's name moves to `pub`, which gets the A record and `a`'s IPv6 address (and its
-  # PTR); `a` is named for its network (`<on>.<name>`), for traffic that should stay on the LAN.
-  withPub = { name, on ? "hi", index, block }: a: {
-    ${on} = lib.recursiveUpdate a {
-      name = "${on}.${name}";
-      ipv6.genPTR = false;
-    };
-    pub = {
-      inherit name;
-      inherit (a) domain;
-      ipv4 = {
-        address = net.cidr.host index block;
-        mask = 32;
-        gateway = null;
-      };
-      ipv6.address = a.ipv6.address;
-    };
-  };
   # Every box's assignments, for boxes with a public address (`pub` assignment) within `block`
   pubAssignments = { allAssignments, block }:
     filter

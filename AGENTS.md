@@ -151,10 +151,11 @@ system/home. To add a shared module, drop the file in `nixos/modules/` (or `home
 and add an entry to the relevant `_list.nix`.
 
 ### Network assignments
-Each system declares `assignments.<name>` (in its `nixos.systems.<host>` block) with IPv4/IPv6
-addresses, gateways, domains, MTU, etc. These are aggregated into `allAssignments` (passed to every
-module) and there is an assertion that fails on duplicate IPs. Host networking
-(`networking.hostName`, `domain`) defaults from the `internal` assignment.
+Networks and hosts' addresses are declared in the network inventory (`nixos/inventory/`, one file
+per site), not in box files; see `docs/networking.md#network-inventory`. It generates each system's
+`assignments` and `allAssignments` (passed to every module), and duplicate addresses or DNS names
+fail evaluation. Host networking (`networking.hostName`, `domain`) defaults from the `internal`
+assignment.
 
 ### Hosts / "boxes"
 Per-host configs live under `nixos/boxes/<host>` (some are single `.nix` files, some directories
@@ -343,7 +344,7 @@ gets the section with a short explanation instead of a generated-table link.
   `docs/networking.md`; site pages summarize and link to the canonical section.
 - **Box-specific** detail (a box's own BGP peers, the WireGuard tunnels it terminates, its
   services) lives on the box page; `networking.md` carries only a per-box summary that links out.
-- Addresses represented by generated `assignments` or `extraAssignments` live only in the
+- Addresses represented by the network inventory's generated assignments live only in the
   assignment tables; handwritten box and workload inventories link there instead of copying them.
   Addresses outside that data model (such as external peers or service endpoints) stay with the
   topic that owns them.

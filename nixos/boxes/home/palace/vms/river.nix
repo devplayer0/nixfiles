@@ -1,7 +1,7 @@
 { lib, ... }:
 let
   inherit (lib.my) net;
-  inherit (lib.my.c.home) domain prefixes hiMTU;
+  inherit (lib.my.c.home) domain prefixes;
 in
 {
   imports = [ (import ../../routing-common 0) ];
@@ -10,17 +10,6 @@ in
     system = "x86_64-linux";
     nixpkgs = "mine";
     home-manager = "mine";
-
-    assignments.rdma = {
-      name = "river-rdma";
-      inherit domain;
-      mtu = hiMTU;
-      ipv4 = {
-        address = net.cidr.host 3 prefixes.hi.v4;
-        mask = 32;
-        gateway = null;
-      };
-    };
 
     configuration = { lib, modulesPath, pkgs, config, assignments, allAssignments, ... }:
     let

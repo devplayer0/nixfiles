@@ -10,23 +10,6 @@ in
     nixpkgs = "mine-stable";
     home-manager = "mine-stable";
 
-    assignments = {
-      # Staging-only: the 10G link lands on the home hi VLAN until portcullis is racked.
-      hi = {
-        domain = home.domain;
-        mtu = home.hiMTU;
-        ipv4 = {
-          address = net.cidr.host 41 home.prefixes.hi.v4;
-          mask = 22;
-          gateway = home.vips.hi.v4;
-        };
-        ipv6 = {
-          iid = "::6:1";
-          address = net.cidr.host (65536*6+1) home.prefixes.hi.v6;
-        };
-      };
-    };
-
     configuration = { lib, pkgs, config, assignments, ... }:
       let
         inherit (lib) mkMerge;

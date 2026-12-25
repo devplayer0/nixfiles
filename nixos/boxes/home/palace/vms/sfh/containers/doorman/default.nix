@@ -1,32 +1,14 @@
 { lib, ... }:
 let
-  inherit (lib.my) net;
   inherit (lib.my.c) pubDomain;
   inherit (lib.my.c.nginx) baseHttpConfig;
-  inherit (lib.my.c.home) domain prefixes vips vlanDns hiMTU;
+  inherit (lib.my.c.home) domain vips vlanDns;
 in
 {
   nixos.systems.doorman = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = {
-      hi = {
-        name = "doorman-ctr";
-        inherit domain;
-        mtu = hiMTU;
-        ipv4 = {
-          address = net.cidr.host 105 prefixes.hi.v4;
-          mask = 22;
-          gateway = vips.hi.v4;
-        };
-        ipv6 = {
-          iid = "::5:5";
-          address = net.cidr.host (65536*5+5) prefixes.hi.v6;
-        };
-      };
-    };
 
     configuration = { lib, pkgs, config, assignments, ... }:
     let

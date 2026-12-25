@@ -5,10 +5,39 @@ per-site domains and prefixes, the home router HA pair, and the overlays/tunnels
 sites together. Switch-level home topology (`jim`/`dave`/`brian`/`shytzel`, the WAN paths) lives in
 [sites/home/switches.md](sites/home/switches.md).
 
+## Network inventory
+
+Addresses are declared in a centralised, typed network inventory in
+[`nixos/inventory/`](../nixos/inventory): one file per site, plus `mesh.nix` and `tailscale.nix` for
+networks that span sites. It is evaluated at the top level of the flake, outside any NixOS config,
+and records network identity only. Which interface carries a network stays in the box's config.
+
+- **`nixos.inventory.sites.<name>`** — a site's `code`, which names it in DNS (e.g. `dub1`).
+- **`nixos.inventory.networks.<name>`** — a network's prefixes, site, domain, MTU, VLAN, kind and
+  gateway.
+  - The gateway is a host on the network (often a VIP), or a literal address for one outside the
+    inventory. `gateway.ra` leaves the IPv6 gateway to router advertisements.
+  - `siteDomain` names each address under its host's site code instead of one shared domain, as the
+    mesh does.
+- **`nixos.inventory.hosts.<name>`** — a box, VM, container, VIP or other device.
+  - `onLink.<network>` is an address on a network: an IPv4 host index and an IPv6 suffix or SLAAC
+    token. It takes the network's domain, MTU, prefix lengths and gateway unless it overrides them.
+    A second address on one network gets a key of its own and sets `network`.
+  - `routed.<name>` is a prefix routed to one of the host's own addresses (`via`).
+  - `dns` has the canonical name and its aliases, and which addresses supply its A and AAAA records.
+  - `parent` is the host a VM or container runs on, and `owners` the hosts a VIP floats between.
+
+Duplicate addresses or DNS names across hosts fail evaluation, as do references to unknown hosts or
+networks. To add a box, add a `hosts.<name>` entry (named after its system) to its site's file.
+
+Consumers don't read the inventory directly yet: it generates the [assignments](#assignments) below.
+Moving them over is tracked in #157.
+
 ## Assignments
 
-Every box declares `nixos.systems.<name>.assignments`, an attrset of *assignments* (one per
-network the box is attached to). The option definition (`assignmentOpts` in
+Every box has `nixos.systems.<name>.assignments`, an attrset of *assignments* (one per
+network the box is attached to), generated from the [network inventory](#network-inventory). A box
+in the inventory can't also declare them itself. The option definition (`assignmentOpts` in
 [`nixos/default.nix`](../nixos/default.nix)):
 
 - `name` (defaults to the attribute name) and `altNames` — DNS names for the assignment.
@@ -20,13 +49,12 @@ network the box is attached to). The option definition (`assignmentOpts` in
 - `ipv6.address` (nullable — an assignment can be v4-only) / `ipv6.mask` (default 64) /
   `ipv6.iid` (SLAAC static token instead of a full address) / `ipv6.gateway` / `ipv6.genPTR`.
 
-`extraAssignments` is a second, nested level for addresses that belong *to* a network but not
-to any single box — the home routers use it for their floating VIP entries (`router-hi`,
-`router-lo`, `router-ut`).
+An assignment is usually named after its network. The exceptions are at colony, where `internal` is
+a box's main address and `routing` the internal IPv4 address its public one is routed to.
 
-All assignments are aggregated into `nixos.allAssignments` — every system's `assignments`
-merged with every system's `extraAssignments` — and passed to every module as the
-`allAssignments` argument, so any box can route to any other box's addresses without
+All assignments are aggregated into `nixos.allAssignments` — every system's, plus those of hosts
+without a system of their own, such as the home routers' VIPs (`router-hi`, `router-lo`,
+`router-ut`) — and passed to every module as the `allAssignments` argument, so any box can route to any other box's addresses without
 hardcoding. A flake-wide assertion fails evaluation if any IPv4 or IPv6 address appears in
 more than one box's assignments (a box may repeat one of its own, e.g. under a `pub` assignment
 for DNS). Each box also receives its own assignments as the `assignments`
@@ -42,28 +70,9 @@ Two pieces of machinery consume assignments:
   the system name) and `networking.domain` to `assignments.internal.domain`. The shared
   `network` module sets a fallback domain of `int.nul.ie` for boxes without one.
 
-## Network inventory
-
-Assignments are being replaced by a centralised network inventory in
-[`nixos/inventory/`](../nixos/inventory): one file per site, plus `mesh.nix` for the AS211024 mesh.
-It is evaluated at the top level of the flake, outside any NixOS config. The migration is in
-progress and tracked in #157; so far only `britway`, `britnet` and `castle` are in it.
-
-- **`nixos.inventory.networks.<name>`** — a network's prefixes, site, domain, MTU, VLAN, kind and
-  gateway (a host on the network, or a literal address for a gateway outside the inventory).
-- **`nixos.inventory.hosts.<name>`** — a host's addresses by network (`onLink.<network>`: an IPv4 host
-  index and an IPv6 suffix or SLAAC token), prefixes routed to it (`routed`) and DNS names. Each
-  address takes the network's domain, MTU, prefix lengths and gateway unless it overrides them.
-- Duplicate addresses or DNS names across hosts fail evaluation.
-
-The inventory generates the assignments of the hosts in it, so `allAssignments` and each box's
-`assignments` argument are unchanged for consumers. To move a box over, add a `hosts.<name>` entry
-to its site's file (and any networks it needs), remove `assignments` from its box file, and check
-that `nix eval --json .#nixfiles.config.nixos.allAssignments` gives the same output as before.
-
 ## Box assignments
 
-Every box's `assignments` (plus the routers' floating VIP `extraAssignments`), grouped first by site
+Every box's assignments (plus the routers' floating VIPs), grouped first by site
 and then by assignment key. Generated from `nixos.allAssignments` by
 `nix run .#update-docs-assignments`; CI keeps it current. Only the **Notes** column is hand-written —
 edit prose there, never the other generated cells.
@@ -335,9 +344,9 @@ pool splits, VRRP state/priority and DNS `ns` numbering.
 ### Router VIPs
 
 Clients never use a router's real address: each client VLAN has a floating VIP
-(`lib.my.c.home.vips`) that follows the VRRP master. The VIPs are also declared as
-`extraAssignments` (`router-hi`/`router-lo`/`router-ut`) so they appear in `allAssignments`
-and DNS:
+(`lib.my.c.home.vips`) that follows the VRRP master. The VIPs are also hosts in the
+[network inventory](#network-inventory) (`router-hi`/`router-lo`/`router-ut`), so they appear in
+`allAssignments` and DNS:
 
 | Assignment | IPv4 | IPv6 |
 |---|---|---|
@@ -707,10 +716,11 @@ by ColoClue. Bringing it into use is tracked in
 A box gets a public IPv4 address as a routed /32 rather than an address on a shared network, so
 it keeps its private address and default gateway.
 
-- **Declaration:** a `pub` assignment on the box: an IPv4 /32 in its site's block, with no
-  gateway. Its IPv6 address is the box's existing public one (e.g. from `hi`), so the box's own
-  name gets both. `lib.my.withPub` builds it alongside the box's `hi` assignment (or the one
-  named by `on`).
+- **Declaration:** `routed.pub` on the box's inventory entry: an IPv4 /32 in its site's block, via
+  its address on `hi` or `untrusted`. The box's own name gets it and the box's existing public
+  IPv6 address. The `public` helper in
+  [`nixos/inventory/home.nix`](../nixos/inventory/home.nix) sets this up, and it becomes the box's
+  `pub` assignment.
 - **Boxes:** see the [assignment tables](#home) for their addresses.
   - On `hi`: `castle`, `palace`, `palace`'s VMs `cellar` and `sfh`, and `sfh`'s containers
     `hass`, `huginn` and `unifi`.

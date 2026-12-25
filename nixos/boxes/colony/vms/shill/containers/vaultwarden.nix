@@ -1,25 +1,9 @@
 { lib, ... }:
-let
-  inherit (lib.my) net;
-  inherit (lib.my.c.colony) domain prefixes;
-in
 {
   nixos.systems.vaultwarden = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = {
-      internal = {
-        name = "vaultwarden-ctr";
-        inherit domain;
-        ipv4.address = net.cidr.host 3 prefixes.ctrs.v4;
-        ipv6 = {
-          iid = "::3";
-          address = net.cidr.host 3 prefixes.ctrs.v6;
-        };
-      };
-    };
 
     configuration = { lib, config, assignments, ... }:
     let

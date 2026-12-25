@@ -1,26 +1,13 @@
 { lib, ... }:
 let
-  inherit (lib.my) net;
   inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.colony) domain prefixes;
+  inherit (lib.my.c.colony) domain;
 in
 {
   nixos.systems.chatterbox = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = {
-      internal = {
-        name = "chatterbox-ctr";
-        inherit domain;
-        ipv4.address = net.cidr.host 5 prefixes.ctrs.v4;
-        ipv6 = {
-          iid = "::5";
-          address = net.cidr.host 5 prefixes.ctrs.v6;
-        };
-      };
-    };
 
     configuration = { lib, pkgs, config, assignments, allAssignments, ... }:
     let

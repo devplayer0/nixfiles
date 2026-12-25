@@ -1,28 +1,13 @@
 { lib, ... }:
 let
   inherit (lib.my) net;
-  inherit (lib.my.c.home) domain prefixes vips;
+  inherit (lib.my.c.home) domain prefixes;
 in
 {
   nixos.systems.slop-cannon = {
     system = "x86_64-linux";
     nixpkgs = "mine";
     home-manager = "mine";
-
-    # The routers limit traffic from the untrusted VLAN to the Internet
-    assignments = lib.my.withPub { name = "slop-cannon"; on = "untrusted"; index = 9; block = lib.my.c.as211024.blocks.v4.home; } {
-      inherit domain;
-      mtu = prefixes.untrusted.mtu;
-      ipv4 = {
-        address = net.cidr.host 5 prefixes.untrusted.v4;
-        mask = 24;
-        gateway = vips.untrusted.v4;
-      };
-      ipv6 = {
-        iid = "::5";
-        address = net.cidr.host 5 prefixes.untrusted.v6;
-      };
-    };
 
     configuration = { lib, modulesPath, config, pkgs, assignments, systems, ... }:
     let

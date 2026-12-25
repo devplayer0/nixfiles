@@ -1,36 +1,12 @@
 { lib, ... }:
 let
-  inherit (lib.my) net;
-  inherit (lib.my.c.colony) domain prefixes;
+  inherit (lib.my.c.colony) prefixes;
 in
 {
   nixos.systems.waffletail = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = {
-      internal = {
-        name = "waffletail-ctr";
-        inherit domain;
-        ipv4.address = net.cidr.host 9 prefixes.ctrs.v4;
-        ipv6 = {
-          iid = "::9";
-          address = net.cidr.host 9 prefixes.ctrs.v6;
-        };
-      };
-      tailscale = with lib.my.c.tailscale; {
-        ipv4 = {
-          address = net.cidr.host 5 prefix.v4;
-          mask = 32;
-          gateway = null;
-        };
-        ipv6 = {
-          address = net.cidr.host 5 prefix.v6;
-          mask = 128;
-        };
-      };
-    };
 
     configuration = { lib, config, assignments, ... }:
     let

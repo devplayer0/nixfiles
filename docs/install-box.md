@@ -51,7 +51,7 @@ recoverable from the hardware:
 2. **Role** — what it does, which decides its modules, networking and firewall config.
 3. **nixpkgs channel** — `unstable` / `stable` / `mine` / `mine-stable`; match the site's other
    boxes unless there is a reason not to.
-4. **Networking** — whether it gets `assignments` now, or bootstraps on DHCP because it is being
+4. **Networking** — whether it gets a network inventory entry now, or bootstraps on DHCP because it is being
    staged somewhere other than its final home. A box with no assignment still needs a reachable
    `my.deploy.node.hostname`, since the default (`config.networking.fqdn`) will not resolve.
 

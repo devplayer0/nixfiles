@@ -27,45 +27,6 @@ in
     nixpkgs = "mine-stable";
     home-manager = "mine-stable";
 
-    assignments = {
-      internal = {
-        name = "estuary-vm";
-        altNames = [ "fw" ];
-        inherit domain;
-        ipv4 = {
-          address = pubV4;
-          mask = 24;
-          gateway = "94.142.240.254";
-          genPTR = false;
-        };
-        ipv6 = {
-          address = "2a02:898:0:20::329:1";
-          mask = 64;
-          gateway = "2a02:898:0:20::1";
-          genPTR = false;
-        };
-      };
-      base = {
-        name = "estuary-vm-base";
-        inherit domain;
-        ipv4 = {
-          address = net.cidr.host 1 prefixes.base.v4;
-          gateway = null;
-        };
-        ipv6.address = net.cidr.host 1 prefixes.base.v6;
-      };
-      mesh = {
-        name = "mesh.estuary-vm";
-        domain = "ams1.${lib.my.c.as211024.domain}";
-        ipv4 = {
-          address = net.cidr.host 1 prefixes.mesh.v4;
-          mask = net.cidr.length prefixes.mesh.v4;
-          gateway = null;
-        };
-        ipv6.address = net.cidr.host 1 prefixes.mesh.v6;
-      };
-    };
-
     configuration = { lib, pkgs, modulesPath, config, assignments, allAssignments, ... }:
       let
         inherit (lib) flatten mkIf mkMerge mkForce optional;

@@ -1,7 +1,7 @@
 { lib, ... }:
 let
   inherit (lib.my) net nft;
-  inherit (lib.my.c.colony) domain prefixes firewallForwards;
+  inherit (lib.my.c.colony) prefixes firewallForwards;
 in
 {
   imports = [ ./containers ];
@@ -9,38 +9,6 @@ in
   nixos.systems.shill = {
     system = "x86_64-linux";
     nixpkgs = "mine";
-
-    assignments = {
-      routing = {
-        name = "shill-vm-routing";
-        inherit domain;
-        ipv4.address = net.cidr.host 2 prefixes.vms.v4;
-      };
-      internal = {
-        name = "shill-vm";
-        altNames = [ "ctr" ];
-        inherit domain;
-        ipv4 = {
-          address = net.cidr.host 1 prefixes.vip1;
-          mask = 32;
-          gateway = null;
-          genPTR = false;
-        };
-        ipv6 = {
-          iid = "::2";
-          address = net.cidr.host 2 prefixes.vms.v6;
-        };
-      };
-      ctrs = {
-        name = "shill-vm-ctrs";
-        inherit domain;
-        ipv4 = {
-          address = net.cidr.host 1 prefixes.ctrs.v4;
-          gateway = null;
-        };
-        ipv6.address = net.cidr.host 1 prefixes.ctrs.v6;
-      };
-    };
 
     configuration = { lib, pkgs, modulesPath, config, assignments, allAssignments, ... }:
       let

@@ -1,26 +1,9 @@
 { lib, ... }:
-let
-  inherit (lib.my) net;
-  inherit (lib.my.c) pubDomain;
-  inherit (lib.my.c.colony) domain prefixes;
-in
 {
   nixos.systems.gam = { config, ... }: {
     system = "x86_64-linux";
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
-
-    assignments = {
-      internal = {
-        name = "gam-ctr";
-        inherit domain;
-        ipv4.address = net.cidr.host 11 prefixes.ctrs.v4;
-        ipv6 = {
-          iid = "::b";
-          address = net.cidr.host 11 prefixes.ctrs.v6;
-        };
-      };
-    };
 
     configuration = { lib, pkgs, config, assignments, allAssignments, ... }:
     let
