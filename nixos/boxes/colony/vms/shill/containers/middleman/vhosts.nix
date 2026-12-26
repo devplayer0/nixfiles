@@ -285,7 +285,7 @@ in
       in
       {
         extraConfig = ''
-          add_header X-Frame-Options "SAMEORIGIN";
+          # No `X-Frame-Options`: the webOS app loads the web client in a cross-origin iframe
           add_header X-XSS-Protection "1; mode=block";
           add_header X-Content-Type-Options "nosniff";
         '';
