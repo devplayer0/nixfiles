@@ -240,7 +240,7 @@ edit prose there, never the other generated cells.
 |---|---|---|---|---|
 | [`britnet`](remote/britnet.md) | `77.74.199.67/24 gw 77.74.199.1` | `2a12:ab46:5344:99::a/64 gw 2a12:ab46:5344::1` | bhx1.int.nul.ie |  |
 
-#### `vpn`
+#### `brittunnel`
 
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
