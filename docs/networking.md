@@ -26,11 +26,15 @@ and records network identity only. Which interface carries a network stays in th
   - `routed.<name>` is a prefix routed to one of the host's own addresses (`via`).
   - `dns` has the canonical name and its aliases, and which addresses supply its A and AAAA records.
   - `parent` is the host a VM or container runs on, and `owners` the hosts a VIP floats between.
+  - `mac` gets the host a DHCP reservation for its address on each home network that the
+    [routers](#router-ha) serve DHCP on.
+  - `kind = "device"` is for anything the flake doesn't manage, such as switches, APs and cameras.
+    Devices don't get assignments.
 
 Duplicate addresses or DNS names across hosts fail evaluation, as do references to unknown hosts or
 networks. To add a box, add a `hosts.<name>` entry (named after its system) to its site's file.
 
-DNS zones are generated from the inventory, which is passed to every module as the `inventory`
+DNS zones and DHCP reservations are generated from the inventory, which is passed to every module as the `inventory`
 argument. `lib.my.dns.fwdRecords` renders the names in a domain, and `lib.my.dns.ptrRecords` the
 addresses in a reverse zone's prefix. `visible = false` on an address keeps it out of DNS.
 

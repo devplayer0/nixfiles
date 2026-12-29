@@ -1,7 +1,6 @@
 { lib, ... }:
 let
-  inherit (lib.my) net;
-  inherit (lib.my.c.home) domain prefixes vips vlanDns;
+  inherit (lib.my.c.home) domain vips vlanDns;
 in
 {
   nixos.systems.huginn = { config, ... }: {
@@ -9,7 +8,7 @@ in
     nixpkgs = "mine";
     rendered = config.configuration.config.my.asContainer;
 
-    configuration = { lib, pkgs, config, assignments, allAssignments, ... }:
+    configuration = { lib, pkgs, config, assignments, allAssignments, inventory, ... }:
     let
       inherit (lib) mkMerge;
       inherit (lib.my) networkdAssignment;
@@ -134,7 +133,7 @@ in
                     { target = "dave.${domain}"; labels.target_name = "dave"; }
                     { target = "brian.${domain}"; labels.target_name = "brian"; }
                     { target = "shytzel.${domain}"; labels.target_name = "shytzel"; }
-                    { target = net.cidr.host 30 prefixes.core.v4; labels.target_name = "fergal"; }
+                    { target = inventory.hosts.fergal.onLink.core.address.v4; labels.target_name = "fergal"; }
                     { target = "vibe.${domain}"; labels.target_name = "vibe"; }
                     { target = "wave.${domain}"; labels.target_name = "wave"; }
                     { target = "ups.${domain}"; labels.target_name = "ups"; }
@@ -206,7 +205,7 @@ in
                     };
                   }
                   {
-                    targets = [ "${net.cidr.host 30 prefixes.core.v4}:9100" ];
+                    targets = [ "${inventory.hosts.fergal.onLink.core.address.v4}:9100" ];
                     labels = {
                       instance = "fergal";
                       site = "home";

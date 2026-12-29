@@ -1,8 +1,9 @@
-index: { lib, pkgs, config, assignments, allAssignments, ... }:
+index: { lib, pkgs, config, assignments, allAssignments, inventory, ... }:
 let
-  inherit (lib) mkForce concatStringsSep;
+  inherit (builtins) attrValues elemAt filter;
+  inherit (lib) mkForce concatStringsSep optional optionalAttrs sortOn;
   inherit (lib.my) net netbootKeaClientClasses;
-  inherit (lib.my.c.home) domain searchDomains prefixes vips hiMTU;
+  inherit (lib.my.c.home) domain searchDomains prefixes;
 
   dns-servers = [
     {
@@ -14,6 +15,43 @@ let
       port = 5353;
     }
   ];
+
+  # Hosts on `network` with a MAC address, in order of address
+  reservations = network:
+    map
+      (h: {
+        hw-address = h.mac;
+        ip-address = h.onLink.${network}.address.v4;
+      })
+      (sortOn (h: h.onLink.${network}.v4)
+        (filter (h: h.mac != null && h.onLink ? ${network}) (attrValues inventory.hosts)));
+
+  mkSubnet = { id, network, pools, dns ? inventory.networks.${network}.gateway.v4 }:
+  let
+    net' = inventory.networks.${network};
+    reservations' = reservations network;
+  in
+  {
+    inherit id;
+    subnet = net'.prefix.v4;
+    interface = "lan-${network}";
+    option-data = [
+      {
+        name = "routers";
+        data = net'.gateway.v4;
+      }
+      {
+        name = "domain-name-servers";
+        # By default the VRRP VIP, so DNS follows the master and clients never hit a dead router
+        data = dns;
+      }
+    ] ++ optional (net'.mtu > 1500) {
+      name = "interface-mtu";
+      data = toString net'.mtu;
+    };
+    # One for each router
+    pools = [ { pool = elemAt pools index; } ];
+  } // optionalAttrs (reservations' != [ ]) { reservations = reservations'; };
 in
 {
   users = with lib.my.c.ids; {
@@ -79,123 +117,22 @@ in
               castle = "c8:7f:54:6e:17:0f";
             };
           };
-          subnet4 = [
+          subnet4 = map mkSubnet [
             {
               id = 1;
-              subnet = prefixes.hi.v4;
-              interface = "lan-hi";
-              option-data = [
-                {
-                  name = "routers";
-                  data = vips.hi.v4;
-                }
-                {
-                  name = "domain-name-servers";
-                  # VRRP VIP so DNS follows the master and clients never hit a dead router
-                  data = vips.hi.v4;
-                }
-                {
-                  name = "interface-mtu";
-                  data = toString hiMTU;
-                }
-              ];
-              pools = [
-                {
-                  pool = if index == 0
-                    then "192.168.68.120 - 192.168.69.255"
-                    else "192.168.70.0 - 192.168.71.240";
-                }
-              ];
-              reservations = [
-                {
-                  # castle
-                  hw-address = "24:8a:07:a8:fe:3a";
-                  ip-address = net.cidr.host 40 prefixes.hi.v4;
-                }
-              ];
+              network = "hi";
+              pools = [ "192.168.68.120 - 192.168.69.255" "192.168.70.0 - 192.168.71.240" ];
             }
             {
               id = 2;
-              subnet = prefixes.lo.v4;
-              interface = "lan-lo";
-              option-data = [
-                {
-                  name = "routers";
-                  data = vips.lo.v4;
-                }
-                {
-                  name = "domain-name-servers";
-                  # VRRP VIP so DNS follows the master and clients never hit a dead router
-                  data = vips.lo.v4;
-                }
-              ];
-              pools = [
-                {
-                  pool = if index == 0
-                    then "192.168.72.120 - 192.168.75.255"
-                    else "192.168.76.0 - 192.168.79.240";
-                }
-              ];
-              reservations = [
-                {
-                  # castle
-                  hw-address = "24:8a:07:a8:fe:3a";
-                  ip-address = net.cidr.host 40 prefixes.lo.v4;
-                }
-
-                {
-                  # avr
-                  hw-address = "8c:a9:6f:30:03:6b";
-                  ip-address = net.cidr.host 41 prefixes.lo.v4;
-                }
-                {
-                  # tv
-                  hw-address = "00:a1:59:b8:4d:86";
-                  ip-address = net.cidr.host 42 prefixes.lo.v4;
-                }
-                {
-                  # android tv
-                  hw-address = "b8:7b:d4:95:c6:74";
-                  ip-address = net.cidr.host 43 prefixes.lo.v4;
-                }
-                {
-                  # hass-panel
-                  hw-address = "80:30:49:cd:d7:51";
-                  ip-address = net.cidr.host 44 prefixes.lo.v4;
-                }
-                {
-                  # reolink-living-room
-                  hw-address = "ec:71:db:30:69:a4";
-                  ip-address = net.cidr.host 45 prefixes.lo.v4;
-                }
-                {
-                  # nixlight
-                  hw-address = "00:4b:12:3b:d3:14";
-                  ip-address = net.cidr.host 46 prefixes.lo.v4;
-                }
-              ];
+              network = "lo";
+              pools = [ "192.168.72.120 - 192.168.75.255" "192.168.76.0 - 192.168.79.240" ];
             }
             {
               id = 3;
-              subnet = prefixes.untrusted.v4;
-              interface = "lan-untrusted";
-              option-data = [
-                {
-                  name = "routers";
-                  data = vips.untrusted.v4;
-                }
-                {
-                  name = "domain-name-servers";
-                  data = "1.1.1.1, 1.0.0.1";
-                }
-              ];
-              pools = [
-                {
-                  pool = if index == 0
-                    then "192.168.80.10 - 192.168.80.127"
-                    else "192.168.80.128 - 192.168.80.250";
-                }
-              ];
+              network = "untrusted";
+              pools = [ "192.168.80.10 - 192.168.80.127" "192.168.80.128 - 192.168.80.250" ];
+              dns = "1.1.1.1, 1.0.0.1";
             }
           ];
           ddns-send-updates = true;

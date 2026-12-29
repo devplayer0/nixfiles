@@ -338,10 +338,10 @@ host-key type from RSA; verify the box's identity independently before updating 
 ### SSH
 
 The switches resolve by **short hostname** on the home network — the home routers serve their
-records in the home zone
-([`nixos/boxes/home/routing-common/dns.nix`](../../../nixos/boxes/home/routing-common/dns.nix):
-`jim` → hi `.10`, `dave` → hi `.11`, `brian` → core `.13`). From a box on the home network just
-`ssh admin@jim` / `admin@dave`.
+records in the home zone, from
+[`nixos/inventory/home.nix`](../../../nixos/inventory/home.nix) (`jim` → hi `.10`,
+`dave` → hi `.11`, `brian` → core `.13`). From a box on the home network just `ssh admin@jim` /
+`admin@dave`.
 
 **Key auth** for `admin` is installed on jim/dave (and the `vibe` AP) — `ssh -i ~/.ssh/id_rsa
 admin@jim` works keyless (imported via `/user ssh-keys import`). Password `admin`/`admin` remains as

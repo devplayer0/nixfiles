@@ -31,9 +31,10 @@ for the fabric it borrows.
 
 ## Network assignments
 
-fergal has no assignments — it is not managed by the flake. Its management address is
-`192.168.64.30` on the home `core` VLAN, set in UCI as `network.lan`, with no DNS record; reach it
-as `ssh root@192.168.64.30`.
+fergal has no assignments — it is not managed by the flake, only recorded in the
+[network inventory](../../networking.md#network-inventory). Its management address is
+`192.168.64.30` on the home `core` VLAN, set in UCI as `network.lan`; reach it as
+`ssh root@fergal.h.nul.ie`.
 
 ## VLAN configuration
 

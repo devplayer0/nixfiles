@@ -99,8 +99,8 @@ Single-port AP, so the port is a VLAN **trunk** carrying management + both SSIDs
 `wave` takes host `.14`, on **`lo` (primary) and `core` (backup)** — deliberately **not** `hi`,
 unlike the switches and `vibe`. `hi` is the jumbo (9000) VLAN, but `wave`'s eth0 caps at 2026 (see
 MTU note), so there's no reason to put it there; `lo` is 1500 with a proper VRRP VIP for the default
-route + resolver, and `core` has no VIP/v6 so it can only be a backup. No IP on `untrusted`. Records
-in `dns.nix`:
+route + resolver, and `core` has no VIP/v6 so it can only be a backup. No IP on `untrusted`. It's
+in the [network inventory](../../networking.md#network-inventory):
 
 | Name | VLAN | Address |
 |---|---|---|
@@ -162,5 +162,5 @@ the mac80211 interfaces in a start/teardown loop that reloads cannot recover; re
 
 ### Access
 
-- SSH: `ssh root@wave` (key-only; `wave`/`wave-core` resolve once `dns.nix` is deployed).
+- SSH: `ssh root@wave` (key-only).
 - LuCI: `http://192.168.72.14/` (or `http://wave/`), `root` / `admin`.

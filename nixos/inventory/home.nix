@@ -1,6 +1,6 @@
 { lib, config, ... }:
 let
-  inherit (builtins) listToAttrs;
+  inherit (builtins) listToAttrs mapAttrs;
   inherit (lib) imap1 mkMerge nameValuePair;
   inherit (lib.my) net;
   inherit (lib.my.c) as211024;
@@ -125,12 +125,20 @@ in
         castle = mkMerge [
           (public { name = "castle"; index = 1; })
           {
-            onLink.hi = {
-              v4 = 40;
-              v6 = "::3:1";
-              slaac = true;
-              # Set on the parent interface instead
-              mtu = null;
+            mac = "24:8a:07:a8:fe:3a";
+            onLink = {
+              hi = {
+                v4 = 40;
+                v6 = "::3:1";
+                slaac = true;
+                # Set on the parent interface instead
+                mtu = null;
+              };
+              # From DHCP
+              lo = {
+                v4 = 40;
+                name = "lo.castle";
+              };
             };
           }
         ];
@@ -279,6 +287,67 @@ in
           slaac = true;
         };
       }
+
+      # Switches and APs, managed by hand (see `docs/sites/home/switches.md` and `aps.md`). `core` is
+      # the backup management address of those that are on another network too.
+      (mapAttrs (_: h: h // { kind = "device"; }) {
+        jim.onLink = {
+          core = { v4 = 10; name = "jim-core"; };
+          hi = { v4 = 10; v6 = "::1:1"; };
+          lo = { v4 = 10; v6 = "::1:1"; name = "jim-lo"; };
+        };
+        dave.onLink = {
+          core = { v4 = 11; name = "dave-core"; };
+          hi = { v4 = 11; v6 = "::1:2"; };
+          lo = { v4 = 11; v6 = "::1:2"; name = "dave-lo"; };
+        };
+        shytzel.onLink.core.v4 = 12;
+        brian.onLink.core.v4 = 13;
+
+        wave.onLink = {
+          core = { v4 = 14; name = "wave-core"; };
+          lo = { v4 = 14; v6 = "::1:5"; };
+        };
+        vibe.onLink = {
+          core = { v4 = 15; name = "vibe-core"; };
+          hi = { v4 = 15; v6 = "::1:6"; };
+          lo = { v4 = 15; v6 = "::1:6"; name = "vibe-lo"; };
+        };
+
+        # Here only for staging, like `portcullis`
+        fergal.onLink.core.v4 = 30;
+      })
+
+      # Other devices, most of them on DHCP reservations
+      (mapAttrs (_: h: h // { kind = "device"; }) {
+        ups.onLink.lo.v4 = 20;
+        palace-kvm.onLink.lo.v4 = 21;
+
+        avr = {
+          mac = "8c:a9:6f:30:03:6b";
+          onLink.lo.v4 = 41;
+        };
+        tv = {
+          mac = "00:a1:59:b8:4d:86";
+          onLink.lo.v4 = 42;
+        };
+        android-tv = {
+          mac = "b8:7b:d4:95:c6:74";
+          onLink.lo.v4 = 43;
+        };
+        hass-panel = {
+          mac = "80:30:49:cd:d7:51";
+          onLink.lo.v4 = 44;
+        };
+        reolink-living-room = {
+          mac = "ec:71:db:30:69:a4";
+          onLink.lo.v4 = 45;
+        };
+        nixlight = {
+          mac = "00:4b:12:3b:d3:14";
+          onLink.lo.v4 = 46;
+        };
+      })
     ];
   };
 }

@@ -161,7 +161,7 @@ let
         "Site the host is at. Defaults to that of its networks.";
       parent = mkOpt' (nullOr str) null "Host this VM or container runs on.";
       owners = mkOpt' (listOf str) [ ] "Hosts this VIP floats between.";
-      mac = mkOpt' (nullOr net.types.mac) null "MAC address, for DHCP reservations.";
+      mac = mkOpt' (nullOr net.types.mac) null "MAC address. Networks with a DHCP server reserve the host's addresses for it.";
 
       onLink = mkOpt' (attrsOf (submodule (addressOpts { hostName = name; host = args.config; }))) { }
         "On-link addresses, usually by network.";
@@ -382,6 +382,7 @@ in
       }
     ] ++ concatMap refChecks hosts ++ gatewayChecks;
 
-    nixos.inventory.assignments = mapAttrs toAssignments cfg.hosts;
+    # Assignments are for boxes; nothing that reads them needs to know about other devices
+    nixos.inventory.assignments = mapAttrs toAssignments (filterAttrs (_: h: h.kind != "device") cfg.hosts);
   };
 }

@@ -261,36 +261,6 @@ in
             ns1.dyn.h.nul.ie. IN ALIAS ${elemAt routers 0}.${config.networking.domain}.
             ns2.dyn.h.nul.ie. IN ALIAS ${elemAt routers 1}.${config.networking.domain}.
 
-            jim-core IN A ${net.cidr.host 10 prefixes.core.v4}
-            jim IN A ${net.cidr.host 10 prefixes.hi.v4}
-            jim IN AAAA ${net.cidr.host (65536+1) prefixes.hi.v6}
-            jim-lo IN A ${net.cidr.host 10 prefixes.lo.v4}
-            jim-lo IN AAAA ${net.cidr.host (65536+1) prefixes.lo.v6}
-
-            dave-core IN A ${net.cidr.host 11 prefixes.core.v4}
-            dave IN A ${net.cidr.host 11 prefixes.hi.v4}
-            dave IN AAAA ${net.cidr.host (65536+2) prefixes.hi.v6}
-            dave-lo IN A ${net.cidr.host 11 prefixes.lo.v4}
-            dave-lo IN AAAA ${net.cidr.host (65536+2) prefixes.lo.v6}
-
-            shytzel IN A ${net.cidr.host 12 prefixes.core.v4}
-            brian IN A ${net.cidr.host 13 prefixes.core.v4}
-
-            vibe-core IN A ${net.cidr.host 15 prefixes.core.v4}
-            vibe IN A ${net.cidr.host 15 prefixes.hi.v4}
-            vibe IN AAAA ${net.cidr.host (65536+6) prefixes.hi.v6}
-            vibe-lo IN A ${net.cidr.host 15 prefixes.lo.v4}
-            vibe-lo IN AAAA ${net.cidr.host (65536+6) prefixes.lo.v6}
-            wave-core IN A ${net.cidr.host 14 prefixes.core.v4}
-            wave IN A ${net.cidr.host 14 prefixes.lo.v4}
-            wave IN AAAA ${net.cidr.host (65536+5) prefixes.lo.v6}
-
-            ups IN A ${net.cidr.host 20 prefixes.lo.v4}
-            palace-kvm IN A ${net.cidr.host 21 prefixes.lo.v4}
-
-            reolink-living-room IN A ${net.cidr.host 45 prefixes.lo.v4}
-            nixlight IN A ${net.cidr.host 46 prefixes.lo.v4}
-
             ${lib.my.dns.fwdRecords {
               inherit inventory;
               domain = config.networking.domain;
