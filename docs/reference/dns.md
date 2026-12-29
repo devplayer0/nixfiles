@@ -108,7 +108,6 @@ These zones are served by [`estuary`](../sites/colony/estuary.md); their source 
 | `simpcraft-staging-oci` | `A` | `10.100.3.4` |
 | `simpcraft-staging-oci` | `AAAA` | `2a0e:97c0:4d2:13::4` |
 | `terraria` | `A` | `94.142.240.44` |
-| `terraria` | `AAAA` | `2a0e:97c0:4d2:12::b` |
 | `toot-ctr` | `A` | `10.100.2.8` |
 | `toot-ctr` | `AAAA` | `2a0e:97c0:4d2:12::8` |
 | `valheim` | `A` | `94.142.240.44` |
