@@ -1,6 +1,6 @@
-{ lib, pkgs, config, assignments, allAssignments, ... }:
+{ lib, pkgs, config, assignments, allAssignments, inventory, ... }:
 let
-  inherit (builtins) attrNames attrValues concatMap filter;
+  inherit (builtins) attrNames concatMap filter;
   inherit (lib) concatMapStringsSep concatStringsSep hasInfix hasSuffix head splitString unique;
   inherit (lib.my) net;
   inherit (lib.my.c.colony) prefixes custRouting;
@@ -11,7 +11,7 @@ let
   # Sites with mesh addresses, each a subdomain of the network's own domain
   netDomain = lib.my.c.as211024.domain;
   netSites = unique (filter (hasSuffix ".${netDomain}")
-    (map (as: as.mesh.domain or "") (attrValues allAssignments)));
+    (map (n: n.domain) (lib.my.dns.inventoryNames inventory)));
   # Interfaces in other networks' space (our upstreams' and the IXPs'), named in our own domain;
   # their reverse DNS is set with whoever owns the addresses
   ifaceName = iface: "${iface}.${assignments.internal.name}.${assignments.mesh.domain}.";
@@ -162,11 +162,7 @@ in
         file-records.sshKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBSvcgbEesOgvKJLt3FLXPaLOcCIuOUYtZXXtEv6k4Yd";
       };
 
-      bind.zones =
-      let
-        names = [ "internal" "base" "vms" "ctrs" "routing" ];
-      in
-      {
+      bind.zones = {
         "${config.networking.domain}" = {
           type = "master";
           text = ''
@@ -225,7 +221,7 @@ in
             _acme-challenge IN NS ns2
 
             ${lib.my.dns.fwdRecords {
-              inherit allAssignments names;
+              inherit inventory;
               domain = config.networking.domain;
             }}
           '';
@@ -245,9 +241,8 @@ in
             @ IN NS ns.${config.networking.domain}.
 
             ${lib.my.dns.ptrRecords {
-              inherit allAssignments names;
-              domain = config.networking.domain;
-              ndots = 2;
+              inherit inventory;
+              prefix = prefixes.all.v4;
             }}
           '';
         };
@@ -266,10 +261,8 @@ in
             ${publicNameservers}
 
             ${lib.my.dns.ptrRecords {
-              inherit allAssignments;
-              names = [ "mesh" "pub" ];
-              ndots = 1;
-              select = a: net.cidr.contains a.ipv4.address lib.my.c.as211024.aggregates.v4;
+              inherit inventory;
+              prefix = lib.my.c.as211024.aggregates.v4;
             }}
           '';
         };
@@ -306,9 +299,8 @@ in
             ${concatMapStringsSep "\n" (site: ''
               $ORIGIN ${site}.
               ${lib.my.dns.fwdRecords {
-                inherit allAssignments;
+                inherit inventory;
                 domain = site;
-                names = [ "mesh" ];
               }}
             '') netSites}
           '';
@@ -327,11 +319,9 @@ in
 
             ${publicNameservers}
 
-            ${lib.my.dns.ptr6Records {
-              inherit allAssignments;
-              names = [ "mesh" ];
-              ndots = 20;
-              select = a: a.ipv6.address != null && net.cidr.contains a.ipv6.address lib.my.c.as211024.aggregates.v6.internal;
+            ${lib.my.dns.ptrRecords {
+              inherit inventory;
+              prefix = lib.my.c.as211024.aggregates.v6.internal;
             }}
           '';
         };
@@ -358,10 +348,9 @@ in
 
             1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1.0.0.2 IN PTR darts-cust.${config.networking.domain}.
 
-            ${lib.my.dns.ptr6Records {
-              inherit allAssignments names;
-              domain = config.networking.domain;
-              ndots = 20;
+            ${lib.my.dns.ptrRecords {
+              inherit inventory;
+              prefix = lib.my.c.as211024.aggregates.v6.colony;
             }}
           '';
         };

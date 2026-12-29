@@ -118,6 +118,7 @@ in
             v4 = 3;
             mask.v4 = 32;
             name = "river-rdma";
+            visible = false;
           };
         };
 

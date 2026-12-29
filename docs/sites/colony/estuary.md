@@ -93,8 +93,9 @@ HE is secondary for all but the private `100.10.in-addr.arpa`.
   (`estuary`'s mesh addresses), `ns2.ams1.int.nul.ie` (its ColoClue addresses) and HE's
   `ns1`–`ns5.he.net`.
 
-- Zone contents are largely generated from `allAssignments`
-  (`lib.my.dns.fwdRecords` / `ptrRecords` / `ptr6Records`); `ALIAS` records
+- Zone contents are largely generated from the
+  [network inventory](../../networking.md#network-inventory)
+  (`lib.my.dns.fwdRecords` / `ptrRecords`); `ALIAS` records
   (with `expand-alias`) point the zone apex at estuary itself. Zone transfers carry the
   addresses they resolve to (`outgoing-axfr-expand-alias`), as HE doesn't know `ALIAS`.
 - AXFR is allowed to HE.net's secondary and the trusted internal/site-egress sources used by the

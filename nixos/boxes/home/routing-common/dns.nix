@@ -1,4 +1,4 @@
-index: { lib, pkgs, config, assignments, allAssignments, ... }:
+index: { lib, pkgs, config, assignments, allAssignments, inventory, ... }:
 let
   inherit (builtins) attrNames elemAt;
   inherit (lib.my) net;
@@ -216,7 +216,6 @@ in
 
       bind.zones =
       let
-        names = [ "core" "hi" "lo" "untrusted" "pub" ];
         i = toString (index + 1);
       in
       {
@@ -293,7 +292,7 @@ in
             nixlight IN A ${net.cidr.host 46 prefixes.lo.v4}
 
             ${lib.my.dns.fwdRecords {
-              inherit allAssignments names;
+              inherit inventory;
               domain = config.networking.domain;
             }}
           '';
@@ -314,12 +313,8 @@ in
             @ IN NS ns2.${config.networking.domain}.
 
             ${lib.my.dns.ptrRecords {
-              inherit allAssignments names;
-              ndots = 2;
-              # Public addresses (`pub`) are in `estuary`'s zone for our /24
-              select = a:
-                a.domain == config.networking.domain
-                && lib.my.net.cidr.contains a.ipv4.address "192.168.0.0/16";
+              inherit inventory;
+              prefix = "192.168.0.0/16";
             }}
           '';
         };
@@ -339,10 +334,9 @@ in
 
             ${lib.my.dns.nsRecords lib.my.c.as211024.nameservers}
 
-            ${lib.my.dns.ptr6Records {
-              inherit allAssignments names;
-              domain = config.networking.domain;
-              ndots = 20;
+            ${lib.my.dns.ptrRecords {
+              inherit inventory;
+              prefix = lib.my.c.as211024.aggregates.v6.home;
             }}
           '';
         };

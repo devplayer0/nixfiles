@@ -147,8 +147,8 @@ use only; each box gets its own channel's lib extended the same way. Contents:
   snippets, networkd snippets (`networkd.noL3`), the binary-cache settings (`nix.cache`),
   and the per-site domains/prefixes/VIPs described in [networking.md](networking.md).
 - **`lib.my.dns`** — zone-generation helpers from [`lib/dns.nix`](../lib/dns.nix): `fwdRecords`
-  / `ptrRecords` / `ptr6Records` rendered from `allAssignments`, plus the LUA-record helpers
-  (`ifaceA`, `lookupIP`) used by the home routers.
+  / `ptrRecords` rendered from the [network inventory](networking.md#network-inventory), plus the
+  LUA-record helpers (`ifaceA`, `lookupIP`) used by the home routers.
 - **networkd helpers** — `networkdAssignment` (assignment → `systemd.network` network, see
   [networking.md](networking.md)), `mkVLAN`, `dockerNetAssignment`.
 

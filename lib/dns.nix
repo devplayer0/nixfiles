@@ -1,80 +1,39 @@
 { lib }: 
 let
-  inherit (builtins) filter;
-  inherit (lib)
-    concatStringsSep concatMapStringsSep mapAttrsToList filterAttrs flatten optionalString;
+  inherit (builtins) attrValues concatMap filter;
+  inherit (lib) concatStringsSep concatMapStringsSep hasInfix optional unique;
+  inherit (lib.my.net) cidr;
 in
 rec {
   # Apex NS records for each of `nameservers` (fully qualified, without the trailing dot)
   nsRecords = nameservers: concatMapStringsSep "\n" (ns: "@ IN NS ${ns}.") nameservers;
 
-  # Records for the `names` assignments of every system, by default those in `domain`
-  genRecords =
-    {
-      allAssignments,
-      domain ? null,
-      names,
-      f,
-      select ? a: a.domain == domain,
-    }:
-    concatStringsSep
-      "\n"
-      (filter
-        (s: s != "")
-        (flatten
-          (map
-            (name: (mapAttrsToList
-              (_: as: f as."${name}")
-              (filterAttrs
-                (_: as: as ? "${name}" && as."${name}".visible && select as."${name}")
-                allAssignments)))
-            names)));
+  # Every DNS name in the network inventory (see `names` in `nixos/inventory/default.nix`)
+  inventoryNames = inventory: concatMap (h: h.names) (attrValues inventory.hosts);
 
-  fwdRecords =
-    {
-      allAssignments,
-      domain,
-      names,
-    }:
-    genRecords {
-      inherit allAssignments domain names;
-      f = a: ''
-        ${a.name} IN A ${a.ipv4.address}
-        ${optionalString (a.ipv6.address != null) "${a.name} IN AAAA ${a.ipv6.address}"}
-        ${concatMapStringsSep "\n" (alt: "${alt} IN CNAME ${a.name}") a.altNames}
-      '';
-    };
-  # PTRs point at each assignment's own domain, so `select` can take in other domains
-  ptrRecords =
-    {
-      allAssignments,
-      domain ? null,
-      names,
-      ndots,
-      select ? a: a.domain == domain,
-    }:
-    genRecords {
-      inherit allAssignments names select;
-      f = a:
-        optionalString
-          a.ipv4.genPTR
-          ''@@PTR:${a.ipv4.address}:${toString ndots}@@ IN PTR ${a.name}.${a.domain}.'';
-    };
-  ptr6Records =
-    {
-      allAssignments,
-      domain ? null,
-      names,
-      ndots,
-      select ? a: a.domain == domain,
-    }:
-    genRecords {
-      inherit allAssignments names select;
-      f = a:
-        optionalString
-          (a.ipv6.address != null && a.ipv6.genPTR)
-          ''@@PTR:${a.ipv6.address}:${toString ndots}@@ IN PTR ${a.name}.${a.domain}.'';
-    };
+  # A, AAAA and CNAME records for the inventory's names in `domain`
+  fwdRecords = { inventory, domain }:
+    concatStringsSep "\n" (unique (concatMap
+      (n:
+        optional (n.v4 != null) "${n.name} IN A ${n.v4}" ++
+        optional (n.v6 != null) "${n.name} IN AAAA ${n.v6}" ++
+        map (alt: "${alt} IN CNAME ${n.name}") n.altNames)
+      (filter (n: n.domain == domain) (inventoryNames inventory))));
+
+  # PTR records for the inventory's addresses in `prefix`, whichever domain their names are in, for
+  # the reverse zone of exactly that prefix
+  ptrRecords = { inventory, prefix }:
+  let
+    isV6 = hasInfix ":" prefix;
+    fam = if isV6 then "v6" else "v4";
+    # Labels an address has below the zone
+    ndots = if isV6 then (128 - cidr.length prefix) / 4 else (32 - cidr.length prefix) / 8;
+  in
+    concatStringsSep "\n" (unique (map
+      (n: "@@PTR:${n.${fam}}:${toString ndots}@@ IN PTR ${n.name}.${n.domain}.")
+      (filter
+        (n: n.${fam} != null && n.genPTR.${fam} && cidr.contains n.${fam} prefix)
+        (inventoryNames inventory))));
 
   ifaceA = { pkgs, iface, skipBroadcasts ? [] }:
   let

@@ -4,14 +4,17 @@
 let
   inherit (builtins) any attrValues elem head isInt length mapAttrs;
   inherit (lib)
-    concatMap flatten unique optionals filter hasPrefix mapAttrs' mapAttrsToList mkOption nameValuePair
-    types;
+    concatMap flatten unique optional optionals filter filterAttrs hasInfix hasPrefix mapAttrs' mapAttrsToList
+    mkOption nameValuePair types;
   inherit (lib.my) mkOpt' mkBoolOpt' duplicates net;
 
   cfg = config.nixos.inventory;
 
   # An address in `prefix` from a host index or suffix
   inPrefix = prefix: a: if a == null || prefix == null then null else net.cidr.host a prefix;
+
+  # Whether a routed prefix's assignment has the address's IPv6 configuration (see `old.ownsV6`)
+  v6Taken = host: key: host.dns.aaaa == key && any (r: r.old.ownsV6) (attrValues host.routed);
 
   routedOpts = with types; { name, ... }: {
     options = {
@@ -107,6 +110,44 @@ let
 
   hostOpts = with types; { name, config, ... }@args:
   let
+    # An address or routed prefix by its key, for `dns.a` and `dns.aaaa`
+    supplier = key:
+      if key == null then null
+      else if config.onLink ? ${key} then { inherit (config.onLink.${key}) address domain; genPTR = true; }
+      else if config.routed ? ${key} then rec {
+        r = config.routed.${key};
+        address = let a = net.cidr.host 0 r.prefix; in
+          if hasInfix ":" a then { v4 = null; v6 = a; } else { v4 = a; v6 = null; };
+        inherit (config.onLink.${r.via}) domain;
+        inherit (r) genPTR;
+      }
+      else null;
+    canonical = {
+      v4 = supplier config.dns.a;
+      v6 = supplier config.dns.aaaa;
+    };
+
+    # One entry for each address's own name, and one for the canonical name if it's set separately
+    names = filter (n: n.domain != null) (
+      mapAttrsToList
+        (key: a: {
+          inherit (a) name altNames domain genPTR;
+          inherit (a.address) v4;
+          # TODO: Give colony's `<name>-routing` names their AAAA records along with per-interface names
+          v6 = if v6Taken config key then null else a.address.v6;
+        })
+        (filterAttrs (_: a: a.visible) config.onLink) ++
+      optional (canonical.v4 != null || canonical.v6 != null) {
+        inherit (config.dns) name altNames;
+        domain = canonical.v4.domain or canonical.v6.domain;
+        v4 = canonical.v4.address.v4 or null;
+        v6 = canonical.v6.address.v6 or null;
+        genPTR = {
+          v4 = canonical.v4.genPTR or false;
+          v6 = canonical.v6.genPTR or false;
+        };
+      });
+
     networkSites = unique (filter (s: s != null)
       (map (a: cfg.networks.${a.network}.site or null) (attrValues config.onLink)));
   in
@@ -126,6 +167,12 @@ let
         "On-link addresses, usually by network.";
       routed = mkOpt' (attrsOf (submodule routedOpts)) { } "Prefixes routed to the host, by name.";
 
+      names = mkOption {
+        type = raw;
+        readOnly = true;
+        internal = true;
+        description = "The host's DNS names, each with the addresses it resolves to.";
+      };
       dns = {
         name = mkOpt' str name "Canonical DNS name.";
         altNames = mkOpt' (listOf str) [ ] "Extra DNS names, aliases of the canonical one.";
@@ -139,6 +186,8 @@ let
         '';
       };
     };
+
+    config = { inherit names; };
   };
 
   networkOpts = with types; { name, config, ... }:
@@ -197,8 +246,6 @@ let
       genPTR = a.genPTR.v6;
     };
 
-    v6Taken = key: host.dns.aaaa == key && any (r: r.old.ownsV6) (attrValues host.routed);
-
     onLink = mapAttrs' (key: a: nameValuePair a.old.key {
       inherit (a) name altNames visible domain mtu;
       ipv4 = {
@@ -208,7 +255,7 @@ let
         gateway = a.gateway.v4;
         genPTR = a.genPTR.v4;
       };
-      ipv6 = if v6Taken key then noV6 else ipv6Of a;
+      ipv6 = if v6Taken host key then noV6 else ipv6Of a;
     }) host.onLink;
 
     routed = mapAttrs' (key: r:
@@ -271,19 +318,7 @@ in
         map routedAddress (attrValues host.routed)));
       dupAddresses = duplicates (concatMap addressesOf hosts);
 
-      fqdn = name: domain: "${name}.${domain}";
-      canonicalDomain = host:
-        let src = if host.dns.a != null then host.dns.a else host.dns.aaaa; in
-        if src == null then null
-        else if host.onLink ? ${src} then host.onLink.${src}.domain
-        else if host.routed ? ${src} then host.onLink.${host.routed.${src}.via}.domain or null
-        else null;
-      namesOf = host: unique (
-        concatMap
-          (a: optionals (a.visible && a.domain != null) (map (n: fqdn n a.domain) ([ a.name ] ++ a.altNames)))
-          (attrValues host.onLink) ++
-        optionals (canonicalDomain host != null)
-          (map (n: fqdn n (canonicalDomain host)) ([ host.dns.name ] ++ host.dns.altNames)));
+      namesOf = host: unique (concatMap (n: map (l: "${l}.${n.domain}") ([ n.name ] ++ n.altNames)) host.names);
       dupNames = duplicates (concatMap namesOf hosts);
 
       refChecks = host: flatten [

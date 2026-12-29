@@ -30,8 +30,12 @@ and records network identity only. Which interface carries a network stays in th
 Duplicate addresses or DNS names across hosts fail evaluation, as do references to unknown hosts or
 networks. To add a box, add a `hosts.<name>` entry (named after its system) to its site's file.
 
-Consumers don't read the inventory directly yet: it generates the [assignments](#assignments) below.
-Moving them over is tracked in #157.
+DNS zones are generated from the inventory, which is passed to every module as the `inventory`
+argument. `lib.my.dns.fwdRecords` renders the names in a domain, and `lib.my.dns.ptrRecords` the
+addresses in a reverse zone's prefix. `visible = false` on an address keeps it out of DNS.
+
+Other consumers don't read the inventory directly yet: it generates the [assignments](#assignments)
+below. Moving them over is tracked in #157.
 
 ## Assignments
 

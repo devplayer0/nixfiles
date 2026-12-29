@@ -185,6 +185,7 @@ in
                 v4 = 1;
                 v6 = "::1";
                 name = "whale-vm-oci";
+                visible = false;
               };
             };
           }
