@@ -200,7 +200,6 @@ in
             graeme IN A ${assignments.internal.ipv4.address}
             graeme IN AAAA ${allAssignments.graeme-oci.internal.ipv6.address}
             terraria IN A ${assignments.internal.ipv4.address}
-            terraria IN AAAA ${allAssignments.gam.internal.ipv6.address}
 
             mail-vm IN A ${net.cidr.host 0 prefixes.mail.v4}
             mail-vm IN AAAA ${net.cidr.host 1 prefixes.mail.v6}
