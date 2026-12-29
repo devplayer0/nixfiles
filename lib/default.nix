@@ -5,7 +5,7 @@ let
     genAttrs mapAttrsToList filterAttrsRecursive nameValuePair types
     mkOption mkOverride mkForce mkIf mergeEqualOption optional
     showWarnings concatStringsSep flatten unique optionalAttrs
-    mkBefore toLower splitString last attrValues;
+    mkBefore toLower splitString last attrValues hasInfix;
   inherit (lib.flake) defaultSystems;
 in
 rec {
@@ -190,20 +190,20 @@ rec {
       UseDomains = true;
     };
   };
-  # Every box's assignments, for boxes with a public address (`pub` assignment) within `block`
-  pubAssignments = { allAssignments, block }:
-    filter
-      (as: as ? pub && net.cidr.contains as.pub.ipv4.address block)
-      (attrValues allAssignments);
-  # Routes to the public addresses within `block` of boxes on the network `via`, each via the
-  # same box's IPv4 address on it
-  pubRoutes = { allAssignments, block, via }:
+  # Every prefix routed to a host in the network inventory, with the address (from the host's
+  # `onLink`) it's routed via
+  routedPrefixes = inventory:
+    concatMap
+      (host: mapAttrsToList (_: r: { inherit (r) prefix; via = host.onLink.${r.via}; }) host.routed)
+      (attrValues inventory.hosts);
+  # networkd routes for the prefixes routed to hosts on `network`
+  networkdRoutes = { inventory, network }:
     map
-      (as: {
-        prefix = "${as.pub.ipv4.address}/${toString as.pub.ipv4.mask}";
-        via = as.${via}.ipv4.address;
+      (r: {
+        Destination = r.prefix;
+        Gateway = if hasInfix ":" r.prefix then r.via.address.v6 else r.via.address.v4;
       })
-      (filter (as: as ? ${via}) (pubAssignments { inherit allAssignments block; }));
+      (filter (r: r.via.network == network) (routedPrefixes inventory));
   dockerNetAssignment =
     assignments: name: with assignments."${name}".internal; "ip=${ipv4.address},ip=${ipv6.address}";
 

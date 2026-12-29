@@ -11,18 +11,14 @@ let
 in
 {
   nixos.systems."${name}" = {
-    configuration = { lib, pkgs, config, assignments, allAssignments, ... }:
+    configuration = { lib, pkgs, config, assignments, allAssignments, inventory, ... }:
       let
-        inherit (lib) mkIf mkMerge mkForce;
+        inherit (lib) mkIf mkMerge mkForce filter removeSuffix;
         inherit (lib.my) mkOpt' networkdAssignment;
         inherit (lib.my.c) networkd;
         homeV6 = lib.my.c.as211024.aggregates.v6.home;
         pubV4 = lib.my.c.as211024.blocks.v4.home;
-        # Routes to the public addresses of boxes on the network `via`, via their address on it
-        pubRoutes = via:
-          map
-            (r: { Destination = r.prefix; Gateway = r.via; })
-            (lib.my.pubRoutes { inherit allAssignments via; block = pubV4; });
+        routesOn = network: lib.my.networkdRoutes { inherit inventory network; };
       in
       {
         imports = map (m: import m index) [
@@ -175,9 +171,9 @@ in
                 # the block is unreachable, rather than following the default back out to
                 # `estuary`.
                 "60-lan-hi".routes =
-                  pubRoutes "hi"
+                  routesOn "hi"
                   ++ [ { Destination = pubV4; Type = "unreachable"; } ];
-                "60-lan-untrusted".routes = pubRoutes "untrusted";
+                "60-lan-untrusted".routes = routesOn "untrusted";
 
                 "50-lan-dave" = {
                   matchConfig.Name = "lan-dave";
@@ -311,6 +307,11 @@ in
                   ip saddr ${slopCannon.ipv4.address} ip daddr { ${palace.hi.ipv4.address}, ${palace.pub.ipv4.address} } tcp dport ssh ${verdict}
                   ip6 saddr ${slopCannon.ipv6.address} ip6 daddr ${palace.hi.ipv6.address} tcp dport ssh ${verdict}
                 '';
+
+                # Each public /32, with the same box's IPv6 address
+                public = map
+                  (r: { v4 = removeSuffix "/32" r.prefix; inherit (r.via.address) v6; })
+                  (filter (r: net.cidr.contains (net.cidr.host 0 r.prefix) pubV4) (lib.my.routedPrefixes inventory));
               in
               ''
                 table inet filter {
@@ -324,7 +325,7 @@ in
 
                   chain routing-tcp {
                     # Every box with a public address
-                    ${matchDaddr (map (as: as.pub) (lib.my.pubAssignments { inherit allAssignments; block = pubV4; })) "tcp dport ssh accept"}
+                    ${matchDaddr public "tcp dport ssh accept"}
                     ${matchDaddr aa.doorman.hi "tcp dport { http, https } accept"}
 
                     return

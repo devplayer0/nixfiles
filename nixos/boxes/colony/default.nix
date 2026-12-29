@@ -10,7 +10,7 @@ in
     nixpkgs = "mine-stable";
     home-manager = "mine-stable";
 
-    configuration = { lib, pkgs, modulesPath, config, systems, assignments, allAssignments, ... }:
+    configuration = { lib, pkgs, modulesPath, config, systems, assignments, allAssignments, inventory, ... }:
       let
         inherit (lib) mkIf mkMerge mkForce;
         inherit (lib.my) networkdAssignment;
@@ -226,11 +226,6 @@ in
                     }
 
                     {
-                      Destination = allAssignments.shill.internal.ipv4.address;
-                      Gateway = allAssignments.shill.routing.ipv4.address;
-                    }
-
-                    {
                       Destination = lib.my.c.tailscale.prefix.v4;
                       Gateway = allAssignments.shill.routing.ipv4.address;
                     }
@@ -256,16 +251,7 @@ in
                       Destination = prefixes.oci.v6;
                       Gateway = allAssignments.whale2.internal.ipv6.address;
                     }
-                    {
-                      Destination = allAssignments.whale2.internal.ipv4.address;
-                      Gateway = allAssignments.whale2.routing.ipv4.address;
-                    }
-
-                    {
-                      Destination = allAssignments.git.internal.ipv4.address;
-                      Gateway = allAssignments.git.routing.ipv4.address;
-                    }
-                  ];
+                  ] ++ lib.my.networkdRoutes { inherit inventory; network = "vms"; };
                 }
               ];
               # Just so the vms interface will come up (in networkd's eyes), allowing dependant VMs to start.

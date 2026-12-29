@@ -38,6 +38,9 @@ DNS zones and DHCP reservations are generated from the inventory, which is passe
 argument. `lib.my.dns.fwdRecords` renders the names in a domain, and `lib.my.dns.ptrRecords` the
 addresses in a reverse zone's prefix. `visible = false` on an address keeps it out of DNS.
 
+The routes to boxes' `routed` prefixes on the home routers and `colony` come from the inventory too:
+`lib.my.networkdRoutes` renders those for the hosts on a network.
+
 Other consumers don't read the inventory directly yet: it generates the [assignments](#assignments)
 below. Moving them over is tracked in #157.
 
@@ -738,7 +741,7 @@ it keeps its private address and default gateway.
 - **On the box:** the shared `network` module puts the address on a `dummy` interface named
   `pub`. Connections the box makes still leave from its private address (NATed). Replies to
   connections made to the public address leave from it.
-- **Home routers:** `lib.my.pubRoutes` turns every `pub` assignment in the home /27 into a route
+- **Home routers:** `lib.my.networkdRoutes` turns every prefix routed to a home box into a route
   via the box's `hi` or `untrusted` address; the rest of the /27 is `unreachable`. The routers
   announce the /27 over [iBGP](#ibgp-over-the-mesh), and `estuary` forwards it over the mesh. Traffic from the /27
   goes back the same way (`meshReplyRouting`), not out of the home WANs.
