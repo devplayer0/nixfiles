@@ -204,6 +204,7 @@ edit prose there, never the other generated cells.
 
 | Box | IPv4 | IPv6 | Domain | Notes |
 |---|---|---|---|---|
+| [`castle`](sites/home/castle.md) | `192.168.72.40/21 gw 192.168.79.254` | — | h.nul.ie |  |
 | [`hass`](sites/home/sfh/containers/hass.md) | `192.168.72.103/21` | `2a0e:97c0:4d0:2::5:3/64` | h.nul.ie |  |
 | [`river`](sites/home/river.md) | `192.168.72.1/21` | `2a0e:97c0:4d0:2::1/64` | h.nul.ie |  |
 | `router-lo` | `192.168.79.254/21` | `2a0e:97c0:4d0:2::ffff/64` | h.nul.ie | Floating VIP shared by [`river`](sites/home/river.md) and [`stream`](sites/home/stream.md) |
